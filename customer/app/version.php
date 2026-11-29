@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.277.1';
-const CP_BUILD   = '2026-11-27';
+const CP_VERSION = '1.278.0';
+const CP_BUILD   = '2026-11-29';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-295', 'version' => '1.278.0', 'date' => '2026-11-29', 'title' => 'Corrections after the health report of 29/11/2026: a requisition with many lines and the Purchase orders page read the supplier of a maker once and through its index; Projects reads the production orders of its sub-projects in batches; HR dashboard and planning read leave after a cut-over date once for everybody; sign-in limited per network address (20 refused attempts in 15 minutes), in the portal and the apps; daily report shows refused sign-ins without e-mail', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-294', 'version' => '1.277.1', 'date' => '2026-11-28', 'title' => 'Notifications that kept coming back: a due or review date of an ISO / QHSE register and the calibration of a tool are told once per person and date (they returned every hour, in the portal and on the phone); a reminder of the portal repeated word for word while unread no longer renews the notification or sends a second push', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-293', 'version' => '1.277.0', 'date' => '2026-11-27', 'title' => 'Wellness for the field and the office: wellness in the Service, PM and Employee apps (0.8.13, 1.0.26, 1.1.10), weather notice for the planned place, rest between shifts, travel checklist, leave nudge, quiet hours for the phone, workload per team, follow-up of the mood check-in, company information, anonymous questions to HR, thank a colleague', 'db' => 'install/migrate_cp_r97_293_wellness_field_quiet_hours_info_questions.sql', 'check' => 'r9ag'],
         ['ref' => 'GAS-CP-R97-292', 'version' => '1.276.0', 'date' => '2026-11-27', 'title' => 'Company tools: the person who receives a tool on a project confirms it in the app or the portal (Service 0.8.12, PM 1.0.25, Employee 1.1.9); tools sent to a project with a delivery note and e-mail acceptance; HR has no part in tools — tools and instruments go to the person directly and the warehouse takes them back', 'db' => 'install/migrate_cp_r97_292_tool_handout_confirmation.sql', 'check' => 'r9af'],

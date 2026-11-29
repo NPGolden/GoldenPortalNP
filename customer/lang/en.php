@@ -26,6 +26,7 @@ return [
 'login.disabled'  => 'This account is disabled. Contact your Golden A/S project manager.',
 'login.locked'    => 'Too many failed attempts. Try again in {mins} minutes.',
 'login.lockednow' => 'Too many failed attempts. This account is locked for a short time.',
+'login.addr_wait' => 'Too many failed attempts from this network. Try again in about {mins} minutes.',   // R97-295
 'login.idle'      => 'You were signed out after a period of inactivity.',
 'login.expired'   => 'Your session expired. Reload the page and try again.',
 'login.help'      => 'Need access? Ask your Golden A/S project manager to invite you.',

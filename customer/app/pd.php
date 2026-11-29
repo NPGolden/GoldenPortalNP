@@ -198,7 +198,7 @@ function pd_sub_stages(int $sid): array {
     if (!$sid) return $c[$sid] = $out;
     $ids = isset($GLOBALS['_pd_oids'][$sid]) ? $GLOBALS['_pd_oids'][$sid] : (pd_has() ? array_map('intval', array_column(all("SELECT id FROM production_orders WHERE subproject_id = ? AND status <> 'cancelled'", [$sid]), 'id')) : []);   // R97-287: from the batch of the Projects page when it was read
     $sum = array_fill_keys(PD_STAGE_SLUGS, 0.0); $w = array_fill_keys(PD_STAGE_SLUGS, 0);
-    foreach ($ids as $oid) { $o = pd_get($oid); if (!$o) continue; $st = pd_order_stages($o); $n = max(1, count(array_filter($o['units'], fn($u) => $u['status'] !== 'cancelled')));
+    foreach ($ids as $oid) { $o = $GLOBALS['_pd_ord'][$oid] ?? pd_get($oid);   /* R97-295: from the batch of the Projects page when it was read */ if (!$o) continue; $st = pd_order_stages($o); $n = max(1, count(array_filter($o['units'], fn($u) => $u['status'] !== 'cancelled')));
         foreach ($st as $k => $v) { if ($v['value'] === null) continue; $sum[$k] += $v['value'] * $n; $w[$k] += $n; $out[$k]['orders'][] = ['id' => $oid, 'po_no' => $o['po_no'], 'value' => (int)$v['value'], 'override' => $v['override'] !== null]; } }
     foreach (PD_STAGE_SLUGS as $k) if ($w[$k] > 0) $out[$k]['value'] = (int) round($sum[$k] / $w[$k]);
     if (function_exists('eng_has') && eng_has()) foreach (eng_stage_pcts($sid) as $st => $ep) if (isset($out[$st])) $out[$st] = ['value' => $ep, 'orders' => $out[$st]['orders'], 'eng' => true];   // R47-001 / R48-001: earned value of the hour-budgeted sections replaces the order evidence for that stage
@@ -217,7 +217,21 @@ function pd_sub_prime(array $sids): void {
     try { foreach (array_chunk($sids, 400) as $ch) { $in = implode(',', $ch);
         foreach (all("SELECT id, stage_manual FROM subprojects WHERE id IN ($in)") as $r) if (!isset($c[(int)$r['id']])) $c[(int)$r['id']] = array_values(array_filter(explode(',', (string)$r['stage_manual'])));
         if (pd_has()) { foreach ($ch as $i) $GLOBALS['_pd_oids'][$i] ??= []; foreach (all("SELECT id, subproject_id FROM production_orders WHERE subproject_id IN ($in) AND status <> 'cancelled' ORDER BY id") as $r) $GLOBALS['_pd_oids'][(int)$r['subproject_id']][] = (int)$r['id']; } }
-    } catch (Throwable $e) { unset($GLOBALS['_pd_oids']); }
+    } catch (Throwable $e) { unset($GLOBALS['_pd_oids']); return; }
+    if (!empty($GLOBALS['_pd_oids'])) pd_orders_prime(array_merge(...array_values($GLOBALS['_pd_oids'])));
+}
+/** R97-295: what the stage figures need of a list of production orders — the order, its units, the phase of its files and its subcontracts — in four statements, with the joins of pd_get() so the same rows count.
+ *  pd_get() read every order by itself (with names and file details the figures do not use). Only pd_sub_stages() reads this batch; pages and actions keep pd_get(). */
+function pd_orders_prime(array $oids): void {
+    $oids = array_values(array_unique(array_filter(array_map('intval', $oids)))); if (!$oids || !pd_has() || !is_staff()) return;
+    $B = [];
+    try { foreach (array_chunk($oids, 400) as $ch) { $in = implode(',', $ch);
+        foreach (all("SELECT o.* FROM production_orders o JOIN projects p ON p.id = o.project_id WHERE o.id IN ($in)") as $r) $B[(int)$r['id']] = $r + ['units' => [], 'files' => [], 'subs' => []];
+        foreach (all("SELECT u.id, u.order_id, u.status, u.pct FROM production_units u JOIN equipment e ON e.id = u.equipment_id WHERE u.order_id IN ($in)") as $r) if (isset($B[(int)$r['order_id']])) $B[(int)$r['order_id']]['units'][] = $r;
+        foreach (all("SELECT pf.order_id, pf.unit_id, pf.phase FROM production_files pf JOIN sp_files f ON f.id = pf.file_id WHERE pf.order_id IN ($in)") as $r) if (isset($B[(int)$r['order_id']])) $B[(int)$r['order_id']]['files'][] = $r;
+        if (ps_has()) foreach (all("SELECT ps.order_id, ps.status, ps.pct FROM production_subs ps JOIN production_orders o ON o.id = ps.order_id JOIN projects p ON p.id = o.project_id WHERE ps.order_id IN ($in)") as $r) if (isset($B[(int)$r['order_id']])) $B[(int)$r['order_id']]['subs'][] = $r; }
+    } catch (Throwable $e) { return; }   // on any doubt the orders are read one by one, as before
+    $GLOBALS['_pd_ord'] = ($GLOBALS['_pd_ord'] ?? []) + $B;
 }
 /** Which stages are fed right now (evidence present and not unlocked) — for the read-only fields and the 🏭 marks. */
 function pd_sub_fed(int $sid): array {

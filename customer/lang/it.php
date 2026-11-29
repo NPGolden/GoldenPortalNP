@@ -26,6 +26,7 @@ return [
 'login.disabled'  => 'Questo account è disattivato. Contatta il tuo responsabile di commessa Golden A/S.',
 'login.locked'    => 'Troppi tentativi falliti. Riprova tra {mins} minuti.',
 'login.lockednow' => 'Troppi tentativi falliti. L’account è bloccato per un breve periodo.',
+'login.addr_wait' => 'Troppi tentativi falliti da questa rete. Riprovare tra circa {mins} minuti.',   // R97-295
 'login.idle'      => 'Sei stato disconnesso per inattività.',
 'login.expired'   => 'La sessione è scaduta. Ricarica la pagina e riprova.',
 'login.help'      => 'Serve l’accesso? Chiedi un invito al tuo responsabile di commessa Golden A/S.',

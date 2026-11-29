@@ -488,12 +488,18 @@ function sup_makers_has(): bool { static $h = null; if ($h === null) { try { $h 
 function sup_makers(int $supplierId): array { return sup_makers_has() ? all('SELECT * FROM supplier_makers WHERE supplier_id = ? ORDER BY is_primary DESC, maker', [$supplierId]) : []; }
 function sup_maker_add(int $supplierId, string $maker, bool $primary = false, ?string $note = null): void {
     $maker = mb_substr(trim($maker), 0, 80); if ($maker === '' || !sup_makers_has()) return;
-    q('INSERT INTO supplier_makers (supplier_id, maker, is_primary, note) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE is_primary = GREATEST(is_primary, VALUES(is_primary)), note = COALESCE(VALUES(note), note)', [$supplierId, $maker, $primary ? 1 : 0, $note]);
+    q('INSERT INTO supplier_makers (supplier_id, maker, is_primary, note) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE is_primary = GREATEST(is_primary, VALUES(is_primary)), note = COALESCE(VALUES(note), note)', [$supplierId, $maker, $primary ? 1 : 0, $note]); unset($GLOBALS['_sup_mk']);
 }
-function sup_maker_delete(int $supplierId, int $id): void { require_pr_admin(); q('DELETE FROM supplier_makers WHERE id = ? AND supplier_id = ?', [$id, $supplierId]); }
-function sup_maker_primary(int $supplierId, int $id): void { require_pr_admin(); q('UPDATE supplier_makers SET is_primary = IF(id = ?, 1, 0) WHERE supplier_id = ?', [$id, $supplierId]); }
+function sup_maker_delete(int $supplierId, int $id): void { require_pr_admin(); q('DELETE FROM supplier_makers WHERE id = ? AND supplier_id = ?', [$id, $supplierId]); unset($GLOBALS['_sup_mk']); }
+function sup_maker_primary(int $supplierId, int $id): void { require_pr_admin(); q('UPDATE supplier_makers SET is_primary = IF(id = ?, 1, 0) WHERE supplier_id = ?', [$id, $supplierId]); unset($GLOBALS['_sup_mk']); }
 /** Suppliers of a maker — primary ones first, then by name. */
-function sup_for_maker(?string $maker): array { if (!$maker || !sup_makers_has()) return []; return all('SELECT co.id, co.name, sm.is_primary FROM supplier_makers sm JOIN companies co ON co.id = sm.supplier_id WHERE LOWER(sm.maker) = LOWER(?) AND co.is_active = 1 ORDER BY sm.is_primary DESC, co.name', [trim($maker)]); }
+function sup_for_maker(?string $maker): array {
+    if (!$maker || !sup_makers_has()) return [];
+    // R97-295: the column is compared as it is — its collation (utf8mb4_unicode_ci) already ignores the case, and LOWER() around it kept the index on the maker unused;
+    // the answer is kept for the request, a list of lines asks the same makers again and again (sup_maker_add / _delete / _primary drop it)
+    $k = mb_strtolower(trim($maker)); $c = &$GLOBALS['_sup_mk']; $c ??= []; if (isset($c[$k])) return $c[$k];
+    return $c[$k] = all('SELECT co.id, co.name, sm.is_primary FROM supplier_makers sm JOIN companies co ON co.id = sm.supplier_id WHERE sm.maker = ? AND co.is_active = 1 ORDER BY sm.is_primary DESC, co.name', [trim($maker)]);
+}
 /** The supplier suggested for an item: preferred → last bought from → primary supplier of its maker → any supplier of its maker. */
 function sup_suggest_for_item(array $item): ?array {
     if (!empty($item['preferred_supplier_id'])) return ['id' => (int)$item['preferred_supplier_id'], 'name' => $item['preferred_supplier'] ?? null, 'why' => 'preferred'];

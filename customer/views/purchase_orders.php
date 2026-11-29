@@ -14,7 +14,7 @@ layout_head(t('po.title'), 'purchase_orders');
   <div class="btn-row"><?php if ($admin): ?><a class="btn btn--gold btn--sm" href="<?= url('purchase_order', ['id' => 0, 'kind' => 'po']) ?>">+ <?= tt('po.new_po') ?></a><a class="btn btn--ghost btn--sm" href="<?= url('purchase_order', ['id' => 0, 'kind' => 'rfq']) ?>">+ <?= tt('po.new_rfq') ?></a><?php endif; ?></div>
 </div>
 <div class="kpi kpi--4" style="margin-bottom:10px;">
-  <a class="stat" href="<?= url('purchase_orders', ['tab' => 'tobuy']) ?>"><b><?= count(po_to_buy()) ?></b><?= tt('po.k_tobuy') ?><span class="s"><?= tt('po.k_tobuy_hint') ?></span></a>
+  <a class="stat" href="<?= url('purchase_orders', ['tab' => 'tobuy']) ?>"><b><?= function_exists('po_to_buy_count') ? po_to_buy_count() : count(po_to_buy()) ?></b><?= tt('po.k_tobuy') ?><span class="s"><?= tt('po.k_tobuy_hint') ?></span></a>
   <a class="stat<?= $cnt['draft'] ? ' gold' : '' ?>" href="<?= url('purchase_orders', ['tab' => 'po', 'status' => 'draft']) ?>"><b><?= $cnt['draft'] ?></b><?= tt('po.k_draft') ?><span class="s"><?= tt('po.k_draft_hint') ?></span></a>
   <a class="stat" href="<?= url('purchase_orders', ['tab' => 'po', 'status' => 'open']) ?>"><b><?= $cnt['open'] ?></b><?= tt('po.k_open') ?><span class="s"><?= $cnt['late'] ? '<span style="color:var(--red)">' . e(t('po.k_late', ['n' => $cnt['late']])) . '</span>' : tt('po.k_open_hint') ?></span></a>
   <a class="stat" href="<?= url('purchase_orders', ['tab' => 'rfq']) ?>"><b><?= $cnt['rfq'] ?></b><?= tt('po.k_rfq') ?><span class="s"><?= tt('po.k_rfq_hint') ?></span></a>

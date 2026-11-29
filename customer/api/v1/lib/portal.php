@@ -20,6 +20,7 @@ final class Portal {
             'hr' => function_exists('hr2_has') && hr2_has() && hr_person_of_user((int)$u['id']) !== null, 'hr_unread' => function_exists('hr_messages_unread') ? hr_messages_unread() : 0];   // R65-001: My leave in the app
     }
     public static function login(string $email, string $pass, ?string $totp): array {
+        if (function_exists('sec_addr_blocked') && sec_addr_blocked()) { usleep(300000); header('Retry-After: ' . (60 * SEC_ADDR_MINUTES)); throw new ApiException(429, 'Too many failed attempts from this network. Try again in a few minutes.'); }   // R97-295: per address, as in the portal
         $u = one('SELECT cu.* FROM customer_users cu WHERE cu.email = ? AND cu.is_active = 1', [$email]);
         if ($u && !empty($u['locked_until']) && strtotime((string)$u['locked_until']) > time()) { if (function_exists('login_log')) login_log((int)$u['id'], $email, 'locked'); usleep(300000); throw new ApiException(423, 'Account locked'); }   // R97-255: checked before the password, as in the portal
         if (!$u || !password_verify($pass, (string)$u['password_hash'])) { $lk = $u && function_exists('sec_wrong_password') ? sec_wrong_password($u) : false; if (function_exists('login_log')) login_log($u ? (int)$u['id'] : null, $email, $lk ? 'locked' : 'failed'); usleep(300000); throw new ApiException($lk ? 423 : 401, $lk ? 'Account locked' : 'Invalid credentials'); }   // R97-254 · R97-255: wrong passwords in the apps count toward the lock

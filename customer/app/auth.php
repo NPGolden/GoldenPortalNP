@@ -328,8 +328,19 @@ function sec_device_seen(int $uid, string $key, string $label): void {
         nf_push([$uid], 'sec:new_device', 'sec:new_device:' . $uid . ':' . substr($fp, 0, 12), t('nf.sec_dev_t', ['d' => $label]), t('nf.sec_dev_b', ['ip' => $ip !== '' ? $ip : '—']), url('account'), null, null);
     } catch (Throwable $e) { /* never blocks a sign-in */ }
 }
+/** R97-295: wrong passwords and wrong codes are counted per address as well as per account. An account locks after five wrong passwords, but one address trying
+ *  one password on many accounts — or names that do not exist, or no name at all — stayed under every account's count. From SEC_ADDR_FAILS refused attempts in
+ *  SEC_ADDR_MINUTES minutes the address waits; sessions already open are not touched. Attempts on a locked account are not counted (a colleague who keeps trying
+ *  does not stop the office). One statement per sign-in attempt, on the time index; no page is slower. */
+const SEC_ADDR_FAILS = 20; const SEC_ADDR_MINUTES = 15;
+function sec_addr_blocked(): bool {
+    try { $ip = mb_substr(trim(explode(',', (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? ''))[0]), 0, 45); if ($ip === '') return false;   // the address as login_log() writes it
+        return (int) scalar("SELECT COUNT(*) FROM login_log WHERE created_at > NOW() - INTERVAL " . SEC_ADDR_MINUTES . " MINUTE AND ip = ? AND outcome IN ('failed','twofa_failed')", [$ip]) >= SEC_ADDR_FAILS;
+    } catch (Throwable $e) { return false; }   // never blocks a sign-in by its own fault
+}
 function attempt_login(string $email, string $pass): array {
     $email = strtolower(trim($email));
+    if (sec_addr_blocked()) return ['ok' => false, 'error' => t('login.addr_wait', ['mins' => SEC_ADDR_MINUTES])];   // R97-295: before the account is read — nothing is learned about it
     $u = one('SELECT cu.*, c.is_active AS c_active FROM customer_users cu
               LEFT JOIN customers c ON c.id = cu.customer_id WHERE cu.email = ?', [$email]);
     // Staff/admin have no customer; a customer account needs an active customer.

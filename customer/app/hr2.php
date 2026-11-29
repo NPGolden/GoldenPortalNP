@@ -124,6 +124,15 @@ function hr_ent_row(int $pid, int $uid, int $tid, int $year): ?array {
 /** SUM(days|hours) of a person's requests of a type in a year — $group approved | pending; $counted = only counted rows; $cfR = the counted_from clause (forces a direct query). */
 function hr_req_sum(int $pid, int $tid, int $year, string $group, string $field, bool $counted, string $cfR = ''): float {
     $st = $group === 'approved' ? "status = 'approved'" : "status IN ('pending_mgr','pending_hr')";
+    // R97-295: a person with a cut-over date («counted from») forced one statement per person, type and figure — on the HR dashboard that is nearly everybody.
+    // On a read the requests of the year are loaded once, per day, and added up from the day after the cut-over; the clause itself is still used for a direct statement (POST, or a clause not recognised).
+    if ($cfR !== '' && hr_bulk_ok() && preg_match("/^ AND date_from > '(\d{4}-\d{2}-\d{2})'$/", $cfR, $cfM)) {
+        static $D = []; if (!isset($D[$year])) { $D[$year] = []; $hasC = hr_counted_sql() !== '';
+            foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, date_from, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c, date_from", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) $D[$year][(int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending')][] = [(string)$r['date_from'], (int)$r['c'], (float)$r['d'], (float)$r['h']]; }
+        $only = $counted && hr_counted_sql() !== ''; $i = $field === 'hours' ? 3 : 2; $sum = 0.0;
+        foreach ($D[$year][$pid . ':' . $tid . ':' . $group] ?? [] as $x) if ($x[0] > $cfM[1] && (!$only || $x[1] === 1)) $sum += $x[$i];
+        return round($sum, 4);
+    }
     if (!hr_bulk_ok() || $cfR !== '') return (float) scalar("SELECT COALESCE(SUM($field),0) FROM hr_requests WHERE person_id = ? AND type_id = ? AND date_from >= ? AND date_from < ? AND $st" . ($counted ? hr_counted_sql() : '') . $cfR, [$pid, $tid, $year . '-01-01', ($year + 1) . '-01-01']);   // R97-079: a range, the index on the date is used
     static $Y = []; if (!isset($Y[$year])) { $Y[$year] = []; $hasC = hr_counted_sql() !== '';
         foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) { $k = (int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending'); $Y[$year][$k]['all_d'] = ($Y[$year][$k]['all_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['all_h'] = ($Y[$year][$k]['all_h'] ?? 0) + (float)$r['h']; if ((int)$r['c'] === 1) { $Y[$year][$k]['c_d'] = ($Y[$year][$k]['c_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['c_h'] = ($Y[$year][$k]['c_h'] ?? 0) + (float)$r['h']; } } }
@@ -131,6 +140,10 @@ function hr_req_sum(int $pid, int $tid, int $year, string $group, string $field,
 }
 /** Board days typed outside the request flow (request_id IS NULL) for an account-year-type. */
 function hr_board_days(int $uid, int $tid, int $year, string $cfP = ''): float {
+    if ($cfP !== '' && hr_bulk_ok() && preg_match("/^ AND plan_date > '(\d{4}-\d{2}-\d{2})'$/", $cfP, $cfM)) {   // R97-295: as hr_req_sum() — the days of the year once, counted from the day after the cut-over
+        static $D = []; if (!isset($D[$year])) { $D[$year] = []; try { foreach (all('SELECT DISTINCT user_id, leave_type_id, plan_date FROM plan_entries WHERE YEAR(plan_date) = ? AND request_id IS NULL AND leave_type_id IS NOT NULL', [$year]) as $r) $D[$year][(int)$r['user_id'] . ':' . (int)$r['leave_type_id']][] = (string)$r['plan_date']; } catch (Throwable $e) { unset($D[$year]); } }
+        if (isset($D[$year])) { $n = 0; foreach ($D[$year][$uid . ':' . $tid] ?? [] as $d) if ($d > $cfM[1]) $n++; return (float)$n; }
+    }
     if (!hr_bulk_ok() || $cfP !== '') return (float) scalar('SELECT COUNT(DISTINCT plan_date) FROM plan_entries WHERE user_id = ? AND leave_type_id = ? AND YEAR(plan_date) = ? AND request_id IS NULL' . $cfP, [$uid, $tid, $year]);
     static $Y = []; if (!isset($Y[$year])) { $Y[$year] = []; try { foreach (all('SELECT user_id, leave_type_id, COUNT(DISTINCT plan_date) n FROM plan_entries WHERE YEAR(plan_date) = ? AND request_id IS NULL AND leave_type_id IS NOT NULL GROUP BY user_id, leave_type_id', [$year]) as $r) $Y[$year][(int)$r['user_id'] . ':' . (int)$r['leave_type_id']] = (float)$r['n']; } catch (Throwable $e) {} }
     return $Y[$year][$uid . ':' . $tid] ?? 0.0;

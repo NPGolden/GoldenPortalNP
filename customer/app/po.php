@@ -57,11 +57,20 @@ function po_counts(): array {
     try { return ['draft' => (int) scalar("SELECT COUNT(*) FROM po_orders WHERE kind = 'po' AND status = 'draft'"), 'open' => (int) scalar("SELECT COUNT(*) FROM po_orders WHERE kind = 'po' AND status IN ('sent','confirmed','partial')"), 'rfq' => (int) scalar("SELECT COUNT(*) FROM po_orders WHERE kind = 'rfq' AND status IN ('draft','sent','quoted')"), 'late' => (int) scalar("SELECT COUNT(*) FROM po_orders WHERE kind = 'po' AND status IN ('sent','confirmed','partial') AND COALESCE(expected_date, delivery_date) IS NOT NULL AND COALESCE(expected_date, delivery_date) < CURDATE()")]; } catch (Throwable $e) { return ['draft' => 0, 'open' => 0, 'rfq' => 0, 'late' => 0]; }
 }
 /** Approved requisition lines still to buy (qty − reserved − ordered), optionally of one sub-project — the input of a new RFQ / PO. */
-function po_to_buy(array $f = []): array {
+function po_to_buy_where(array $f = []): array {
     $w = ["r.status = 'approved'", "l.status IN ('to_buy','ordered')", 'l.qty - l.qty_reserved - l.qty_ordered > 0.0005']; $a = [];
     if (!empty($f['subproject_id'])) { $w[] = 'r.subproject_id = ?'; $a[] = (int)$f['subproject_id']; }
     if (!empty($f['project_id'])) { $w[] = 'r.project_id = ?'; $a[] = (int)$f['project_id']; }
     if (po_it()) $w[] = 's.it_purchase = 1';
+    return [$w, $a];
+}
+/** R97-295: how many lines are still to buy — the figure of the tile on Purchase orders, without reading the lines and their suppliers. */
+function po_to_buy_count(array $f = []): int {
+    [$w, $a] = po_to_buy_where($f);
+    return (int) scalar('SELECT COUNT(*) FROM pr_lines l JOIN pr_requests r ON r.id = l.request_id JOIN projects p ON p.id = r.project_id LEFT JOIN subprojects s ON s.id = r.subproject_id WHERE ' . implode(' AND ', $w), $a);
+}
+function po_to_buy(array $f = []): array {
+    [$w, $a] = po_to_buy_where($f);
     $rows = all('SELECT l.*, r.pr_no, r.project_id, r.subproject_id, r.need_date AS r_need, p.project_code, v.name AS vessel_name, s.code AS sub_code, i.code AS item_code, i.maker AS item_maker, i.preferred_supplier_id, i.last_supplier_id, ps.name AS preferred_supplier, ls.name AS last_supplier, l.qty - l.qty_reserved - l.qty_ordered AS open_qty
                  FROM pr_lines l JOIN pr_requests r ON r.id = l.request_id JOIN projects p ON p.id = r.project_id LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN subprojects s ON s.id = r.subproject_id LEFT JOIN inv_items i ON i.id = l.item_id LEFT JOIN companies ps ON ps.id = i.preferred_supplier_id LEFT JOIN companies ls ON ls.id = i.last_supplier_id
                  WHERE ' . implode(' AND ', $w) . ' ORDER BY COALESCE(i.preferred_supplier_id, i.last_supplier_id, 0), r.id, l.seq', $a);
@@ -880,13 +889,20 @@ function prq_po_can(array $r): bool { return $r['status'] === 'approved' && po_a
 function prq_pos(int $rid): array { try { return all("SELECT o.id, o.po_no, o.status, o.kind, co.name AS supplier, COUNT(*) AS n_lines FROM po_lines pl JOIN pr_lines l ON l.id = pl.pr_line_id JOIN po_orders o ON o.id = pl.order_id LEFT JOIN companies co ON co.id = o.supplier_id WHERE l.request_id = ? AND pl.status <> 'cancelled' GROUP BY o.id ORDER BY o.id", [$rid]); } catch (Throwable $e) { return []; } }
 /** What is still to buy of the requisition, by the supplier each line would go to (preferred, last bought from, supplier of the maker). Lines already on a draft order are not offered again. */
 function prq_po_plan(int $rid): array {
-    $P = ['groups' => [], 'none' => []]; $names = [];
+    $P = ['groups' => [], 'none' => []]; $names = []; $L = [];
+    // R97-295: the lines first, then «already on a draft order» and the supplier names in one statement each — they were asked line by line
     foreach (all("SELECT l.*, i.code AS item_code, i.preferred_supplier_id, i.last_supplier_id, i.maker AS item_maker FROM pr_lines l LEFT JOIN inv_items i ON i.id = l.item_id WHERE l.request_id = ? AND l.status NOT IN ('cancelled','issued','received') ORDER BY l.seq, l.id", [$rid]) as $l) {
         $open = round((float)$l['qty'] - (float)$l['qty_reserved'] - (float)$l['qty_ordered'], 3); if ($open <= 0.0005) continue;
-        if (scalar("SELECT 1 FROM po_lines pl JOIN po_orders o ON o.id = pl.order_id WHERE pl.pr_line_id = ? AND pl.status <> 'cancelled' AND o.status = 'draft' LIMIT 1", [(int)$l['id']])) continue;
-        $l['open'] = $open; $sup = (int)($l['preferred_supplier_id'] ?? 0) ?: (int)($l['last_supplier_id'] ?? 0);
+        $l['open'] = $open; $L[] = $l; }
+    if (!$L) return $P;
+    $onDraft = []; foreach (array_chunk(array_map(fn($l) => (int)$l['id'], $L), 400) as $ch) foreach (all("SELECT DISTINCT pl.pr_line_id FROM po_lines pl JOIN po_orders o ON o.id = pl.order_id WHERE pl.pr_line_id IN (" . implode(',', $ch) . ") AND pl.status <> 'cancelled' AND o.status = 'draft'") as $x) $onDraft[(int)$x['pr_line_id']] = true;
+    $supOf = [];
+    foreach ($L as $l) { if (isset($onDraft[(int)$l['id']])) continue;
+        $sup = (int)($l['preferred_supplier_id'] ?? 0) ?: (int)($l['last_supplier_id'] ?? 0);
         if (!$sup && function_exists('sup_for_maker') && ($mk = sup_for_maker(($l['item_maker'] ?? '') ?: $l['maker']))) $sup = (int)$mk[0]['id'];
-        if ($sup && !isset($names[$sup])) $names[$sup] = (string) scalar('SELECT co.name FROM companies co WHERE co.id = ? AND co.is_active = 1 AND ' . sup_where(), [$sup]);
+        $supOf[(int)$l['id']] = $sup; if ($sup) $names[$sup] = ''; }
+    foreach (array_chunk(array_keys($names), 400) as $ch) foreach (all('SELECT co.id, co.name FROM companies co WHERE co.id IN (' . implode(',', array_map('intval', $ch)) . ') AND co.is_active = 1 AND ' . sup_where()) as $x) $names[(int)$x['id']] = (string)$x['name'];
+    foreach ($L as $l) { if (!isset($supOf[(int)$l['id']])) continue; $sup = $supOf[(int)$l['id']];
         if ($sup && $names[$sup] !== '') { $P['groups'][$sup] = $P['groups'][$sup] ?? ['name' => $names[$sup], 'lines' => []]; $P['groups'][$sup]['lines'][] = $l; } else $P['none'][] = $l;
     }
     return $P;
