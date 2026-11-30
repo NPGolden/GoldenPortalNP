@@ -105,17 +105,44 @@ function eqp_of_person(int $pid): array { if (!eqp_has() || !$pid) return []; tr
 /** Where a unit is, in a few words: the warehouse and place, or the person. */
 function eqp_where(array $u): string { return match (eqp_state($u)) { 'person' => '👤 ' . (string)$u['person'], 'project' => '📍 ' . (string)($u['project_code'] ?? '') . ((string)($u['site_user'] ?? '') !== '' ? ' · ' . $u['site_user'] : ''), 'wh' => '🏬 ' . (string)$u['wh_code'] . ((string)($u['location'] ?? '') !== '' ? ' · ' . $u['location'] : ''), 'retired' => t('eqp.s_retired') . ($u['retired_on'] ? ' ' . fmt_date($u['retired_on']) : ''), default => t('eqp.s_out') }; }
 
-/** The unit is given to a person: a line on the equipment list of the person (a draft that HR issues), the unit out of the warehouse in that name. */
-function eqp_give_from_post(): int {
-    if (!eqp_can_give()) throw new RuntimeException(t('err.noaccess')); $id = (int)($_POST['unit_id'] ?? 0); $u = eqp_unit($id); if (!$u) throw new RuntimeException(t('err.notfound'));
+/** The unit is given to a person: a line on the equipment list of the person, the unit out of the warehouse in that name. Returns [person id, draft line id (0 when HR issues the list), category]. */
+function eqp_give_unit(int $id, int $personId, string $catWanted = 'tool', string $cond = 'good', string $note = ''): array {
+    if (!eqp_can_give()) throw new RuntimeException(t('err.noaccess')); $u = eqp_unit($id); if (!$u) throw new RuntimeException(t('err.notfound'));
     if ($u['status'] !== 'in_stock') throw new RuntimeException(t('sn.not_in_stock', ['s' => (string)$u['serial_no'], 'st' => t('sn.s_' . $u['status'])]));
     $cal = eqp_cal($u); if ($cal && $cal[0] === 'out') throw new RuntimeException(t('eqp.e_out_of_service', ['c' => (string)$u['ism_code']]));
-    $cat = $cal ? 'instrument' : (string)($_POST['category'] ?? 'tool'); $keep = $_POST;
-    try { $_POST = ['person_id' => (int)($keep['person_id'] ?? 0), 'category' => $cat, 'inv_sn' => $id, 'src_id' => $cal ? (int)$u['ism_eq_id'] : 0, 'description' => trim((string)$u['description'] . ((string)$u['maker'] !== '' ? ' — ' . trim($u['maker'] . ' ' . $u['factory_code']) : '')), 'asset_tag' => (string)($u['asset_tag'] ?? ''), 'cond_out' => (string)($keep['cond_out'] ?? 'good'), 'note' => (string)($keep['note'] ?? ''), 'qty' => '1'];
+    $cat = $cal ? 'instrument' : $catWanted; $keep = $_POST;
+    try { $_POST = ['person_id' => $personId, 'category' => $cat, 'inv_sn' => $id, 'src_id' => $cal ? (int)$u['ism_eq_id'] : 0, 'description' => trim((string)$u['description'] . ((string)$u['maker'] !== '' ? ' — ' . trim($u['maker'] . ' ' . $u['factory_code']) : '')), 'asset_tag' => (string)($u['asset_tag'] ?? ''), 'cond_out' => $cond, 'note' => $note, 'qty' => '1'];
         $GLOBALS['hre_no_hr'] = in_array($cat, EQP_DIRECT, true); $pid = hre_add_from_post(); } finally { $_POST = $keep; $GLOBALS['hre_no_hr'] = false; }
     if ($cal) eqp_ism_sync($id);
-    if (in_array($cat, EQP_DIRECT, true)) { $line = (int) scalar("SELECT id FROM hr_eq_items WHERE inv_serial_id = ? AND person_id = ? AND status = 'draft' ORDER BY id DESC LIMIT 1", [$id, $pid]); if ($line) hre_issue_direct($pid, [$line]); }   // R97-292: a tool goes to the person at once — the list waits for the person, not for HR
+    $line = in_array($cat, EQP_DIRECT, true) ? (int) scalar("SELECT id FROM hr_eq_items WHERE inv_serial_id = ? AND person_id = ? AND status = 'draft' ORDER BY id DESC LIMIT 1", [$id, $pid]) : 0;
+    return [$pid, $line, $cat];
+}
+function eqp_give_from_post(): int {
+    [$pid, $line] = eqp_give_unit((int)($_POST['unit_id'] ?? 0), (int)($_POST['person_id'] ?? 0), (string)($_POST['category'] ?? 'tool'), (string)($_POST['cond_out'] ?? 'good'), (string)($_POST['note'] ?? ''));
+    if ($line) hre_issue_direct($pid, [$line]);   // R97-292: a tool goes to the person at once — the list waits for the person, not for HR
     return $pid;
+}
+/** R97-298 — from the measuring equipment register: the ticked instruments that are in the warehouse go to one person, or each to the owner of its record.
+ *  One list per person, which the person confirms line by line (My equipment, apps). Returns ['given' => n, 'people' => n, 'skip' => [reason => n]]. */
+function eqp_give_many_from_post(): array {
+    if (!eqp_can_give() || !eqp_qh()) throw new RuntimeException(t('err.noaccess'));
+    $recs = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['rec'] ?? []))))), 0, 300); if (!$recs) throw new RuntimeException(t('eqp.many_none'));
+    $to = (string)($_POST['person_id'] ?? ''); $byOwner = $to === 'owner'; $pid0 = $byOwner ? 0 : (int)$to; if (!$byOwner && (!$pid0 || !hr_person($pid0))) throw new RuntimeException(t('eqp.many_noperson'));
+    $units = eqp_of_ism($recs); $res = ['given' => 0, 'people' => 0, 'skip' => []]; $lines = []; $skip = function (string $k) use (&$res) { $res['skip'][$k] = ($res['skip'][$k] ?? 0) + 1; };
+    $owners = []; if ($byOwner) foreach (all('SELECT id, owner_user_id FROM ism_records WHERE reg = ? AND id IN (' . implode(',', $recs) . ')', ['qequip']) as $r) $owners[(int)$r['id']] = (int)$r['owner_user_id'];
+    foreach ($recs as $rid) { $u = $units[$rid] ?? null;
+        if (!$u) { $skip('nounit'); continue; } if ($u['status'] !== 'in_stock') { $skip('notstock'); continue; }
+        $pid = $pid0; if ($byOwner) { $p = !empty($owners[$rid]) ? hr_person_of_user($owners[$rid]) : null; if (!$p || empty($p['is_active'])) { $skip('noowner'); continue; } $pid = (int)$p['id']; }
+        try { [$pp, $line] = eqp_give_unit((int)$u['id'], $pid, 'instrument', 'good', ''); if ($line) $lines[$pp][] = $line; $res['given']++; }
+        catch (Throwable $e) { $skip(str_contains($e->getMessage(), (string)$u['ism_code']) ? 'out' : 'other'); error_log('[eqp] give many ' . (int)$u['id'] . ': ' . $e->getMessage()); }
+    }
+    foreach ($lines as $pid => $ids) { hre_issue_direct((int)$pid, $ids); $res['people']++; }
+    return $res;
+}
+/** For the measuring equipment register: a pill telling whether the person who holds the unit has confirmed it. */
+function eqp_hold_pill(array $u): string {
+    if (($u['status'] ?? '') !== 'with_person') return ''; $s = (string)($u['eq_status'] ?? '');
+    return match ($s) { 'pending', 'draft' => pill('warn', t('eqp.h_wait')), 'held' => pill('green', t('eqp.h_ok')), 'missing' => pill('bad', t('hre.st_missing')), default => '' };
 }
 /** R97-292 — the warehouse takes a tool or an instrument back from the person who holds it: the line is closed as returned, the unit is in its warehouse again. */
 function eqp_take_back_from_post(): int {
@@ -264,6 +291,8 @@ function eqp_handle_action(string $action): bool {
         case 'eqp_save':      $id = eqp_save_from_post(); flash('good', t('sys.saved')); $one($id);
         case 'eqp_measuring': $id = eqp_measuring_from_post(); flash('good', t('sys.saved')); $one($id, '#cal');
         case 'eqp_give':      { $id = (int)($_POST['unit_id'] ?? 0); eqp_give_from_post(); $uu = eqp_unit($id); flash('good', t($uu && in_array((string)$uu['eq_cat'], EQP_DIRECT, true) ? 'eqp.given_t' : 'eqp.given')); $one($id, '#holder'); }
+        case 'eqp_give_many': { $r = eqp_give_many_from_post(); $why = []; foreach ($r['skip'] as $k => $n) $why[] = $n . ' × ' . t('eqp.sk_' . $k);
+            flash($r['given'] ? 'good' : 'warn', t('eqp.many_done', ['n' => $r['given'], 'p' => $r['people']]) . ($why ? ' ' . t('eqp.many_skip', ['why' => implode(', ', $why)]) : '')); redirect('qhse', ['reg' => 'qequip', '_r' => uniqid()]); }
         case 'eqp_take_back': $id = eqp_take_back_from_post(); flash('good', t('eqp.takeback_ok')); $one($id, '#holder');
         case 'eqp_retire':    $id = eqp_retire_from_post(); flash('good', t('eqp.retired_ok')); $one($id);
         case 'eqp_import_parse': { $_SESSION['eqp_import'] = eqp_import_read(eqp_import_file_rows($_FILES['file'] ?? []), (string)($_POST['order'] ?? 'auto')); redirect('inv_equipment_import', ['_r' => uniqid()]); }

@@ -5174,3 +5174,19 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Only the five listed parameter names are kept, in the server session of the signed-in user; they are read again through the same checks as a typed address (casts, date pattern, escaped output). Nothing new is stored in the browser. Rights to Payables are unchanged.
 
+## §576 Measuring equipment — holder and confirmation in the register, hand-out from the register (GAS-CP-R97-298, v1.279.0)
+
+**Asked.** See in the measuring equipment list who has each instrument; the person must see it in My equipment; the person must confirm that he really has the specific instrument.
+
+**Found.** The parts existed (R97-290 / 292: a unit given to a person goes on a list the person accepts line by line; My equipment and the apps show it) but nothing had been handed out: the list import puts every unit in a warehouse, and the «Owner» of an ISO record is not a hand-out, so My equipment stayed empty. Giving 40 instruments one by one from the unit page was not practical.
+
+**Change.** No migration.
+- `eqp_give_unit()` (taken out of `eqp_give_from_post()`); `eqp_give_many_from_post()` — action `eqp_give_many` (QHSE with the right to give): record ids `rec[]` (≤ 300), `person_id` = a personnel card or `owner` (the active personnel card of the owner of each record). Units not in stock, without a unit, without such an owner or out of service are left out and counted. One issue list per person through `hre_issue_direct()`; the person is notified.
+- `views/isms.php` (register `qequip`): tick box on instruments in stock, the bar «Give the ticked instruments to», the counter line, `eqp_hold_pill()` under the holder (line `pending` → waiting, `held` → confirmed).
+- `hre_refused_notify()`: a refused line of category `instrument` is also told to the QHSE team; four variables that a comment had swallowed in R97-292 are set again (a PHP warning, no wrong result).
+- Georgian: one text of R97-295 that was still English is translated.
+
+**Tests (bench, demo data).** Two instruments to one person → one list of two lines, both «waiting»; a record already with a person and an unknown record left out and counted; «owner of each record» → given where the owner has a personnel card, left out otherwise; nothing ticked and no person refused with a message; a member of staff without the right refused. The person accepts one and refuses one → «Confirmed by the person» / back in the warehouse, notices sent. Register and My equipment rendered without warnings.
+
+**Security.** The action needs the QHSE right and the right to give equipment, checked on the server; record ids are cast to integers and limited; the person must exist; CSRF as on every form; confirmation stays with the signed-in person only (unchanged rule of `hre_accept_lines`). Not tested: on the live data, the apps on real phones.
+

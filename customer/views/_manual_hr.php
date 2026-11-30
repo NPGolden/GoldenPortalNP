@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Measuring instruments (v1.279.0): tools and instruments are handed out by QHSE and the warehouse and confirmed by the person; HR is not involved. A refused instrument is told to QHSE, not to HR.',
       'Payables remembers the filter (v1.278.2): no change for HR.',
       'Golden HR 1.2.7 (v1.278.1): adding this device under More › Passkeys keeps the name and the code box when you leave for the authenticator and come back, also after the app locked in the meantime.',
       'HR dashboard, planning and leave lists open faster (v1.278.0): the leave taken and pending after a cut-over date («counted from» on the entitlement) is read once for everybody instead of once per person, leave type and figure. Balances, taken and pending days and hours are the same as before — they were compared person by person on the test bench, also for leave on the cut-over date itself and the day after. Entries saved by HR are computed as before, directly.',

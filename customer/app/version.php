@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.278.2';
-const CP_BUILD   = '2026-11-29';
+const CP_VERSION = '1.279.0';
+const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-298', 'version' => '1.279.0', 'date' => '2026-11-30', 'title' => 'Measuring equipment: who holds each instrument and whether the person has confirmed it, shown in the register; instruments handed out from the register to one person or to the owner of each record, confirmed or refused by the person in My equipment and the apps; a refused instrument is told to QHSE', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-297', 'version' => '1.278.2', 'date' => '2026-11-30', 'title' => 'Payables remembers the filter: coming back to Invoices, Payment requests or the Statement from a document shows the last selection again, one memory per tab, with Clear to return to the standard list', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-296', 'version' => '1.278.1', 'date' => '2026-11-30', 'title' => 'Apps: adding this device (passkey) no longer loses the name and the code box when the user leaves for the authenticator and comes back — Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0.17', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-295', 'version' => '1.278.0', 'date' => '2026-11-29', 'title' => 'Corrections after the health report of 29/11/2026: a requisition with many lines and the Purchase orders page read the supplier of a maker once and through its index; Projects reads the production orders of its sub-projects in batches; HR dashboard and planning read leave after a cut-over date once for everybody; sign-in limited per network address (20 refused attempts in 15 minutes), in the portal and the apps; daily report shows refused sign-ins without e-mail', 'db' => null, 'check' => null],
