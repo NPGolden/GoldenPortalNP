@@ -493,11 +493,45 @@ function hre_pdf_out(array $d): void {
 }
 
 /* ------------------------------------------------------------------ actions (index.php, before pm_handle_action) */
+/* ------------------------------------------------------------------ R97-300 · "I hold equipment that is not on my card" — a report to IT (and to the warehouse for tools) */
+function eqr_has(): bool { static $h = null; if ($h === null) { try { $h = hre_has() && (bool) scalar("SHOW TABLES LIKE 'hr_eq_reports'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** Who answers the reports: the IT team, the warehouse / procurement, the administrators. */
+function eqr_can_handle(): bool { return eqr_has() && is_staff() && (hre_it_member() || is_cp_admin() || (function_exists('sn_can') && sn_can())); }
+function eqr_to(string $cat): array {
+    $to = function_exists('ism_team') ? ism_team() : []; try { if (in_array($cat, ['tool', 'instrument'], true) && function_exists('prq_proc_ids')) $to = array_merge($to, prq_proc_ids()); if ($cat === 'instrument' && function_exists('qh_team')) $to = array_merge($to, qh_team()); } catch (Throwable $e) {}
+    if (!$to) $to = array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role = 'admin' LIMIT 5"), 'id'));
+    return array_values(array_unique(array_filter(array_map('intval', $to))));
+}
+/** The signed-in person reports a piece of equipment. $in: category, description, serial_no, asset_tag, since_on, note. Returns the id. */
+function eqr_report(array $in, string $via = 'portal'): int {
+    if (!eqr_has()) throw new RuntimeException(t('err.noaccess')); $p = hre_my_person(); if (!$p) throw new RuntimeException(t('hre.mine_noperson'));
+    $clean = fn($v, int $n) => mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$v)), 0, $n);
+    $cat = (string)($in['category'] ?? 'other'); if (!in_array($cat, HRE_CATS, true)) $cat = 'other'; $desc = $clean($in['description'] ?? '', 200); if (mb_strlen($desc) < 3) throw new RuntimeException(t('eqr.e_desc'));
+    $sn = $clean($in['serial_no'] ?? '', 80); $tag = $clean($in['asset_tag'] ?? '', 40); $note = $clean($in['note'] ?? '', 500); $since = trim((string)($in['since_on'] ?? '')); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) || $since > date('Y-m-d')) $since = null;
+    if ((int) scalar("SELECT COUNT(*) FROM hr_eq_reports WHERE person_id = ? AND status = 'open'", [(int)$p['id']]) >= 20 || (int) scalar('SELECT COUNT(*) FROM hr_eq_reports WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 DAY', [hre_me()]) >= 30) throw new RuntimeException(t('eqr.e_many'));
+    if (scalar("SELECT COUNT(*) FROM hr_eq_reports WHERE person_id = ? AND status = 'open' AND description = ? AND COALESCE(serial_no, '') = ? AND COALESCE(asset_tag, '') = ?", [(int)$p['id'], $desc, $sn, $tag])) throw new RuntimeException(t('eqr.e_twice'));
+    q('INSERT INTO hr_eq_reports (person_id, user_id, category, description, serial_no, asset_tag, since_on, note, via) VALUES (?,?,?,?,?,?,?,?,?)', [(int)$p['id'], hre_me(), $cat, $desc, $sn ?: null, $tag ?: null, $since, $note ?: null, $via === 'app' ? 'app' : 'portal']); $id = (int) db()->lastInsertId();
+    if (function_exists('nf_push')) { $u = current_user(); try { $to = array_values(array_diff(eqr_to($cat), [hre_me()])); if ($to) nf_push($to, 'hre', 'eqr:' . $id, t('eqr.nf_new', ['n' => (string)$p['name_en']]), mb_substr(hre_cat_label($cat) . ' — ' . $desc . ($tag !== '' ? ' · ' . $tag : '') . ($sn !== '' ? ' · S/N ' . $sn : ''), 0, 300), url(function_exists('eqp_can_view') ? 'inv_equipment' : 'hr_equipment') . '#eq-reports', (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')); } catch (Throwable $e) {} }
+    return $id;
+}
+function eqr_of_person(int $pid, int $limit = 30): array { try { return eqr_has() && $pid ? all('SELECT * FROM hr_eq_reports WHERE person_id = ? ORDER BY (status = \'open\') DESC, id DESC LIMIT ' . max(1, min(100, $limit)), [$pid]) : []; } catch (Throwable $e) { return []; } }
+function eqr_open(): array { try { return eqr_can_handle() ? all("SELECT r.*, p.name_en AS person FROM hr_eq_reports r JOIN hr_people p ON p.id = r.person_id WHERE r.status = 'open' AND r.user_id <> ? ORDER BY r.id LIMIT 300", [hre_me()]) : []; } catch (Throwable $e) { return []; } }
+function eqr_pill(array $r): string { return pill(['open' => 'warn', 'done' => 'green', 'rejected' => 'mute'][$r['status']] ?? 'mute', t('eqr.st_' . $r['status'])); }
+/** IT or the warehouse answer a report: done (the equipment is now registered) or rejected (with the reason). The person is told. */
+function eqr_close_from_post(): void {
+    if (!eqr_can_handle()) throw new RuntimeException(t('err.noaccess')); $id = (int)($_POST['report_id'] ?? 0); $r = one("SELECT * FROM hr_eq_reports WHERE id = ? AND status = 'open'", [$id]); if (!$r) throw new RuntimeException(t('err.notfound')); if ((int)$r['user_id'] === hre_me()) throw new RuntimeException(t('eqr.e_own'));   // nobody answers his own report
+    $st = ($_POST['outcome'] ?? '') === 'rejected' ? 'rejected' : 'done'; $ans = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['answer'] ?? ''))), 0, 500); if ($st === 'rejected' && mb_strlen($ans) < 3) throw new RuntimeException(t('eqr.e_answer'));
+    $u = current_user(); q("UPDATE hr_eq_reports SET status = ?, answer = ?, closed_by = ?, closed_name = ?, closed_at = NOW() WHERE id = ? AND status = 'open'", [$st, $ans ?: null, hre_me(), mb_substr((string)($u['full_name'] ?? ''), 0, 120), $id]);
+    if (function_exists('nf_push') && (int)$r['user_id'] !== hre_me()) { try { nf_push([(int)$r['user_id']], 'hre', 'eqr:' . $id . ':' . $st, t('eqr.nf_' . $st, ['d' => mb_substr((string)$r['description'], 0, 80)]), $ans ?: null, url('my_equipment') . '#eq-reports', hre_me(), (string)($u['full_name'] ?? '')); } catch (Throwable $e) {} }
+}
+
 function hre_handle_action(string $action): bool {
     if (!str_starts_with($action, 'hre_')) return false;
     if (!hre_has()) throw new RuntimeException(t('err.noaccess'));
     $back = fn(int $pid, string $hash = '#eq-lines') => redirect('hr_person', ['id' => $pid, 'tab' => 'eq', '_r' => uniqid()], $hash);
     switch ($action) {
+        case 'hre_report_new':   { eqr_report($_POST); flash('good', t('eqr.sent')); redirect('my_equipment', ['_r' => uniqid()], '#eq-reports'); }
+        case 'hre_report_close': { eqr_close_from_post(); flash('good', t('sys.saved')); redirect(($_POST['back'] ?? '') === 'hr' ? 'hr_equipment' : 'inv_equipment', ['_r' => uniqid()], '#eq-reports'); }
         case 'hre_add':      $pid = hre_add_from_post(); flash('good', t('hre.added')); if (!hre_can()) redirect('eq_prepare', ['person' => $pid, '_r' => uniqid()]); $back($pid, '#eq-add');
         case 'hre_del':      $pid = hre_del_from_post(); flash('good', t('hre.removed')); if (!hre_can()) redirect('eq_prepare', ['person' => $pid, '_r' => uniqid()]); $back($pid, '#eq-add');
         case 'hre_kit_save': hre_kit_save_from_post(); flash('good', t('hre.added')); redirect('hr_equipment', ['_r' => uniqid()], '#eq-kits');

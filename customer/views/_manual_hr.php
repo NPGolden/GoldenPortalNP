@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Equipment reports from staff (v1.281.0): staff can report equipment that is not on their card. The reports are answered by IT and, for tools, by the warehouse — HR sees the card on HR › Equipment only when it also belongs to the IT team or is an administrator.',
       'Tools — confirmation by the holder (v1.280.0): tools and instruments are handed out by the warehouse and confirmed by each person; HR is not involved and receives no notification about them.',
       'Measuring instruments (v1.279.0): tools and instruments are handed out by QHSE and the warehouse and confirmed by the person; HR is not involved. A refused instrument is told to QHSE, not to HR.',
       'Payables remembers the filter (v1.278.2): no change for HR.',

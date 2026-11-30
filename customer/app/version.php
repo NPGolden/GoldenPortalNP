@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.280.0';
+const CP_VERSION = '1.281.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-300', 'version' => '1.281.0', 'date' => '2026-11-30', 'title' => 'My equipment: a person reports equipment he holds that is not registered in his name — a report to IT (and to the warehouse for tools and instruments), answered from Company Tools or the HR equipment register; also in the Service, PM and Employee apps (0.8.15, 1.0.28, 1.1.12)', 'db' => 'install/migrate_cp_r97_300_equipment_reports_from_staff.sql', 'check' => 'r9ah'],
         ['ref' => 'GAS-CP-R97-299', 'version' => '1.280.0', 'date' => '2026-11-30', 'title' => 'Company Tools — who holds what, from the check-out list: lines without a return date hand the tool or instrument to the person, who confirms each one in My equipment and the apps; preview, names matched to the personnel cards, numbers matched with or without leading zeros', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-298', 'version' => '1.279.0', 'date' => '2026-11-30', 'title' => 'Measuring equipment: who holds each instrument and whether the person has confirmed it, shown in the register; instruments handed out from the register to one person or to the owner of each record, confirmed or refused by the person in My equipment and the apps; a refused instrument is told to QHSE', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-297', 'version' => '1.278.2', 'date' => '2026-11-30', 'title' => 'Payables remembers the filter: coming back to Invoices, Payment requests or the Statement from a document shows the last selection again, one memory per tab, with Clear to return to the standard list', 'db' => null, 'check' => null],
@@ -769,6 +770,7 @@ function cp_migration_state(): array {
         'r9ae' => $has("SHOW COLUMNS FROM inv_serials LIKE 'site_user_id'") && $has("SHOW TABLES LIKE 'inv_tool_daily'"),   // R97-291
         'r9af' => $has("SHOW COLUMNS FROM inv_tool_daily LIKE 'ack_at'"),   // R97-292
         'r9ag' => $has("SHOW TABLES LIKE 'wl_questions'") && $has("SHOW COLUMNS FROM mob_push_queue LIKE 'not_before'"),   // R97-293
+        'r9ah' => $has("SHOW TABLES LIKE 'hr_eq_reports'"),   // R97-300
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

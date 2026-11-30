@@ -34,6 +34,7 @@ layout_head(t('hre.title'), 'hr_equipment');
   </form>
 </div>
 <?php endif; ?>
+<?php $eqrBack = 'hr'; include __DIR__ . '/_eqr_inbox.php'; ?>
 <?php if ($W['issue'] || $W['return'] || $W['leavers'] || $W['new']): ?>
 <div class="card" id="eq-wait"><h2><?= tt('hre.w_title') ?></h2><table class="tbl" data-nosort><tbody>
   <?php foreach (array_merge($W['issue'], $W['return']) as $d): ?><tr><td><?= $d['kind'] === 'return' ? '↩' : '✉' ?> <a href="<?= url('hr_person', ['id' => (int)$d['person_id'], 'tab' => 'eq']) ?>#eq-docs"><b><?= e($d['name_en']) ?></b></a></td><td><?= e(t($d['kind'] === 'return' ? 'hre.return_list' : 'hre.issue_list') . ' ' . $d['doc_no']) ?></td><td><?= hre_doc_pill($d) ?></td><td class="hint"><?= e(fmt_date(substr((string)$d['created_at'], 0, 10))) ?></td></tr><?php endforeach; ?>

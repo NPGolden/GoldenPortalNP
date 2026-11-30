@@ -29,8 +29,13 @@ final class PortalTools {
         }
         if (function_exists('ptl_has') && ptl_has()) { foreach (ptl_projects(null, (int)($u['id'] ?? 0)) as $pid => $G) $site[] = ['project' => ['id' => $pid, 'code' => $G['p']['code'], 'name' => $G['p']['name'], 'done' => $G['p']['status'] === 'completed'], 'n' => $G['n'], 'units' => array_map([self::class, 'unit'], $G['units'])];
             if ($site) foreach (hr_people(true) as $p) $people[] = ['id' => (int)$p['id'], 'name' => (string)$p['name_en']]; }
-        return ['enabled' => true, 'person' => (bool)$P, 'lists' => $lists, 'items' => $items, 'handed' => $handed, 'site' => $site, 'people' => $people];
+        $reports = []; $cats = [];   // R97-300: equipment the person reported as not registered in his name
+        if ($P && function_exists('eqr_has') && eqr_has()) { foreach (eqr_of_person((int)$P['id'], 15) as $x) $reports[] = ['id' => (int)$x['id'], 'date' => substr((string)$x['created_at'], 0, 10), 'category' => hre_cat_icon((string)$x['category']) . ' ' . self::tr('hre.c_' . (in_array($x['category'], HRE_CATS, true) ? $x['category'] : 'other')), 'description' => (string)$x['description'], 'serial' => (string)$x['serial_no'], 'tag' => (string)$x['asset_tag'], 'status' => (string)$x['status'], 'status_label' => self::tr('eqr.st_' . $x['status']), 'answer' => (string)$x['answer']];
+            foreach (HRE_CATS as $k) $cats[] = ['k' => $k, 'label' => hre_cat_icon($k) . ' ' . self::tr('hre.c_' . $k)]; }
+        return ['enabled' => true, 'person' => (bool)$P, 'lists' => $lists, 'items' => $items, 'handed' => $handed, 'site' => $site, 'people' => $people, 'reports' => $reports, 'report_cats' => $cats];
     }
+    /** R97-300 — {category, description, serial_no, asset_tag, since_on, note}: the person reports equipment he holds that is not on his card. */
+    public static function report(array $p): array { if (!function_exists('eqr_has') || !eqr_has()) throw new ApiException(404, 'Not found'); $id = self::guard(fn() => eqr_report($p, 'app')); return ['status' => 'sent', 'id' => (int)$id, 'mine' => self::mine()]; }
     /** {agree: true, no: {"<line id>": "<reason>"}} — every other line of the list is accepted. */
     public static function answer(int $docId, array $p): array {
         $no = []; foreach ((array)($p['no'] ?? []) as $k => $v) $no[(int)$k] = (string)$v; $keep = $_POST;

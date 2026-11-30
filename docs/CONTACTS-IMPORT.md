@@ -5202,3 +5202,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Upload limits and file types of the register import (5 MB, .csv / .xlsx, not kept); every cell is cut and stripped of control characters and escaped on output; the personnel card of a picked name is checked again on the server; no name is matched by similarity. The action hands out company property and notifies people, so it asks for confirmation and is limited to the warehouse / procurement administrators. Not tested: on the live register and with the real people, the notifications on real phones.
 
+## §578 My equipment — report of equipment that is not registered to the person (GAS-CP-R97-300, v1.281.0)
+
+**Asked.** From My equipment a person must be able to raise a ticket to the IT department for equipment he owns that is not registered to him.
+
+**Change.** Migration `migrate_cp_r97_300_equipment_reports_from_staff.sql` (key r9ah): table `hr_eq_reports` (person, user, category, description, serial number, company number, since, note, via portal / app, status open / done / rejected, answer, closed by / at). In `app/hre.php`:
+- `eqr_report(in, via)` — the signed-in person with a personnel card; description 3–200 characters, category of `HRE_CATS`, a date not in the future; at most 20 open reports per person and 30 a day; the same open report twice is refused. Told (`nf_push`, with the push to the phone): `eqr_to(category)` = the IT team; for tool and instrument also `prq_proc_ids()`; for instrument also the QHSE team; the administrators when nobody else.
+- `eqr_close_from_post()` — `eqr_can_handle()` (IT team, warehouse, administrator), never the reporter himself; «rejected» needs a reason; the person is told.
+- Actions `hre_report_new`, `hre_report_close`; views: card on `my_equipment.php`, `_eqr_inbox.php` on Company Tools and HR › Equipment.
+- Apps: `POST /my-tools/report` (20 an hour), `GET /my-tools` returns `reports` and `report_cats`; `tools.js` (identical in the three apps) shows the form and the reports.
+
+**Tests (bench, demo data).** Reports written with the right people told; the same report again, a two-letter description refused; an unknown category stored as «other» and a future date dropped; HTML in the description shown as text in the portal and in the apps; the reporter cannot answer his own report; «Registered», «Not registered» without and with a reason, a second answer refused; the person told. The three apps in demo mode: empty form refused, report sent and listed, no script errors. The migration runs twice without error.
+
+**Security.** The report can only be made for one's own personnel card; all fields are cut, cleaned of control characters and escaped on output; rate limits in the portal and in the app; answers are limited to IT, warehouse and administrators and checked on the server; restricted roles get only `hre_report_new`. Not tested: on the live portal, the push on real phones.
+

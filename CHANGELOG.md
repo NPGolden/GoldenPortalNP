@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.280.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.281.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.281.0 | GAS-CP-R97-300 | 2026-11-30 | My equipment: a person reports equipment he holds that is not registered in his name — a report to IT (and to the warehouse for tools and instruments), answered from Company Tools or the HR equipment register; also in the Service, PM and Employee apps (0.8.15, 1.0.28, 1.1.12) | `install/migrate_cp_r97_300_equipment_reports_from_staff.sql` |
 | 1.280.0 | GAS-CP-R97-299 | 2026-11-30 | Company Tools — who holds what, from the check-out list: lines without a return date hand the tool or instrument to the person, who confirms each one in My equipment and the apps; preview, names matched to the personnel cards, numbers matched with or without leading zeros | — |
 | 1.279.0 | GAS-CP-R97-298 | 2026-11-30 | Measuring equipment: who holds each instrument and whether the person has confirmed it, shown in the register; instruments handed out from the register to one person or to the owner of each record, confirmed or refused by the person in My equipment and the apps; a refused instrument is told to QHSE | — |
 | 1.278.2 | GAS-CP-R97-297 | 2026-11-30 | Payables remembers the filter: coming back to Invoices, Payment requests or the Statement from a document shows the last selection again, one memory per tab, with Clear to return to the standard list | — |

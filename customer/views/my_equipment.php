@@ -51,6 +51,28 @@ layout_head(t('hre.mine'), 'my_equipment');
   </form><?php endif; ?>
 </div>
 
+<?php if (function_exists('eqr_has') && eqr_has()): $myRep = eqr_of_person($pid); ?>
+<div class="card" id="eq-reports">
+  <h2>📨 <?= tt('eqr.h') ?></h2>
+  <p class="hint"><?= tt('eqr.lede') ?></p>
+  <details<?= $myRep ? '' : ' open' ?>><summary class="btn btn--ghost btn--sm" style="display:inline-block;cursor:pointer;">+ <?= tt('eqr.new') ?></summary>
+  <form method="post" data-lock style="margin-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="hre_report_new">
+    <div class="grid grid-2">
+      <div class="field"><label><?= tt('hre.category') ?></label><select name="category" data-nosearch><?php foreach (HRE_CATS as $k): ?><option value="<?= $k ?>"<?= $k === 'tool' ? ' selected' : '' ?>><?= e(hre_cat_icon($k) . ' ' . hre_cat_label($k)) ?></option><?php endforeach; ?></select></div>
+      <div class="field"><label><?= tt('hre.description') ?> *</label><input name="description" maxlength="200" required placeholder="<?= tt('eqr.desc_ph') ?>"></div>
+      <div class="field"><label><?= tt('hre.tag') ?></label><input name="asset_tag" maxlength="40" placeholder="ET-000"></div>
+      <div class="field"><label><?= tt('hre.serial') ?></label><input name="serial_no" maxlength="80"></div>
+      <div class="field"><label><?= tt('eqr.since') ?></label><input type="date" name="since_on" max="<?= date('Y-m-d') ?>"></div>
+      <div class="field"><label><?= tt('eqr.note') ?></label><input name="note" maxlength="500" placeholder="<?= tt('eqr.note_ph') ?>"></div>
+    </div>
+    <div class="btn-row"><button class="btn btn--gold" type="submit">📨 <?= tt('eqr.send') ?></button></div>
+  </form></details>
+  <?php if ($myRep): ?><div class="table-scroll" style="margin-top:10px;"><table class="tbl tbl--wrap" data-nosort><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('hre.category') ?></th><th><?= tt('hre.description') ?></th><th><?= tt('hre.serial') ?> / <?= tt('hre.tag') ?></th><th><?= tt('th.status') ?></th></tr></thead><tbody>
+  <?php foreach ($myRep as $x): ?><tr><td style="white-space:nowrap;"><?= e(fmt_date(substr((string)$x['created_at'], 0, 10))) ?></td><td><?= e(hre_cat_icon((string)$x['category']) . ' ' . hre_cat_label((string)$x['category'])) ?></td><td><b><?= e($x['description']) ?></b><?= (string)$x['note'] !== '' ? '<br><span class="hint">' . e($x['note']) . '</span>' : '' ?></td><td class="mono"><?= e(trim((string)$x['serial_no'] . ((string)$x['asset_tag'] !== '' ? ' / ' . $x['asset_tag'] : ''), ' /')) ?></td><td><?= eqr_pill($x) ?><?= $x['closed_at'] ? '<br><span class="hint">' . e(fmt_date(substr((string)$x['closed_at'], 0, 10)) . ' · ' . (string)$x['closed_name']) . '</span>' : '' ?><?= (string)$x['answer'] !== '' ? '<br><span class="hint">' . e($x['answer']) . '</span>' : '' ?></td></tr><?php endforeach; ?>
+  </tbody></table></div><?php endif; ?>
+</div>
+<?php endif; ?>
+
 <?php if ($docs): ?>
 <div class="card" id="eq-docs"><h2>📑 <?= tt('hre.docs_title') ?> <span class="count"><?= count($docs) ?></span></h2>
   <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('hre.doc') ?></th><th class="num"><?= tt('hre.lines') ?></th><th><?= tt('th.status') ?></th><th></th></tr></thead><tbody>
