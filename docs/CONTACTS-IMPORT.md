@@ -5164,3 +5164,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Only the device name the user typed and a flag stay on the phone, for 15 minutes, and are removed on success; the one-time code is never written anywhere. The step-up rule on the server is unchanged: the authenticator code is still required and checked for every new passkey. The explanation text is set with `textContent`. No new request, right or input on the portal.
 
+## §575 Payables — remembered filter (GAS-CP-R97-297, v1.278.2)
+
+**Reported.** Payables did not remember the filter: returning from a document reset it. **Cause.** The page was never entered in `FLT_PAGES` (`app/flt.php`, R29-008), so `flt_apply()` did nothing for it.
+
+**Change.** `'payables' => ['ctx' => ['tab' => 'invoices'], 'keys' => ['status', 'supplier_id', 'q', 'from', 'to']]` — one slot per tab (invoices, requests, statement; the aging tab has no filter). `views/payables.php` shows `flt_hint()` under the filter bars of Invoices and Payment requests. No migration.
+
+**Tests (bench, demo data).** Selection on Invoices restored on a call without parameters; Payment requests keeps its own («mine») and restores it also when a request is opened by id; «All» (empty values) is a choice and is restored; `reset=1` forgets; the Statement keeps supplier and dates. Page rendered without warnings for both tabs.
+
+**Security.** Only the five listed parameter names are kept, in the server session of the signed-in user; they are read again through the same checks as a typed address (casts, date pattern, escaped output). Nothing new is stored in the browser. Rights to Payables are unchanged.
+

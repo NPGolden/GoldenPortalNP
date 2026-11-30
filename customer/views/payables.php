@@ -40,6 +40,7 @@ layout_head(t('si.title'), 'payables');
   <div class="field"><label><?= tt('pr.search') ?></label><input name="q" value="<?= e($f['q']) ?>" placeholder="<?= tt('si.search_ph') ?>"></div>
   <div class="field"><label>&nbsp;</label><button class="btn btn--sm" type="submit"><?= tt('btn.apply') ?></button></div>
 </form>
+<?= function_exists('flt_hint') ? flt_hint('payables', ['tab' => 'invoices']) : '' ?>
 <div class="card">
 <form method="post" action="<?= url('payables', ['tab' => 'requests']) ?>" data-lock id="req-form"><?= csrf_field() ?><input type="hidden" name="action" value="si_request">
 <table class="tbl tbl--wrap">
@@ -89,6 +90,7 @@ layout_head(t('si.title'), 'payables');
   <div class="field"><label><?= tt('po.supplier') ?></label><select name="supplier_id"><option value=""><?= tt('flt.any') ?></option><?php foreach ($sups as $s): ?><option value="<?= (int)$s['id'] ?>"<?= $sel($s['id'], $rf['supplier_id']) ?>><?= e($s['name']) ?></option><?php endforeach; ?></select></div>
   <div class="field"><label>&nbsp;</label><button class="btn btn--sm" type="submit"><?= tt('btn.apply') ?></button></div>
 </form>
+<?= function_exists('flt_hint') ? flt_hint('payables', ['tab' => 'requests']) : '' ?>
 <div class="card">
   <table class="tbl tbl--wrap"><thead><tr><th><?= tt('si.req_no') ?></th><th><?= tt('si.priority') ?></th><th><?= tt('po.supplier') ?></th><th><?= tt('th.vessel') ?> · <?= tt('prq.project') ?></th><th class="num"><?= tt('po.amount') ?></th><th><?= tt('si.pay_by') ?></th><th><?= tt('prq.requester') ?></th><th class="num"><?= tt('si.invoices') ?></th><th><?= tt('prq.status') ?></th></tr></thead><tbody>
   <?php if (!$reqs): ?><tr><td colspan="9" class="hint"><?= tt('si.none') ?></td></tr><?php endif; ?>

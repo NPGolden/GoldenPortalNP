@@ -31,6 +31,7 @@ const FLT_PAGES = [
     'admin_log'       => ['ctx' => [],              'keys' => ['q', 'from', 'to', 'outcome']],
     'admin_customers' => ['ctx' => [],              'keys' => ['q', 'status']],
     'purchase_orders' => ['ctx' => ['tab' => 'po'], 'keys' => ['status', 'purpose', 'supplier_id', 'vessel_id', 'q']],   // R97-141: one memory per tab (orders, pipeline, RFQ)
+    'payables'        => ['ctx' => ['tab' => 'invoices'], 'keys' => ['status', 'supplier_id', 'q', 'from', 'to']],   // R97-297: one memory per tab (invoices, payment requests, statement)
     'requisitions'    => ['ctx' => [],              'keys' => ['q', 'status', 'project_id', 'mine']],
     'subproject'      => ['ctx' => ['id', 'tab'],   'keys' => ['ist', 'iside', 'icat', 'iq', 'isort', 'idir'], 'when' => ['tab' => 'issues']],
 ];
