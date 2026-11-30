@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.286.1';
+const CP_VERSION = '1.287.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-308', 'version' => '1.287.0', 'date' => '2026-11-30', 'title' => 'Planning — place of the work with coordinates and map link, an entry is changed on the board; Service app — the works I am planned for are ready choices of a new service report', 'db' => 'install/migrate_cp_r97_308_planning_location_coordinates.sql', 'check' => 'r9ak'],
         ['ref' => 'GAS-CP-R97-307', 'version' => '1.286.1', 'date' => '2026-11-30', 'title' => 'Tools sent to a project — the delivery note is addressed to the supervisor (notice, acceptance in the app); the notice about tools opens My tools; My tools shows the tools of my projects above the tools in my name', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-306', 'version' => '1.286.0', 'date' => '2026-11-30', 'title' => 'Company Tools — ticked tools are kept over pages, searches and filters; chosen tools shown as a list; tools added by number; tick all of a page or of a filter', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-305', 'version' => '1.285.0', 'date' => '2026-11-30', 'title' => 'Delivery notes — internal note «to staff for testing»: parts leave the warehouse in the name of a staff member for a project and sub-project, he sees them under My equipment and in the apps, and they come back with a return note to stay in stock or go on to a project or to production', 'db' => 'install/migrate_cp_r97_305_delivery_note_to_staff_for_testing.sql', 'check' => 'r9aj'],
@@ -780,6 +781,7 @@ function cp_migration_state(): array {
         'r9ah' => $has("SHOW TABLES LIKE 'hr_eq_reports'"),   // R97-300
         'r9ai' => $has("SHOW COLUMNS FROM inv_dn_lines LIKE 'ret_line_id'"),   // R97-302
         'r9aj' => $has("SHOW COLUMNS FROM inv_delivery_notes WHERE Field = 'kind' AND Type LIKE '%test%'"),   // R97-305
+        'r9ak' => $has("SHOW COLUMNS FROM plan_entries LIKE 'loc_lat'"),   // R97-308
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

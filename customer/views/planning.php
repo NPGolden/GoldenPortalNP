@@ -65,7 +65,7 @@ layout_head($title, 'planning');
         <td class="pl-name"><b><?= e($p['full_name']) ?></b><?php if ($canEdit): ?><a class="pl-clear" href="#pleditor" data-user="<?= $uid ?>" data-name="<?= e($p['full_name']) ?>" title="<?= tt('pl.assign') ?>">+</a><?php endif; ?></td>
         <?php foreach ($dayInfo as $d => $di): $es = $days[$d] ?? []; ?>
           <td class="pl-cell<?= $di['off'] ? ' is-off' : '' ?><?= $d === $today ? ' is-today' : '' ?><?= !$es && !$di['off'] && $d >= $today ? ' is-gap' : '' ?>"<?= $canEdit ? ' data-user="' . $uid . '" data-name="' . e($p['full_name']) . '" data-date="' . $d . '"' : '' ?>>
-            <?php foreach ($es as $e): ?><span class="pl-chip pl-<?= pl_tone($e) ?>" title="<?= e(pl_label($e, true) . ($e['car'] ? ' · 🚐 ' . $e['car'] : '') . ($e['note'] ? ' · ' . $e['note'] : '')) ?>" data-id="<?= (int)$e['id'] ?>"<?= !empty($e['work_id']) ? ' data-work="' . (int)$e['work_id'] . '"' : '' ?><?= $e['subproject_id'] ? ' data-sub="' . (int)$e['subproject_id'] . '"' : '' ?><?= $e['project_id'] ? ' data-project="' . (int)$e['project_id'] . '"' : '' ?>><?= e(pl_label($e)) ?><?= $e['car'] ? '<i>🚐</i>' : '' ?><?= $e['note'] ? '<i>✎</i>' : '' ?></span><?php endforeach; ?>
+            <?php foreach ($es as $e): ?><span class="pl-chip pl-<?= pl_tone($e) ?>" title="<?= e(pl_label($e, true) . ($e['car'] ? ' · 🚐 ' . $e['car'] : '') . (!empty($e['loc_name']) ? ' · 📍 ' . $e['loc_name'] : '') . ($e['note'] ? ' · ' . $e['note'] : '')) ?>" data-id="<?= (int)$e['id'] ?>"<?= !empty($e['work_id']) ? ' data-work="' . (int)$e['work_id'] . '"' : '' ?><?= $e['subproject_id'] ? ' data-sub="' . (int)$e['subproject_id'] . '"' : '' ?><?= $e['project_id'] ? ' data-project="' . (int)$e['project_id'] . '"' : '' ?><?php if ($canEdit): ?> data-kind="<?= e($e['kind']) ?>" data-date="<?= e($d) ?>" data-who="<?= e($p['full_name']) ?>" data-car="<?= (int)$e['car_id'] ?>" data-note="<?= e((string)$e['note']) ?>" data-loc="<?= e((string)($e['loc_name'] ?? '')) ?>" data-coords="<?= isset($e['loc_lat']) && $e['loc_lat'] !== null ? e((float)$e['loc_lat'] . ', ' . (float)$e['loc_lng']) : '' ?>"<?php endif; ?>><?= e(pl_label($e)) ?><?= $e['car'] ? '<i>🚐</i>' : '' ?><?= !empty($e['loc_name']) || (isset($e['loc_lat']) && $e['loc_lat'] !== null) ? '<i>📍</i>' : '' ?><?= $e['note'] ? '<i>✎</i>' : '' ?></span><?php endforeach; ?>
           </td>
         <?php endforeach; ?>
         <td class="num"><?= $c['work'] ?></td><td class="num"><?= $c['leave'] ?></td><td class="num"><?= $c['sick'] ?></td><td class="pl-vessels"><?= e(implode(', ', $c['vessels'])) ?></td>
@@ -81,9 +81,9 @@ layout_head($title, 'planning');
 <div class="card">
   <h2><?= tt('pl.next_two_weeks') ?></h2>
   <?php if (!$mine): ?><p class="hint"><?= tt('pl.nothing_planned') ?></p><?php else: ?>
-  <div class="table-scroll"><table class="tbl--compact"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('pl.assignment') ?></th><th><?= tt('pl.car') ?></th><th><?= tt('pl.note') ?></th><th><?= tt('pl.open_items') ?></th></tr></thead><tbody>
+  <div class="table-scroll"><table class="tbl--compact"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('pl.assignment') ?></th><th><?= tt('pl.car') ?></th><th><?= tt('pl.loc') ?></th><th><?= tt('pl.note') ?></th><th><?= tt('pl.open_items') ?></th></tr></thead><tbody>
     <?php foreach ($mine as $d => $es): foreach ($es as $e): $items = $e['kind'] === 'work' ? pl_open_items($e['project_id'] ? (int)$e['project_id'] : null, $e['subproject_id'] ? (int)$e['subproject_id'] : null, 5) : []; ?>
-      <tr><td class="date"><?= e(fmt_date($d)) ?> <span class="hint"><?= e($wd[(int) date('N', strtotime($d))]) ?></span></td><td><span class="pl-chip pl-<?= pl_tone($e) ?>"><?= e(pl_label($e, true)) ?></span><?= $e['subproject_id'] ? ' <a class="btn btn--ghost btn--sm" href="' . url('subproject', ['id' => (int)$e['subproject_id']]) . '">' . tt('fsr.open') . '</a>' : '' ?></td><td><?= e($e['car'] ?: '—') ?></td><td><?= e($e['note'] ?: '—') ?></td>
+      <tr><td class="date"><?= e(fmt_date($d)) ?> <span class="hint"><?= e($wd[(int) date('N', strtotime($d))]) ?></span></td><td><span class="pl-chip pl-<?= pl_tone($e) ?>"><?= e(pl_label($e, true)) ?></span><?= $e['subproject_id'] ? ' <a class="btn btn--ghost btn--sm" href="' . url('subproject', ['id' => (int)$e['subproject_id']]) . '">' . tt('fsr.open') . '</a>' : '' ?></td><td><?= e($e['car'] ?: '—') ?></td><td><?php $mu_ = function_exists('pl_map_url') ? pl_map_url($e) : ''; if ($mu_ !== ''): ?><?= e((string)($e['loc_name'] ?? '')) ?> <a class="btn btn--ghost btn--sm" href="<?= e($mu_) ?>" target="_blank" rel="noopener noreferrer">📍 <?= tt('pl.loc_map') ?></a><?php if (isset($e['loc_lat']) && $e['loc_lat'] !== null): ?><br><span class="hint mono"><?= e((float)$e['loc_lat'] . ', ' . (float)$e['loc_lng']) ?></span><?php endif; ?><?php else: ?>—<?php endif; ?></td><td><?= e($e['note'] ?: '—') ?></td>
         <td><?php if ($items): ?><ul class="pl-items"><?php foreach ($items as $it): ?><li><a href="<?= $it['url'] ?>"><?= e($it['ref']) ?></a> <span class="hint"><?= e(fmt_date($it['date'])) ?></span> — <?= e(mb_substr($it['text'], 0, 160)) ?></li><?php endforeach; ?></ul><?php else: ?><span class="hint">—</span><?php endif; ?></td></tr>
     <?php endforeach; endforeach; ?></tbody></table></div>
   <?php endif; ?>
@@ -116,6 +116,8 @@ layout_head($title, 'planning');
         <select name="project_id" id="pl_project"><option value=""><?= tt('pl.pick_project') ?></option><?php foreach ($projOpts as $pr): ?><option value="<?= (int)$pr['id'] ?>"><?= e(($pr['vessel'] ? $pr['vessel'] . ' · ' : '') . ($pr['project_code'] ?: $pr['name'])) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label><?= tt('pl.car') ?></label><select name="car_id"><option value="">—</option><?php foreach ($cars as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name'] . ($c['plate'] ? ' · ' . $c['plate'] : '')) ?></option><?php endforeach; ?></select><?php if (is_cp_admin()): ?><p class="hint"><a href="#plcars"><?= tt('pl.manage_cars') ?></a></p><?php endif; ?></div>
       <div class="field" style="grid-column: span 2;"><label><?= tt('pl.note') ?></label><input name="note" maxlength="500" placeholder="<?= tt('pl.note_ph') ?>"></div>
+      <?php if (pl_loc_has()): ?><div class="field"><label>📍 <?= tt('pl.loc') ?></label><input name="loc_name" id="pl_loc" maxlength="160" placeholder="<?= tt('pl.loc_ph') ?>"></div>
+      <div class="field" style="grid-column: span 2;"><label><?= tt('pl.loc_coords') ?></label><input name="loc_coords" id="pl_coords" maxlength="600" autocomplete="off" placeholder="<?= tt('pl.loc_coords_ph') ?>"><p class="hint"><?= tt('pl.loc_hint') ?></p></div><?php endif; ?>
     </div>
     <div class="btn-row" style="margin-top:4px;">
       <label class="chk" style="margin:0;"><input type="checkbox" name="all_days" value="1"> <?= tt('pl.all_days') ?></label>
@@ -127,8 +129,22 @@ layout_head($title, 'planning');
       <span class="hint"><?= tt('pl.assign_hint') ?></span></div>
   </form>
 </div>
-<div class="card" id="pl-one" style="display:none;">
-  <div class="page-head" style="margin-bottom:6px;"><h2 style="margin:0;" id="pl-one-title"></h2><form method="post" action="<?= url('planning', $keep) ?>" data-lock data-confirm="<?= tt('pl.delete_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('btn.delete') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>" data-confirm-danger><?= csrf_field() ?><input type="hidden" name="action" value="pl_delete"><input type="hidden" name="id" id="pl-one-id"><button class="btn btn--ghost btn--sm btn--danger-ghost" type="submit">✕ <?= tt('btn.delete') ?></button></form></div>
+<div class="card" id="pl-one" style="display:none;border-left:4px solid var(--cp-gold,#C9A227);">
+  <div class="page-head" style="margin-bottom:6px;"><h2 style="margin:0;">✎ <?= tt('pl.edit_h') ?> — <span id="pl-one-title"></span></h2><form method="post" action="<?= url('planning', $keep) ?>" data-lock data-confirm="<?= tt('pl.delete_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('btn.delete') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>" data-confirm-danger><?= csrf_field() ?><input type="hidden" name="action" value="pl_delete"><input type="hidden" name="id" id="pl-one-id"><button class="btn btn--ghost btn--sm btn--danger-ghost" type="submit">✕ <?= tt('btn.delete') ?></button></form></div>
+  <form method="post" action="<?= url('planning', $keep) ?>" data-lock id="pl-edit"><?= csrf_field() ?><input type="hidden" name="action" value="pl_update"><input type="hidden" name="id" id="pl-e-id">
+    <div class="grid grid-3">
+      <div class="field"><label><?= tt('th.date') ?></label><input type="date" name="date" id="pl-e-date" required></div>
+      <div class="field pl-e-work"><label><?= tt('sp.one') ?></label><select name="subproject_id" id="pl-e-sub"><option value=""><?= tt('pl.sub_none') ?></option><?php $cv = null; foreach ($subOpts as $s_): if ($s_['vessel'] !== $cv): if ($cv !== null) echo '</optgroup>'; $cv = $s_['vessel']; echo '<optgroup label="' . e($cv ?: '—') . '">'; endif; ?><option value="<?= (int)$s_['id'] ?>" data-project="<?= (int)$s_['pid'] ?>"><?= e(trim($s_['project_code'] . ' ' . $s_['code']) . ' · ' . $s_['name']) ?></option><?php endforeach; if ($cv !== null) echo '</optgroup>'; ?></select></div>
+      <div class="field pl-e-work"><label><?= tt('pr.one') ?></label><select name="project_id" id="pl-e-project"><option value=""><?= tt('pl.pick_project') ?></option><?php foreach ($projOpts as $pr_): ?><option value="<?= (int)$pr_['id'] ?>"><?= e(($pr_['vessel'] ? $pr_['vessel'] . ' · ' : '') . ($pr_['project_code'] ?: $pr_['name'])) ?></option><?php endforeach; ?></select></div>
+      <div class="field"><label><?= tt('pl.car') ?></label><select name="car_id" id="pl-e-car" data-nosearch><option value="">—</option><?php foreach ($cars as $c_): ?><option value="<?= (int)$c_['id'] ?>"><?= e($c_['name'] . ($c_['plate'] ? ' · ' . $c_['plate'] : '')) ?></option><?php endforeach; ?></select></div>
+      <div class="field" style="grid-column: span 2;"><label><?= tt('pl.note') ?></label><input name="note" id="pl-e-note" maxlength="500"></div>
+      <?php if (pl_loc_has()): ?><div class="field"><label>📍 <?= tt('pl.loc') ?></label><input name="loc_name" id="pl-e-loc" maxlength="160" placeholder="<?= tt('pl.loc_ph') ?>"></div>
+      <div class="field" style="grid-column: span 2;"><label><?= tt('pl.loc_coords') ?></label><input name="loc_coords" id="pl-e-coords" maxlength="600" autocomplete="off" placeholder="<?= tt('pl.loc_coords_ph') ?>"></div><?php endif; ?>
+    </div>
+    <p class="hint" id="pl-e-wp" hidden><?= tt('pl.edit_wp') ?></p>
+    <div class="btn-row"><label class="chk" style="margin:0;"><input type="checkbox" name="following" value="1"> <?= tt('pl.edit_following') ?></label></div>
+    <div class="btn-row" style="margin-top:10px;"><button class="btn btn--gold" type="submit"><?= tt('btn.save') ?></button><span class="hint"><?= tt('pl.edit_hint') ?></span></div>
+  </form>
   <div id="pl-one-items" class="pl-open"></div>
 </div>
 <?php if ($canEdit): ?>
@@ -196,6 +212,10 @@ layout_head($title, 'planning');
       sub.querySelectorAll('optgroup').forEach(function (g) { g.hidden = !g.querySelector('option:not([hidden])'); });
       var c = sub.options[sub.selectedIndex]; if (c && c.value && c.hidden) sub.value = ''; }
     proj.addEventListener('change', subNarrow); subNarrow();
+    var LL = <?= json_encode(function_exists('pl_loc_last') ? pl_loc_last() : ['s' => [], 'p' => []], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>, ln = document.getElementById('pl_loc'), lc = document.getElementById('pl_coords'), lAuto = false;   // R97-308: the last place of the same work is offered
+    function locLast() { if (!ln || !lc) return; if ((ln.value || lc.value) && !lAuto) return; var v = (sub.value && LL.s[sub.value]) || (proj.value && LL.p[proj.value]) || null; ln.value = v ? v[0] : ''; lc.value = v ? v[1] : ''; lAuto = !!v; }
+    if (ln) { [ln, lc].forEach(function (x) { x.addEventListener('input', function () { lAuto = false; }); }); sub.addEventListener('change', locLast); proj.addEventListener('change', locLast); }
+    var es = document.getElementById('pl-e-sub'), ep = document.getElementById('pl-e-project'); if (es && ep) es.addEventListener('change', function () { var o = es.options[es.selectedIndex]; if (es.value && o && ep.value !== o.dataset.project) { ep.value = o.dataset.project; ep.dispatchEvent(new Event('change')); } });
     proj.addEventListener('change', function () { if (!sub.value) loadItems(openBox, proj.value, 0, <?= json_encode(t('pl.open_items')) ?>); });
     // a click on an empty cell or on the "+" next to the name pre-fills the editor
     var plBox = document.getElementById('pl_people'), plNames = JSON.parse(plBox.dataset.names || '{}');
@@ -209,7 +229,10 @@ layout_head($title, 'planning');
     plCount();
     board.addEventListener('click', function (e) {
       var chip = e.target.closest('.pl-chip');
-      if (chip) { e.preventDefault(); if (one) { one.style.display = ''; document.getElementById('pl-one-id').value = chip.dataset.id; document.getElementById('pl-one-title').textContent = chip.title; loadItems(document.getElementById('pl-one-items'), chip.dataset.project, chip.dataset.sub, <?= json_encode(t('pl.open_items')) ?>); one.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+      if (chip) { e.preventDefault(); if (one) { one.style.display = ''; document.getElementById('pl-one-id').value = chip.dataset.id; document.getElementById('pl-one-title').textContent = (chip.dataset.who ? chip.dataset.who + ' · ' : '') + chip.title;
+        var ef = document.getElementById('pl-edit'), G = function (i) { return document.getElementById(i); }, sv = function (i, v) { var el = G(i); if (el) { el.value = v || ''; el.dispatchEvent(new Event('change')); } };
+        if (ef) { G('pl-e-id').value = chip.dataset.id; G('pl-e-date').value = chip.dataset.date || ''; var isW = chip.dataset.kind === 'work', wp = !!chip.dataset.work; ef.querySelectorAll('.pl-e-work').forEach(function (f) { f.style.display = isW && !wp ? '' : 'none'; f.querySelectorAll('select').forEach(function (x) { x.disabled = !(isW && !wp); }); }); G('pl-e-wp').hidden = !wp;
+          sv('pl-e-project', chip.dataset.project); sv('pl-e-sub', chip.dataset.sub); sv('pl-e-car', chip.dataset.car === '0' ? '' : chip.dataset.car); G('pl-e-note').value = chip.dataset.note || ''; if (G('pl-e-loc')) { G('pl-e-loc').value = chip.dataset.loc || ''; G('pl-e-coords').value = chip.dataset.coords || ''; } ef.querySelector('[name="following"]').checked = false; } loadItems(document.getElementById('pl-one-items'), chip.dataset.project, chip.dataset.sub, <?= json_encode(t('pl.open_items')) ?>); one.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       var cell = e.target.closest('.pl-cell[data-user]'), plus = e.target.closest('.pl-clear');
       var t = cell || plus; if (!t) return; e.preventDefault();
       plSet(t.dataset.user);

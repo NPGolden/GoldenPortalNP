@@ -190,7 +190,13 @@ window.REPORTS = (() => {
   // ---------------------------------------------------------------- editor
   async function edit(id, q) {
     const ctx = S().ctx; let f = id === "new" ? null : await DB.get("fsr", id);
-    if (!f) { const tk = q.ticket ? await DB.get("tickets", +q.ticket) : null; f = blank(q.kind === "inspection" ? "inspection" : "service", tk, q); }
+    let planned = [], plannedOn = -1;   // R97-308: the works I am planned for are ready choices of a new report
+    if (!f) { const tk = q.ticket ? await DB.get("tickets", +q.ticket) : null; f = blank(q.kind === "inspection" ? "inspection" : "service", tk, q);
+      try { planned = ((await DB.get("meta", "plan")) || {}).works || []; } catch (e) { planned = []; }
+      if (planned.length && !tk && !q.vessel && !q.project) { plannedOn = planned.findIndex((w) => w.today); if (plannedOn >= 0) { const w = planned[plannedOn]; f = { ...f, vessel_id: w.vessel_id || f.vessel_id, vessel: w.vessel || f.vessel, customer: w.customer || "", location: w.place || "", project_id: w.project_id, subproject_id: w.subproject_id || null }; } }
+    }
+    const plTxt = (k, d) => { const L = { en: ["Planned work", "Not from my planning — I choose below", "today"], el: ["Προγραμματισμένη εργασία", "Εκτός προγραμματισμού — επιλέγω παρακάτω", "σήμερα"], it: ["Lavoro pianificato", "Non dalla mia pianificazione — scelgo sotto", "oggi"], bg: ["Планирана работа", "Не е от планирането ми — избирам по-долу", "днес"], uk: ["Запланована робота", "Не з мого планування — обираю нижче", "сьогодні"], ka: ["დაგეგმილი სამუშაო", "არ არის ჩემი დაგეგმვიდან — ვირჩევ ქვემოთ", "დღეს"] }; let lg = "en"; try { lg = I18N.get(); } catch (e) {} return (L[lg] || L.en)[k]; };
+    const plannedHtml = planned.length ? `<label>📅 ${esc(plTxt(0))}</label><select id="planned" data-nosearch>${planned.map((w, i) => `<option value="${i}" ${i === plannedOn ? "selected" : ""}>${esc((w.today ? plTxt(2) : S().fmt(w.date)) + " — " + [w.vessel, w.code, w.sub].filter(Boolean).join(" · "))}</option>`).join("")}<option value="" ${plannedOn < 0 ? "selected" : ""}>${esc(plTxt(1))}</option></select>` : "";
     const kind = f.kind || "service"; const L = lim();
     UI.chrome(true, f.number || (kind === "inspection" ? t("rep.newins") : t("rep.newsr")), "fsr", true); UI.badge(kind === "inspection" ? "SF-GLD-020" : f.type === "external" ? "EXT" : "SF-GLD-014");
     if (f.status !== "draft") {
@@ -206,6 +212,7 @@ window.REPORTS = (() => {
     const header = `
       <div class="kv"><b>${t("rep.reportno")}</b><span class="v muted">${t("rep.assigned")}</span></div>
       <div class="row2"><div><label>${t("fsr.date")}</label><input id="date" type="date" value="${esc(f.date)}"></div>${kind === "service" ? `<div><label>${t("fsr.type")}</label><select id="type"><option value="internal" ${f.type === "internal" ? "selected" : ""}>${t("fsr.internal")}</option><option value="external" ${f.type === "external" ? "selected" : ""}>${t("fsr.external")}</option></select></div>` : `<div><label>${t("ins.subject")}</label><input id="subject" value="${esc(f.subject)}"></div>`}</div>
+      ${plannedHtml}
       <label>${t("fsr.vessel")}</label><select id="vessel">${ctx.vessels.map((v) => `<option value="${v.id}" data-customer="${esc(v.customer || "")}" data-yard="${esc(v.yard || "")}" ${v.id === f.vessel_id ? "selected" : ""}>${esc(v.name)} — ${esc(v.yard)}</option>`).join("")}</select>
       <div class="row2"><div><label>${t("rep.customer")}</label><input id="customer" value="${esc(f.customer)}"></div><div><label>${t("rep.location")}</label><input id="loc" value="${esc(f.location)}"></div></div>
       <div class="row2"><div><label>${t("rep.pic")}</label><input id="pic" value="${esc(f.pic)}"></div><div><label>${t("rep.position")}</label><input id="pos" value="${esc(f.pic_position)}" ${kind === "inspection" ? "disabled placeholder='—'" : ""}></div></div>
@@ -255,6 +262,10 @@ window.REPORTS = (() => {
       if ($("#type")) $("#type").onchange = (e) => $("#exthint").classList.toggle("hidden", e.target.value !== "external");
       $("#vessel").onchange = (e) => { const o = e.target.selectedOptions[0]; $("#customer").value = o.dataset.customer || ""; if (!$("#loc").value) $("#loc").value = o.dataset.yard || ""; const p = ctx.projects.find((x) => x.vessel_id === +e.target.value); if (p) { $("#project").value = p.id; $("#sub").innerHTML = S().subOptions(p.id, null); } };
       $("#project").onchange = (e) => { $("#sub").innerHTML = S().subOptions(+e.target.value, null); };
+      if ($("#planned")) $("#planned").onchange = (e) => { const w = planned[+e.target.value]; if (e.target.value === "" || !w) return;   // R97-308: one tap fills vessel, customer, place, project and sub-project
+        if (w.vessel_id && $("#vessel").querySelector(`option[value="${w.vessel_id}"]`)) $("#vessel").value = String(w.vessel_id);
+        $("#customer").value = w.customer || ""; $("#loc").value = w.place || "";
+        if ($("#project").querySelector(`option[value="${w.project_id}"]`)) { $("#project").value = String(w.project_id); $("#sub").innerHTML = S().subOptions(w.project_id, w.subproject_id); } };
       const limits = (tk) => { tk.querySelector(".addpart").classList.toggle("hidden", tk.querySelectorAll(".part").length >= L.parts); tk.querySelector(".addline").classList.toggle("hidden", tk.querySelectorAll(".tl").length >= L.lines); tk.querySelector(".addtravel").classList.toggle("hidden", tk.querySelectorAll(".tl").length >= L.lines); };
       const wire = () => {
         root.querySelectorAll("[data-rm]").forEach((b) => b.onclick = async () => { const row = b.closest("[data-row]"); const tk = row.closest(".task"); const pb = row.querySelector(".bph"); if (pb && (row.classList.contains("task") || row.classList.contains("item"))) await UI.photos.drop(pb); row.remove(); renumber(); if (tk && tk.isConnected) limits(tk); renderSummary(); await storePhotos(); });

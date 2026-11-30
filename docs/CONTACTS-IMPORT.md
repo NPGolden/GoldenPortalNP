@@ -5296,3 +5296,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new input; the receiver of the note is the supervisor chosen in the same form and already checked on the server. No new proposal. Not tested: push delivery on real phones.
 
+## §586 Planning — place and coordinates, change of an entry; service report from the planning (GAS-CP-R97-308, v1.287.0)
+
+**Asked.** (1) Location coordinates in the planning so the staff know where they go. (2) Editing an entry of the planning does not work. (3) An engineer who is planned for works has the projects and customer data ready to select in his service report; he writes only when he does not select a planned project.
+
+**Found.** (2) The board had no editing: a click on an entry opened a card with «Delete» only, so a change meant deleting and planning again.
+
+**Change.** Migration `migrate_cp_r97_308_planning_location_coordinates.sql` (key r9ak): `plan_entries.loc_name`, `loc_lat`, `loc_lng`. `app/pl.php`: `pl_loc_has()`, `pl_coords()` (decimal pair or a map link: `@lat,lng`, `q=`/`ll=`, `!3d…!4d…`; range checked), `pl_loc_name()`, `pl_map_url()`, `pl_loc_last()`; `pl_assign()` writes the place; new `pl_update()` (action `pl_update`): day (refused when the same assignment is already on that day), for work the sub-project / project (not for days of a work package), car, note, place, with `following` the later days of the same assignment; planning notices as for every change; `pl_works_me()` and `works` in `GET /me/planning`. `views/planning.php`: fields in the form, 📍 on the board, card «Change the entry», place column with map link in the own view. Apps: `plan.js` (Service, Employee) shows the place with the map link; `reports.js` (Service) offers «Planned work» on a new report.
+
+**Tests (bench, demo data).** Coordinates in six forms read, three wrong ones refused; plan four days with place; change note and place of one day; change with the later days; move onto a day that has the same work refused; move to a free day; work without project, wrong date and unknown entry refused; own view and API carry place and map link; board in a browser: a click fills the card, last place offered; Service app in demo mode: planned work of today chosen and fields filled, second work, «not from my planning».
+
+**Security.** Editing needs the planning right, HR cannot change work entries; coordinates are parsed to numbers and range-checked, pasted links are never stored or opened by the server; the map link is built by the portal from the stored numbers or name and opens with noopener; the app shows the link only when it begins with the map address. Proposal: none new. Not tested: on the live portal and on real phones; the web form of the service report does not offer the planned works yet.
+

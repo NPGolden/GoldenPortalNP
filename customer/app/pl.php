@@ -22,6 +22,22 @@ function pl_has(): bool {
     if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'plan_entries'"); } catch (Throwable $e) { $h = false; } }
     return $h;
 }
+/** R97-308 (key r9ak): the place of the work and its coordinates on an entry. */
+function pl_loc_has(): bool { static $h = null; if ($h === null) { try { $h = pl_has() && (bool) one("SHOW COLUMNS FROM plan_entries LIKE 'loc_lat'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** Coordinates as typed or pasted: «37.9475, 23.6370», «37.9475 23.6370», or a map link that carries them (@lat,lng · q=lat,lng · ll=lat,lng · !3dlat!4dlng). Returns [lat, lng], null when empty; throws when it cannot be read. */
+function pl_coords(string $s): ?array {
+    $s = trim($s); if ($s === '') return null; if (strlen($s) > 600) throw new RuntimeException(t('pl.loc_bad')); $m = null;
+    if (preg_match('/!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/', $s, $m) || preg_match('/[@=](-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/', $s, $m) || preg_match('/^\(?\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)\s*\)?$/', $s, $m)) {
+        $la = (float) str_replace(',', '.', $m[1]); $lo = (float) str_replace(',', '.', $m[2]); if (abs($la) <= 90 && abs($lo) <= 180 && !($la == 0.0 && $lo == 0.0)) return [round($la, 6), round($lo, 6)]; }
+    throw new RuntimeException(t('pl.loc_bad'));
+}
+function pl_loc_name($v): ?string { return mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$v)), 0, 160) ?: null; }
+/** Link that opens the place in a map: by coordinates when there are any, else by the name. */
+function pl_map_url(array $e): string { if (isset($e['loc_lat'], $e['loc_lng']) && $e['loc_lat'] !== null && $e['loc_lng'] !== null) return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((float)$e['loc_lat'] . ',' . (float)$e['loc_lng']); $n = trim((string)($e['loc_name'] ?? '')); return $n !== '' ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($n) : ''; }
+/** The last place planned per sub-project and per project — offered when the same work is planned again. ['s' => [sub id => [name, 'lat, lng']], 'p' => [project id => …]] */
+function pl_loc_last(): array { $o = ['s' => [], 'p' => []]; if (!pl_loc_has()) return $o;
+    try { foreach (all("SELECT project_id, subproject_id, loc_name, loc_lat, loc_lng FROM plan_entries WHERE kind = 'work' AND (loc_name IS NOT NULL OR loc_lat IS NOT NULL) AND plan_date > CURDATE() - INTERVAL 400 DAY ORDER BY id DESC LIMIT 3000") as $r) { $v = [(string)$r['loc_name'], $r['loc_lat'] !== null ? (float)$r['loc_lat'] . ', ' . (float)$r['loc_lng'] : '']; if ($r['subproject_id'] && !isset($o['s'][(int)$r['subproject_id']])) $o['s'][(int)$r['subproject_id']] = $v; if ($r['project_id'] && !isset($o['p'][(int)$r['project_id']])) $o['p'][(int)$r['project_id']] = $v; } } catch (Throwable $e) {}
+    return $o; }
 function pl_kinds(): array { $o = []; foreach (PL_KINDS as $k) $o[$k] = t('pl.k_' . $k); return $o; }
 /** Who may plan: administrators, accounts with the "Project Manager" Golden A/S role, and the PM of at least one active project. */
 function pl_can_edit(?array $u = null): bool {
@@ -72,12 +88,23 @@ function pl_api_me(int $uid): array {
         foreach ($g[$d] ?? [] as $e) {
             $work = $e['kind'] === 'work'; $det = [];
             if ($work) { if (!empty($e['project_code'])) $det[] = (string)$e['project_code']; if (!empty($e['sub_name'])) $det[] = (string)$e['sub_name']; elseif (!empty($e['project_name'])) $det[] = (string)$e['project_name']; if (!empty($e['wp_no'])) $det[] = trim($e['wp_no'] . ' ' . (string)($e['work_title'] ?? '')); }
-            $E[] = ['kind' => (string)$e['kind'], 'label' => mb_substr(pl_label($e), 0, 120), 'detail' => mb_substr(implode(' · ', $det), 0, 200), 'note' => $work || $e['kind'] === 'other' ? mb_substr((string)($e['note'] ?? ''), 0, 200) : '', 'car' => (string)($e['car'] ?? ''), 'hours' => (float)($e['hours'] ?? 0) ?: null,
+            $E[] = ['kind' => (string)$e['kind'], 'label' => mb_substr(pl_label($e), 0, 120), 'detail' => mb_substr(implode(' · ', $det), 0, 200), 'note' => $work || $e['kind'] === 'other' ? mb_substr((string)($e['note'] ?? ''), 0, 200) : '', 'car' => (string)($e['car'] ?? ''), 'hours' => (float)($e['hours'] ?? 0) ?: null, 'place' => (string)($e['loc_name'] ?? ''), 'coords' => isset($e['loc_lat']) && $e['loc_lat'] !== null ? (float)$e['loc_lat'] . ', ' . (float)$e['loc_lng'] : '', 'map' => pl_map_url($e),
                     'absence' => in_array($e['kind'], defined('PN_PLAN_SKIP') ? PN_PLAN_SKIP : ['leave', 'sick', 'parental', 'strike'], true)];
         }
         $days[] = ['date' => $d, 'entries' => $E];
     }
-    return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $days];
+    return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $days, 'works' => pl_works_me($uid)];
+}
+/** R97-308 — the works a person is planned for, from a week back to a week ahead, one per project / sub-project (the nearest day first): ready choices for a new service report. */
+function pl_works_me(int $uid): array {
+    if (!pl_has() || $uid <= 0) return []; $o = []; $today = date('Y-m-d'); $loc = pl_loc_has() ? ', e.loc_name, e.loc_lat, e.loc_lng' : ', NULL AS loc_name, NULL AS loc_lat, NULL AS loc_lng';
+    try { foreach (all("SELECT e.plan_date, e.project_id, e.subproject_id, p.project_code, p.name AS project_name, s.code AS sub_code, s.name AS sub_name, COALESCE(e.vessel_id, p.vessel_id) AS vid, v.name AS vessel, v.yard, c.name AS customer{$loc}
+            FROM plan_entries e JOIN projects p ON p.id = e.project_id LEFT JOIN subprojects s ON s.id = e.subproject_id LEFT JOIN vessels v ON v.id = COALESCE(e.vessel_id, p.vessel_id) LEFT JOIN customers c ON c.id = p.customer_id
+            WHERE e.user_id = ? AND e.kind = 'work' AND e.plan_date BETWEEN CURDATE() - INTERVAL 7 DAY AND CURDATE() + INTERVAL 7 DAY ORDER BY ABS(DATEDIFF(e.plan_date, CURDATE())), e.plan_date DESC, e.id LIMIT 200", [$uid]) as $r) {
+        $k = (int)$r['project_id'] . ':' . (int)$r['subproject_id']; if (isset($o[$k])) { if ((string)$r['plan_date'] === $today) $o[$k]['today'] = true; continue; } if (count($o) >= 12) continue;
+        $o[$k] = ['date' => (string)$r['plan_date'], 'today' => (string)$r['plan_date'] === $today, 'project_id' => (int)$r['project_id'], 'subproject_id' => (int)$r['subproject_id'] ?: null, 'code' => (string)$r['project_code'], 'project' => (string)$r['project_name'], 'sub' => trim((string)$r['sub_code'] . ' ' . (string)$r['sub_name']),
+                  'vessel_id' => (int)$r['vid'] ?: null, 'vessel' => (string)$r['vessel'], 'customer' => (string)$r['customer'], 'place' => (string)($r['loc_name'] ?: $r['yard'])]; } } catch (Throwable $e) { error_log('[pl] works: ' . $e->getMessage()); }
+    return array_values($o);
 }
 /** Short chip label of an entry: "AMBROSIA Y.02" / "Leave". */
 function pl_label(array $e, bool $long = false): string {
@@ -115,6 +142,7 @@ function pl_assign(array $in): int {
     } else { $pid = null; $sid = null; }
     $car = (int)($in['car_id'] ?? 0) ?: null; if ($car && !scalar('SELECT COUNT(*) FROM plan_cars WHERE id = ?', [$car])) $car = null;
     $note = mb_substr(trim((string)($in['note'] ?? '')), 0, 500) ?: null;
+    $locOn = pl_loc_has(); $locN = $locOn ? pl_loc_name($in['loc_name'] ?? '') : null; $locC = $locOn ? pl_coords((string)($in['loc_coords'] ?? '')) : null;   // R97-308
     [$ltype, $reason] = function_exists('hr_assign_check') ? hr_assign_check($kind, $in) : [null, null]; $hrCols = function_exists('hr_has') && hr_has();   // R51-001: leave type + reason
     $all = !empty($in['all_days']); $replace = !empty($in['replace']);
     $cal = function_exists('wc_user_calendar') ? wc_user_calendar($uid) : 'GR';
@@ -126,9 +154,36 @@ function pl_assign(array $in): int {
         else q('DELETE FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = ? AND COALESCE(project_id, 0) = ? AND COALESCE(subproject_id, 0) = ?', [$uid, $date, $kind, (int)$pid, (int)$sid]);
         if ($hrCols) q('INSERT INTO plan_entries (user_id, plan_date, kind, project_id, subproject_id, vessel_id, car_id, note, created_by, leave_type_id, reason) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$uid, $date, $kind, $pid, $sid, $vid, $car, $note, (int)($me['id'] ?? 0) ?: null, $ltype, $reason]);
         else q('INSERT INTO plan_entries (user_id, plan_date, kind, project_id, subproject_id, vessel_id, car_id, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)', [$uid, $date, $kind, $pid, $sid, $vid, $car, $note, (int)($me['id'] ?? 0) ?: null]);
+        if ($locOn && ($locN !== null || $locC)) q('UPDATE plan_entries SET loc_name = ?, loc_lat = ?, loc_lng = ? WHERE id = ?', [$locN, $locC[0] ?? null, $locC[1] ?? null, (int) db()->lastInsertId()]);
         $n++; if (function_exists('pn_plan_touch')) pn_plan_touch($uid, $date);   // R97-199
     }
     if ($kind === 'work' && $sid && function_exists('tm_has') && tm_has()) q('INSERT IGNORE INTO sp_team (subproject_id, user_id, added_by) VALUES (?,?,?)', [$sid, $uid, (int)($me['id'] ?? 0) ?: null]);   // the plan feeds the team
+    return $n;
+}
+/** R97-308 — one entry is changed: its day, for work the sub-project or project, the car, the note, the place and its coordinates. The kind stays (delete and plan again for another kind).
+ *  $in['following']: the car, the note and the place are also written on the later days of the same assignment of the person. Returns how many entries were changed. */
+function pl_update(int $id, array $in): int {
+    require_staff(); if (!pl_can_edit()) throw new RuntimeException(t('err.noaccess'));
+    $e = one('SELECT * FROM plan_entries WHERE id = ?', [$id]); if (!$e) throw new RuntimeException(t('err.notfound'));
+    $work = $e['kind'] === 'work'; if (hr_only() && $work) throw new RuntimeException(t('hr.no_work'));
+    $date = (string)($in['date'] ?? $e['plan_date']); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) throw new RuntimeException(t('pl.bad_dates'));
+    $pid = $e['project_id'] ? (int)$e['project_id'] : null; $sid = $e['subproject_id'] ? (int)$e['subproject_id'] : null; $vid = $e['vessel_id'] ? (int)$e['vessel_id'] : null;
+    if ($work && empty($e['work_id']) && (array_key_exists('subproject_id', $in) || array_key_exists('project_id', $in))) {
+        $sid = (int)($in['subproject_id'] ?? 0) ?: null; $pid = (int)($in['project_id'] ?? 0) ?: null;
+        if ($sid) { $row = one('SELECT project_id FROM subprojects WHERE id = ?', [$sid]); if (!$row) throw new RuntimeException(t('err.notfound')); $pid = (int)$row['project_id']; }
+        if (!$pid) throw new RuntimeException(t('pl.need_project')); if (!scalar('SELECT COUNT(*) FROM projects WHERE id = ?', [$pid])) throw new RuntimeException(t('err.notfound'));
+        $vid = (int) scalar('SELECT vessel_id FROM projects WHERE id = ?', [$pid]) ?: null; }
+    $car = (int)($in['car_id'] ?? 0) ?: null; if ($car && !scalar('SELECT COUNT(*) FROM plan_cars WHERE id = ?', [$car])) $car = null;
+    $note = mb_substr(trim((string)($in['note'] ?? '')), 0, 500) ?: null; $locOn = pl_loc_has(); $locN = $locOn ? pl_loc_name($in['loc_name'] ?? '') : null; $locC = $locOn ? pl_coords((string)($in['loc_coords'] ?? '')) : null;
+    $uid = (int)$e['user_id']; $moved = $date !== (string)$e['plan_date'];
+    if ($moved && scalar('SELECT COUNT(*) FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = ? AND COALESCE(project_id, 0) = ? AND COALESCE(subproject_id, 0) = ? AND id <> ?', [$uid, $date, (string)$e['kind'], (int)$pid, (int)$sid, $id])) throw new RuntimeException(t('pl.upd_dup'));
+    q('UPDATE plan_entries SET plan_date = ?, project_id = ?, subproject_id = ?, vessel_id = ?, car_id = ?, note = ? WHERE id = ?', [$date, $pid, $sid, $vid, $car, $note, $id]);
+    if ($locOn) q('UPDATE plan_entries SET loc_name = ?, loc_lat = ?, loc_lng = ? WHERE id = ?', [$locN, $locC[0] ?? null, $locC[1] ?? null, $id]);
+    $n = 1; $touch = [[$uid, (string)$e['plan_date']], [$uid, $date]];
+    if (!empty($in['following'])) { $later = all('SELECT id, plan_date FROM plan_entries WHERE user_id = ? AND kind = ? AND COALESCE(project_id, 0) = ? AND COALESCE(subproject_id, 0) = ? AND plan_date > ? AND plan_date <= ? + INTERVAL 120 DAY AND id <> ? ORDER BY plan_date LIMIT 200', [$uid, (string)$e['kind'], (int)$pid, (int)$sid, $date, $date, $id]);
+        foreach ($later as $x) { q('UPDATE plan_entries SET car_id = ?, note = ? WHERE id = ?', [$car, $note, (int)$x['id']]); if ($locOn) q('UPDATE plan_entries SET loc_name = ?, loc_lat = ?, loc_lng = ? WHERE id = ?', [$locN, $locC[0] ?? null, $locC[1] ?? null, (int)$x['id']]); $touch[] = [$uid, (string)$x['plan_date']]; $n++; } }
+    if (function_exists('pn_plan_touch')) foreach ($touch as [$tu, $td]) pn_plan_touch($tu, $td);
+    if ($work && $sid && function_exists('tm_has') && tm_has()) q('INSERT IGNORE INTO sp_team (subproject_id, user_id, added_by) VALUES (?,?,?)', [$sid, $uid, (int)(current_user()['id'] ?? 0) ?: null]);
     return $n;
 }
 function pl_delete(int $id): void {
