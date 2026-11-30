@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Delivery notes — return note (v1.282.0): no change for HR.',
       'HR dashboard — «All personnel» in Onboarding and handover (v1.281.1): press «All personnel» on the card to see the onboarding steps of every active person and the handover steps of everybody who left in the last 12 months. Open steps come first; «Show only people with open steps» hides the complete ones. Click a step to go where it is done.',
       'Equipment reports from staff (v1.281.0): staff can report equipment that is not on their card. The reports are answered by IT and, for tools, by the warehouse — HR sees the card on HR › Equipment only when it also belongs to the IT team or is an administrator.',
       'Tools — confirmation by the holder (v1.280.0): tools and instruments are handed out by the warehouse and confirmed by each person; HR is not involved and receives no notification about them.',

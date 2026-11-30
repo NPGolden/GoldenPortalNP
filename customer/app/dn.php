@@ -43,7 +43,7 @@ function dn_waits(array $d): bool { return $d['status'] === 'issued' && in_array
 function dn_lines(int $id): array { return all('SELECT l.*, i.code AS item_code, i.maker, i.factory_code FROM inv_dn_lines l LEFT JOIN inv_items i ON i.id = l.item_id WHERE l.dn_id = ? ORDER BY l.seq, l.id', [$id]); }
 function dn_list(array $f = []): array {
     if (!dn_has()) return []; $w = ['1=1']; $a = [];
-    if (!empty($f['kind']) && in_array($f['kind'], DN_KINDS, true)) { $w[] = 'd.kind = ?'; $a[] = $f['kind']; }
+    if (!empty($f['kind']) && (in_array($f['kind'], DN_KINDS, true) || $f['kind'] === 'back')) { $w[] = 'd.kind = ?'; $a[] = $f['kind']; }
     if (($f['status'] ?? '') !== '' && in_array($f['status'], ['issued', 'cancelled'], true)) { $w[] = 'd.status = ?'; $a[] = $f['status']; }
     if (!empty($f['delivery']) && in_array($f['delivery'], DN_DELIVERY, true) && dn_x_has()) { $w[] = "d.delivery = ? AND d.status = 'issued'"; $a[] = $f['delivery']; }
     if (!empty($f['project_id'])) { $w[] = 'd.project_id = ?'; $a[] = (int)$f['project_id']; }
@@ -61,7 +61,7 @@ function dn_number(?int $branchId): string {
     return $prefix . '-DN-' . $yy . '-' . str_pad((string)(int) db()->lastInsertId(), 4, '0', STR_PAD_LEFT);
 }
 function dn_pill(string $s): string { return pill($s === 'issued' ? 'ok' : 'mute', t('dn.s_' . $s)); }
-function dn_kind_icon(string $k): string { return ['project' => '🏗', 'customer' => '🚚', 'production' => '🏭', 'return' => '↩', 'transfer' => '🔁'][$k] ?? '📦'; }
+function dn_kind_icon(string $k): string { return ['project' => '🏗', 'customer' => '🚚', 'production' => '🏭', 'return' => '↩', 'transfer' => '🔁', 'back' => '⤵'][$k] ?? '📦'; }
 /** Where the note stands with its recipient (R97-279): a transfer is on the way or received; every other note is open, sent for acceptance, accepted or not accepted. */
 function dn_delivery_pill(array $d): string { if (!dn_x_has() || $d['status'] !== 'issued') return ''; $s = (string)($d['delivery'] ?? 'open'); if ($s === 'open' && $d['kind'] !== 'transfer') return ''; return pill(['sent' => 'gold', 'accepted' => 'green', 'disputed' => 'bad', 'transit' => 'gold', 'received' => 'green'][$s] ?? 'mute', t('dn.d_' . $s)); }
 function dn_wh_label(?string $code, ?string $name, ?string $kind = null): string { return ($kind === 'mobile' ? '🚐 ' : '') . trim((string)$code . ' — ' . (string)$name, ' —'); }
@@ -89,7 +89,7 @@ function dn_create_x(array $h, array $L): int {
     $toU = dn_x2_has() ? ((int)($h['to_user_id'] ?? 0) ?: null) : null; if ($toU && !scalar("SELECT id FROM customer_users WHERE id = ? AND role IN ('staff','admin') AND is_active = 1", [$toU])) $toU = null;
     if (dn_x_has() && (int)($h['from_dn_id'] ?? 0)) { $fd = one("SELECT id, kind, to_warehouse_id FROM inv_delivery_notes WHERE id = ? AND status = 'issued'", [(int)$h['from_dn_id']]); if ($fd && $fd['kind'] === 'transfer' && (int)$fd['to_warehouse_id'] === $wh) $from = (int)$fd['id']; }   // the note that brought the goods to this warehouse
     $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($h['issued_at'] ?? '')) ? $h['issued_at'] : date('Y-m-d');
-    $lines = []; foreach ($L as $l) { $qty = (float) str_replace(',', '.', (string)($l['qty'] ?? '0')); if ($qty <= 0) continue; $desc = mb_substr(trim((string)($l['description'] ?? '')), 0, 255); $iid = (int)($l['item_id'] ?? 0) ?: null; if ($iid && $desc === '') { $it = stk_item($iid); $desc = $it ? $it['description'] : ''; } if ($desc === '') throw new RuntimeException(t('dn.need_desc')); $lines[] = ['item_id' => $iid, 'description' => $desc, 'unit' => stk_unit_norm((string)($l['unit'] ?? 'pcs')), 'qty' => $qty, 'po_line_id' => (int)($l['po_line_id'] ?? 0) ?: null, 'pr_line_id' => (int)($l['pr_line_id'] ?? 0) ?: null, 'note' => mb_substr(trim((string)($l['note'] ?? '')), 0, 255) ?: null, 'skip_move' => !empty($l['skip_move']), 'src_line_id' => (int)($l['src_line_id'] ?? 0) ?: null]; }
+    $lines = []; foreach ($L as $l) { $qty = (float) str_replace(',', '.', (string)($l['qty'] ?? '0')); if ($qty <= 0) continue; $desc = mb_substr(trim((string)($l['description'] ?? '')), 0, 255); $iid = (int)($l['item_id'] ?? 0) ?: null; if ($iid && $desc === '') { $it = stk_item($iid); $desc = $it ? $it['description'] : ''; } if ($desc === '') throw new RuntimeException(t('dn.need_desc')); $lines[] = ['item_id' => $iid, 'description' => $desc, 'unit' => stk_unit_norm((string)($l['unit'] ?? 'pcs')), 'qty' => $qty, 'po_line_id' => (int)($l['po_line_id'] ?? 0) ?: null, 'pr_line_id' => (int)($l['pr_line_id'] ?? 0) ?: null, 'note' => mb_substr(trim((string)($l['note'] ?? '')), 0, 255) ?: null, 'skip_move' => !empty($l['skip_move']), 'src_line_id' => (int)($l['src_line_id'] ?? 0) ?: null, 'ret_line_id' => (int)($l['ret_line_id'] ?? 0) ?: null]; }
     if (!$lines) throw new RuntimeException(t('dn.need_lines'));
     $br = null; try { $br = $pid ? ((int) scalar('SELECT branch_id FROM projects WHERE id = ?', [$pid]) ?: null) : (function_exists('br_default') ? (int)br_default()['id'] : null); } catch (Throwable $e) {}
     $no = dn_number($br);
@@ -110,6 +110,7 @@ function dn_create_x(array $h, array $L): int {
             }
             q('INSERT INTO inv_dn_lines (dn_id, seq, item_id, po_line_id, pr_line_id, description, unit, qty, move_id, move_in_id, note) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$dnId, $seq, $l['item_id'], null, null, $l['description'], $l['unit'], $l['qty'], $mid, $min, $l['note']]);
             $dlid = (int) db()->lastInsertId(); foreach ($moved as [$plid, $mq]) q('INSERT INTO inv_dn_rsv (dn_id, dn_line_id, pr_line_id, qty) VALUES (?,?,?,?)', [$dnId, $dlid, $plid, $mq]);
+            if ($l['ret_line_id'] && dn_ret_has()) q('UPDATE inv_dn_lines SET ret_line_id = ? WHERE id = ?', [$l['ret_line_id'], $dlid]);   // R97-302: a transfer that brings goods of a note back
             continue;
         }
         if ($l['item_id'] && !$l['skip_move']) {
@@ -167,6 +168,7 @@ function dn_create_from_post(): int {
 function dn_cancel(int $id, string $note): void { stk_tx(fn() => dn_cancel_x($id, $note)); }
 function dn_cancel_x(int $id, string $note): void {
     require_pr_wh(); $d = dn_load($id); if (!$d || $d['status'] !== 'issued') throw new RuntimeException(t('err.noaccess'));
+    if ($d['kind'] === 'back') throw new RuntimeException(t('dn.ret_no_cancel'));   // R97-302: the goods are in stock again — they leave with a new delivery note
     if ($d['kind'] === 'transfer') {   // R97-279: the goods go back to the warehouse they left — only what is still in the destination warehouse can go back
         $to = (int)$d['to_warehouse_id']; $why = t('dn.cancelled_note', ['no' => $d['dn_no']]);
         foreach (dn_lines($id) as $l) { if (!$l['item_id'] || !$l['move_id']) continue; $mv = one('SELECT * FROM inv_moves WHERE id = ?', [(int)$l['move_id']]); if (!$mv) continue; $qty = abs((float)$mv['qty']); $fromWh = (int)$mv['warehouse_id']; $back = [];
@@ -192,6 +194,59 @@ function dn_cancel_x(int $id, string $note): void {
     }
     $u = current_user(); q('UPDATE inv_delivery_notes SET status = ?, note = CONCAT(COALESCE(note, \'\'), ?) WHERE id = ?', ['cancelled', "\n[" . date('Y-m-d') . ' ' . $u['full_name'] . '] ' . t('dn.cancelled') . ($note !== '' ? ': ' . mb_substr($note, 0, 300) : ''), $id]);
     dn_event($id, 'cancelled', $note); cache_bump_later('inv');
+}
+/* ------------------------------------------------------------------ R97-302 · return note: chosen lines and quantities of a note come back to a warehouse */
+function dn_ret_has(): bool { static $h = null; if ($h === null) { try { $h = dn_x_has() && (bool) scalar("SHOW COLUMNS FROM inv_dn_lines LIKE 'ret_line_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** What already came back of each line of a note: [line id => quantity] (return notes that are cancelled do not count). */
+function dn_returned(int $dnId): array { $o = []; if (!dn_ret_has()) return $o; foreach (all("SELECT c.ret_line_id, SUM(c.qty) AS q FROM inv_dn_lines c JOIN inv_delivery_notes n ON n.id = c.dn_id AND n.status = 'issued' JOIN inv_dn_lines s ON s.id = c.ret_line_id WHERE s.dn_id = ? GROUP BY c.ret_line_id", [$dnId]) as $r) $o[(int)$r['ret_line_id']] = (float)$r['q']; return $o; }
+/** The return notes of a note. */
+function dn_returns(int $dnId): array { return dn_ret_has() ? all('SELECT n.id, n.dn_no, n.issued_at, n.status, n.kind, w.code AS wh_code, w2.code AS to_wh_code FROM inv_delivery_notes n LEFT JOIN inv_warehouses w ON w.id = n.warehouse_id LEFT JOIN inv_warehouses w2 ON w2.id = n.to_warehouse_id WHERE n.return_of_id = ? ORDER BY n.id', [$dnId]) : []; }
+/** A note whose goods can come back: issued, to a project / customer / production or a transfer, and not itself a return. */
+function dn_can_return(array $d): bool { return dn_ret_has() && dn_wh() && $d['status'] === 'issued' && in_array($d['kind'], ['project', 'customer', 'production', 'transfer'], true) && empty($d['return_of_id']); }
+function dn_return(int $id, int $toWh, array $pick, array $sn, array $h): int { return (int) stk_tx(fn() => dn_return_x($id, $toWh, $pick, $sn, $h)); }
+/** $pick: [line id => quantity], $sn: [line id => serial numbers that come back], $h: issued_at, attention, carrier, note, rereserve (bool: the goods are kept for the same requisition).
+ *  A note to a project, a customer or production: a new note of the kind «back» books the goods into $toWh. A transfer: a new transfer from its destination to $toWh. Returns the id of the new note. */
+function dn_return_x(int $id, int $toWh, array $pick, array $sn, array $h): int {
+    require_pr_wh(); $d = dn_load($id); if (!$d || !dn_can_return($d)) throw new RuntimeException(t('err.noaccess'));
+    $W = one('SELECT id, code FROM inv_warehouses WHERE id = ? AND is_active = 1', [$toWh]); if (!$W) throw new RuntimeException(t('stk.need_to_wh'));
+    q('SELECT id FROM inv_delivery_notes WHERE id = ? FOR UPDATE', [$id]);   // two people returning the same note at once wait for each other
+    $done = dn_returned($id); $L = [];
+    foreach (dn_lines($id) as $l) { $lid = (int)$l['id']; $q = round((float) str_replace(',', '.', (string)($pick[$lid] ?? '0')), 3); if ($q <= 0) continue;
+        $left = round((float)$l['qty'] - ($done[$lid] ?? 0.0), 3); $name = (string)($l['item_code'] ?: $l['description']);
+        if ($q > $left + 0.0005) throw new RuntimeException(t('dn.ret_e_qty', ['c' => $name, 'q' => stk_qty(max(0.0, $left))]));
+        $nums = function_exists('sn_parse') ? sn_parse((array)($sn[$lid] ?? [])) : []; $had = $l['item_id'] && $l['move_id'] && function_exists('sn_of_move') ? sn_of_move((int)$l['move_id']) : [];
+        if ($had) { if (array_diff($nums, $had)) throw new RuntimeException(t('dn.ret_e_sn_other', ['c' => $name])); if (abs($q - round($q)) > 0.0005 || count($nums) !== (int) round($q)) throw new RuntimeException(t('dn.ret_e_sn', ['c' => $name, 'n' => count($nums), 'q' => stk_qty($q)])); } else $nums = [];
+        $L[] = [$l, $q, $nums]; }
+    if (!$L) throw new RuntimeException(t('dn.ret_e_none'));
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($h['issued_at'] ?? '')) ? (string)$h['issued_at'] : date('Y-m-d'); $cut = fn($v, int $n) => mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$v)), 0, $n);
+    $note = trim(t('dn.ret_of', ['no' => $d['dn_no']]) . ($cut($h['note'] ?? '', 500) !== '' ? ' — ' . $cut($h['note'] ?? '', 500) : '')); $u = current_user();
+    if ($d['kind'] === 'transfer') {
+        $from = (int)$d['to_warehouse_id']; if ($toWh === $from) throw new RuntimeException(t('stk.need_to_wh'));
+        $nid = dn_create_x(['kind' => 'transfer', 'warehouse_id' => $from, 'to_warehouse_id' => $toWh, 'project_id' => (int)$d['project_id'], 'subproject_id' => (int)$d['subproject_id'], 'vessel_id' => (int)$d['vessel_id'], 'issued_at' => $date, 'attention' => $cut($h['attention'] ?? '', 120), 'carrier' => $cut($h['carrier'] ?? '', 120), 'ref_no' => (string)$d['dn_no'], 'note' => $note],
+            array_map(fn($x) => ['item_id' => (int)$x[0]['item_id'], 'description' => (string)$x[0]['description'], 'unit' => (string)$x[0]['unit'], 'qty' => $x[1], 'ret_line_id' => (int)$x[0]['id'], 'skip_move' => !$x[0]['move_id']], $L));
+        q('UPDATE inv_delivery_notes SET return_of_id = ? WHERE id = ?', [$id, $nid]);
+        foreach ($L as [$l, $q, $nums]) if ($nums) { $mid = (int) scalar('SELECT move_id FROM inv_dn_lines WHERE dn_id = ? AND ret_line_id = ?', [$nid, (int)$l['id']]); if ($mid) sn_transfer($mid, $toWh, $nums, true); }
+        dn_event($id, 'returned', (string) scalar('SELECT dn_no FROM inv_delivery_notes WHERE id = ?', [$nid]) . ' → ' . $W['code']); return $nid;
+    }
+    $br = (int)($d['branch_id'] ?? 0) ?: null; $no = dn_number($br);
+    q('INSERT INTO inv_delivery_notes (dn_no, kind, branch_id, warehouse_id, project_id, subproject_id, company_id, vessel_id, issued_at, attention, carrier, ref_no, note, user_id, user_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$no, 'back', $br, $toWh, (int)$d['project_id'] ?: null, (int)$d['subproject_id'] ?: null, (int)$d['company_id'] ?: null, (int)$d['vessel_id'] ?: null, $date, $cut($h['attention'] ?? '', 120) ?: null, $cut($h['carrier'] ?? '', 120) ?: null, (string)$d['dn_no'], $note, (int)$u['id'], $u['full_name']]);
+    $nid = (int) db()->lastInsertId(); q("UPDATE inv_delivery_notes SET return_of_id = ?, delivery = 'open' WHERE id = ?", [$id, $nid]); dn_event($nid, 'issued', '⤵ ' . $d['dn_no'] . ' → ' . $W['code']); $seq = 0; $why = t('dn.ret_of', ['no' => $d['dn_no']]);
+    foreach ($L as [$l, $q, $nums]) { $seq++; $mid = null;
+        if ($l['item_id'] && $l['move_id'] && ($mv = one('SELECT * FROM inv_moves WHERE id = ?', [(int)$l['move_id']]))) {
+            $mid = stk_move((int)$l['item_id'], $toWh, 'in', $q, ['unit_price' => $mv['unit_price'], 'project_id' => $mv['project_id'], 'subproject_id' => $mv['subproject_id'], 'reason' => $d['kind'] === 'customer' ? 'return_customer' : 'return_project', 'ref_kind' => 'dn', 'ref_id' => $nid, 'ref_no' => $no, 'company_id' => $mv['company_id'], 'note' => $why]);
+            if ($nums) sn_attach((int)$mid, $nums, ['ref' => $why, 'dn_id' => $nid, 'exact' => true]);
+            if ($l['pr_line_id'] && !empty($h['rereserve'])) {   // kept for the same requisition: issued less, reserved again where the goods came back, the request open again — as when a note is cancelled
+                q("UPDATE pr_lines SET qty_issued = GREATEST(0, qty_issued - ?), status = IF(status = 'issued', 'received', status) WHERE id = ?", [$q, (int)$l['pr_line_id']]);
+                prq_rsv_add((int)$l['pr_line_id'], (int)$l['item_id'], $toWh, $q); q("UPDATE pr_requests r JOIN pr_lines pl ON pl.request_id = r.id SET r.status = 'approved' WHERE pl.id = ? AND r.status = 'closed'", [(int)$l['pr_line_id']]); }
+        }
+        q('INSERT INTO inv_dn_lines (dn_id, seq, item_id, po_line_id, pr_line_id, description, unit, qty, move_id, note, ret_line_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$nid, $seq, (int)$l['item_id'] ?: null, null, (int)$l['pr_line_id'] ?: null, (string)$l['description'], (string)$l['unit'], $q, $mid, null, (int)$l['id']]);
+    }
+    dn_event($id, 'returned', $no . ' → ' . $W['code']); cache_bump_later('inv'); return $nid;
+}
+function dn_return_from_post(): int {
+    $id = (int)($_POST['id'] ?? 0); $pick = []; foreach ((array)($_POST['ret'] ?? []) as $k => $v) $pick[(int)$k] = (string)$v; $sn = []; foreach ((array)($_POST['retsn'] ?? []) as $k => $v) $sn[(int)$k] = array_slice((array)$v, 0, 500);
+    return dn_return($id, (int)($_POST['to_warehouse_id'] ?? 0), $pick, $sn, ['issued_at' => (string)($_POST['issued_at'] ?? ''), 'attention' => (string)($_POST['attention'] ?? ''), 'carrier' => (string)($_POST['carrier'] ?? ''), 'note' => (string)($_POST['note'] ?? ''), 'rereserve' => !empty($_POST['rereserve'])]);
 }
 function dn_of_receipt(int $receiptId): array { return dn_has() ? all(dn_select() . ' WHERE d.receipt_id = ? ORDER BY d.id', [$receiptId]) : []; }
 function dn_em_attachment(array $p): ?array { if (!dn_can()) return null; $d = dn_load((int)($p[1] ?? 0)); if (!$d) return null; return [dn_pdf($d), $d['dn_no'] . '.pdf', 'application/pdf']; }
@@ -222,7 +277,7 @@ function dn_pdf(array $d): string {
     require_once __DIR__ . '/pdf.php'; $L = dn_lines((int)$d['id']); $loc = 'en'; $T = fn(string $k, array $v = []) => t_in($k, $loc, $v);
     $pdf = new PdfWriter(); $navy = '#0B1E2D'; $gold = '#C89B3C'; $ink = '#1F2933'; $line = '#C8CED6'; $head = '#EEF2F6'; $Lm = 15.0; $R = 195.0; $W = $R - $Lm; $y = 0.0;
     $bd = function_exists('br_doc') ? br_doc($d['project_id'] ? (int)$d['project_id'] : null, null, $d['branch_id'] && function_exists('br_all') ? (array_values(array_filter(br_all(), fn($b) => (int)$b['id'] === (int)$d['branch_id']))[0] ?? null) : null) : ['logo' => null, 'name' => 'Golden Automation Systems', 'lines' => [], 'footer' => ''];
-    $title = $T('dn.pdf_title');
+    $title = $T($d['kind'] === 'back' ? 'dn.pdf_title_back' : 'dn.pdf_title');
     $header = function () use ($pdf, &$y, $navy, $gold, $Lm, $R, $d, $bd, $title, $T) { $pdf->addPage(); if (!empty($bd['logo'])) $pdf->image($bd['logo'], 150, 12, 45, 16); $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($Lm, 20, mb_strtoupper($title)); $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($Lm, 26, $d['dn_no'] . ' · ' . fmt_date($d['issued_at']) . ($d['status'] === 'cancelled' ? ' · ' . mb_strtoupper($T('dn.s_cancelled')) : '')); $pdf->setColor($gold); $pdf->setLineWidth(0.5); $pdf->line($Lm, 30, $R, 30); $y = 37.0; };
     $footer = function () use ($pdf, $Lm, $R, $d, $bd) { $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($Lm, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $d['dn_no']); $pdf->text($R, 290, (string)$pdf->pageNo(), 'R'); };
     $need = function (float $hh) use (&$y, $header, $footer) { if ($y + $hh > 272) { $footer(); $header(); } };

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.281.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.282.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.282.0 | GAS-CP-R97-302 | 2026-11-30 | Delivery notes — return note: chosen lines and quantities of a delivery note come back to a chosen warehouse on a new numbered note; the original stays; serial numbers, requisition and transfers handled | `install/migrate_cp_r97_302_delivery_note_return_note.sql` |
 | 1.281.1 | GAS-CP-R97-301 | 2026-11-30 | HR dashboard — Onboarding and handover: a view «All personnel» with the steps of every active person and of everybody who left in the last 12 months, complete or not, with the count of complete and open | — |
 | 1.281.0 | GAS-CP-R97-300 | 2026-11-30 | My equipment: a person reports equipment he holds that is not registered in his name — a report to IT (and to the warehouse for tools and instruments), answered from Company Tools or the HR equipment register; also in the Service, PM and Employee apps (0.8.15, 1.0.28, 1.1.12) | `install/migrate_cp_r97_300_equipment_reports_from_staff.sql` |
 | 1.280.0 | GAS-CP-R97-299 | 2026-11-30 | Company Tools — who holds what, from the check-out list: lines without a return date hand the tool or instrument to the person, who confirms each one in My equipment and the apps; preview, names matched to the personnel cards, numbers matched with or without leading zeros | — |

@@ -5226,3 +5226,18 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The page keeps its access rule (HR dashboard); the two new parameters are compared with fixed values only; no new data is shown that the personnel cards do not already show to the same people. Not tested: with the real number of people (time of the full view).
 
+## §580 Delivery notes — return note for chosen lines and quantities (GAS-CP-R97-302, v1.282.0)
+
+**Asked.** Not to cancel a delivery note, but to choose particular items and quantities of it and issue a new note for the return to a specific warehouse.
+
+**Change.** Migration `migrate_cp_r97_302_delivery_note_return_note.sql` (key r9ai): `inv_delivery_notes.kind` gets the value `back`, new `return_of_id`; `inv_dn_lines.ret_line_id`. In `app/dn.php`:
+- `dn_can_return(note)` — issued, kind project / customer / production / transfer, not itself a return, warehouse right. `dn_returned(note)` — per line what came back on issued return notes. `dn_returns(note)`.
+- `dn_return_x(note, warehouse, [line => qty], [line => serial numbers], header)` in one transaction, the original locked: quantity ≤ delivered − returned; for a line whose movement carries serial numbers the ticked numbers must be of that movement and as many as the quantity.
+  - project / customer / production: a new note of kind `back` (number of the DN series, `ref_no` = the original number, warehouse = where the goods arrive), per line `stk_move(… 'in' …)` with reason `return_project` / `return_customer`, the price and project of the original movement, `sn_attach()` for the numbers; a free-text line is listed without a movement. With «rereserve»: `qty_issued` of the requisition line reduced, `prq_rsv_add()` in the arrival warehouse, a closed request opened again — as when a note is cancelled; without it the requisition is not touched.
+  - transfer: `dn_create_x()` of a transfer from the destination of the original to the chosen warehouse, lines marked with `ret_line_id`, `sn_transfer()` for ticked numbers.
+- A note of kind `back` cannot be cancelled (`dn_cancel_x`). PDF title `dn.pdf_title_back`. Action `dn_return` (`pm_actions.php`); card `#dnret` and the links «Return of» / «Return notes» on `delivery_note.php`; kind filter on the list.
+
+**Tests (bench, demo data).** Note of three lines (two items, one free text): partial return to another warehouse, stock and movements checked; more than what is left, nothing typed, no warehouse, a line of another note refused; the rest returned to the first warehouse; nothing more can return; the return note cannot be cancelled or returned again; PDF produced. Transfer: return to its own destination refused, part returned to the source by a new transfer, more than what is left refused. Requisition line: surplus return leaves the requisition untouched; «kept reserved» reduces issued and reserves in the arrival warehouse. Serial numbers: none ticked and a foreign number refused, the right number comes back in stock in the arrival warehouse. Pages rendered without warnings.
+
+**Security.** Warehouse right checked on the server (`require_pr_wh`); line ids and quantities are cast, lines of other notes are ignored; the original note is locked during the booking, so two people cannot return the same quantity twice; texts are cut and escaped. Not tested: on the live portal; the e-mail acceptance of a return note.
+

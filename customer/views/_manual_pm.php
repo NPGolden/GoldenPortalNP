@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Return note (v1.282.0): parts returned from your project come back on a return note made from the original delivery note; the note of the project shows what was returned and when, and the cost of the project is credited with the return.',
       'HR dashboard (v1.281.1): no change for project managers.',
       'Golden PM 1.0.28 (v1.281.0): under More › My tools you can report company equipment you hold that is not on your list; IT answers it.',
       'Tools in the name of your people (v1.280.0): the warehouse can now hand out, in one step, every tool that the check-out list shows as not returned. Your people confirm or refuse each tool in the app; Tools on projects is unchanged.',

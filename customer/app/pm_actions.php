@@ -1104,6 +1104,7 @@ function pm_handle_action(string $action, string $page): bool {
         case 'dn_to_user': { require_pr(); $did = (int)($_POST['id'] ?? 0); dn_set_to_user($did, (int)($_POST['to_user_id'] ?? 0)); flash('good', t('stk.saved')); redirect('delivery_note', ['id' => $did, '_r' => uniqid()]); }   // R97-280
         case 'dn_user_decide': { require_staff(); $did = (int)($_POST['id'] ?? 0); dn_user_decide($did, (string)($_POST['decision'] ?? ''), (string)($_POST['note'] ?? ''), '', 'portal'); flash('good', t('dn.recv_ok')); redirect('delivery_note', ['id' => $did, '_r' => uniqid()]); }
         case 'dn_sn_xfer': { require_pr_wh(); $n = dn_sn_xfer_from_post(); flash('good', t('sn.attached', ['n' => $n])); redirect('delivery_note', ['id' => (int)($_POST['dn_id'] ?? 0), '_r' => uniqid()]); }
+        case 'dn_return': { require_pr_wh(); $nid = dn_return_from_post(); flash('good', t('dn.ret_done')); redirect('delivery_note', ['id' => $nid, '_r' => uniqid()]); }   // R97-302
         case 'dn_cancel': { require_pr_wh(); $did = (int)($_POST['id'] ?? 0); dn_cancel($did, trim((string)($_POST['note'] ?? ''))); flash('good', t('dn.cancelled')); redirect('delivery_note', ['id' => $did, '_r' => uniqid()]); }
         /* R97-227 delivery check */
         case 'pdc_read': {   // R97-228: the page is answered at once; the reading goes on after it (or from the background call of the waiting page) — a long reading no longer ends in a gateway time-out
