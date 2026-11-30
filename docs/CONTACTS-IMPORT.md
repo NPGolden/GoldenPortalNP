@@ -5216,3 +5216,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The report can only be made for one's own personnel card; all fields are cut, cleaned of control characters and escaped on output; rate limits in the portal and in the app; answers are limited to IT, warehouse and administrators and checked on the server; restricted roles get only `hre_report_new`. Not tested: on the live portal, the push on real phones.
 
+## §579 HR dashboard — onboarding and handover of the whole personnel (GAS-CP-R97-301, v1.281.1)
+
+**Asked.** The card «Onboarding and handover» did not show the status of the entire personnel. **Why.** `hrf_overview()` lists only people hired in the last year whose onboarding is not complete (after 120 days only when a step is in progress) and leavers of the last 12 months with something open.
+
+**Change.** No migration. `hrf_everyone()` in `app/hrf.php`: every active person with `hrf_onboarding()`, everybody with an end recorded or who left in the last 12 months with `hrf_handover()`, complete or not; open first, then by name. `views/hr_dashboard.php`: tabs «In progress» / «All personnel» (`flow=all`), the line «{c} complete · {o} with open steps», the link «Show only people with open steps» (`fopen=1`), «Complete» in the next-step column; the card is now always shown, with a text when nobody is in progress. The full view is computed only when asked for (about five small queries per person).
+
+**Tests (bench, demo data).** Default view, «All personnel» and «only open» rendered for an HR user and an administrator without warnings; the counts agree with the rows.
+
+**Security.** The page keeps its access rule (HR dashboard); the two new parameters are compared with fixed values only; no new data is shown that the personnel cards do not already show to the same people. Not tested: with the real number of people (time of the full view).
+

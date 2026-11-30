@@ -73,6 +73,21 @@ function hrf_html(array $steps, $compact = false): string {   // $compact: false
             . '<div class="hint" style="font-size:12px;">' . e(t('hrf.st_' . $s['state'])) . ($s['note'] !== '' ? '<br>' . e($s['note']) : '') . '</div></div>'; }
     return $h . '</div></div>';
 }
+/** R97-301 — HR dashboard, «All personnel»: every active person with the onboarding steps (complete or not), and everybody who left in the last 12 months with the handover steps.
+ *  Open flows first, then by name. Read only when the view is asked for (about five small queries per person). */
+function hrf_everyone(): array {
+    $o = ['on' => [], 'off' => []]; if (!function_exists('hr2_has') || !hr2_has()) return $o;
+    try {
+        $ends = array_flip(array_map('intval', array_column(all("SELECT DISTINCT person_id FROM hr_employments e WHERE kind = 'end' AND date_from >= DATE_SUB(CURDATE(), INTERVAL 365 DAY) AND NOT EXISTS (SELECT 1 FROM hr_employments x WHERE x.person_id = e.person_id AND x.kind IN ('hire','rehire') AND x.date_from > e.date_from)"), 'person_id')));
+        foreach (hr_people(false) as $p) { $pid = (int)$p['id'];
+            if ($p['is_active'] && !isset($ends[$pid])) { $S = hrf_onboarding($p); $o['on'][] = ['p' => $p, 'steps' => $S, 'pr' => hrf_progress($S), 'date' => (string)($p['hire_date'] ?? '')]; }
+            elseif (isset($ends[$pid]) || (!$p['is_active'] && (string)($p['left_date'] ?? '') >= date('Y-m-d', strtotime('-365 days')))) { $S = hrf_handover($p); $o['off'][] = ['p' => $p, 'steps' => $S, 'pr' => hrf_progress($S), 'date' => (string)($p['left_date'] ?? '')]; }
+        }
+        $by = fn($a, $b) => [(int)$a['pr']['complete'], mb_strtolower((string)$a['p']['name_en'])] <=> [(int)$b['pr']['complete'], mb_strtolower((string)$b['p']['name_en'])];
+        usort($o['on'], $by); usort($o['off'], $by);
+    } catch (Throwable $e) {}
+    return $o;
+}
 /** HR dashboard: people in onboarding (hired in the last 120 days, or a flow started and not finished within a year) and in handover
  *  (left in the last 12 months with something open, or an end recorded ahead). */
 function hrf_overview(): array {

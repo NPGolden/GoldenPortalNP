@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.281.0';
+const CP_VERSION = '1.281.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-301', 'version' => '1.281.1', 'date' => '2026-11-30', 'title' => 'HR dashboard — Onboarding and handover: a view «All personnel» with the steps of every active person and of everybody who left in the last 12 months, complete or not, with the count of complete and open', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-300', 'version' => '1.281.0', 'date' => '2026-11-30', 'title' => 'My equipment: a person reports equipment he holds that is not registered in his name — a report to IT (and to the warehouse for tools and instruments), answered from Company Tools or the HR equipment register; also in the Service, PM and Employee apps (0.8.15, 1.0.28, 1.1.12)', 'db' => 'install/migrate_cp_r97_300_equipment_reports_from_staff.sql', 'check' => 'r9ah'],
         ['ref' => 'GAS-CP-R97-299', 'version' => '1.280.0', 'date' => '2026-11-30', 'title' => 'Company Tools — who holds what, from the check-out list: lines without a return date hand the tool or instrument to the person, who confirms each one in My equipment and the apps; preview, names matched to the personnel cards, numbers matched with or without leading zeros', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-298', 'version' => '1.279.0', 'date' => '2026-11-30', 'title' => 'Measuring equipment: who holds each instrument and whether the person has confirmed it, shown in the register; instruments handed out from the register to one person or to the owner of each record, confirmed or refused by the person in My equipment and the apps; a refused instrument is told to QHSE', 'db' => null, 'check' => null],

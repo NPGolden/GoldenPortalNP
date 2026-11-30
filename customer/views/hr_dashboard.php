@@ -21,15 +21,22 @@ layout_head(t('hr.dashboard'), 'hr_dashboard');
 <div class="page-head"><div><h1>📊 <?= tt('hr.dashboard') ?></h1><p class="lede" style="margin-bottom:0;"><?= tt('hr.dashboard_lede') ?></p></div>
   <form method="get" action="index.php" class="inline"><input type="hidden" name="p" value="hr_dashboard"><select name="year" data-nosearch data-js-submit="1"><?php foreach (array_unique(array_merge(hr_years(), [$year])) as $yy): ?><option value="<?= $yy ?>"<?= $yy === $year ? ' selected' : '' ?>><?= $yy ?></option><?php endforeach; ?></select></form></div>
 
-<?php $flow_ = function_exists('hrf_overview') ? hrf_overview() : ['on' => [], 'off' => []]; if ($flow_['on'] || $flow_['off']): /* R97-125 */ ?>
+<?php $flowAll_ = ($_GET['flow'] ?? '') === 'all' && function_exists('hrf_everyone'); $flowOpen_ = $flowAll_ && !empty($_GET['fopen']);   /* R97-301: «All personnel» */
+  $flow_ = $flowAll_ ? hrf_everyone() : (function_exists('hrf_overview') ? hrf_overview() : ['on' => [], 'off' => []]); $flowN_ = ['c' => 0, 'o' => 0]; foreach (['on', 'off'] as $fk_) foreach ($flow_[$fk_] as $x_) $flowN_[$x_['pr']['complete'] ? 'c' : 'o']++;
+  if ($flowOpen_) foreach (['on', 'off'] as $fk_) $flow_[$fk_] = array_values(array_filter($flow_[$fk_], fn($x_) => !$x_['pr']['complete']));
+  if (function_exists('hrf_overview')): /* R97-125 */ ?>
 <div class="card" id="hr-flows">
-  <h2>🧭 <?= tt('hrf.dash_title') ?> <span class="count"><?= count($flow_['on']) + count($flow_['off']) ?></span></h2><p class="hint"><?= tt('hrf.dash_hint') ?></p>
+  <div class="page-head" style="margin-bottom:2px;"><h2 style="margin:0;">🧭 <?= tt('hrf.dash_title') ?> <span class="count"><?= count($flow_['on']) + count($flow_['off']) ?></span></h2>
+    <nav class="tabs" style="margin:0;"><a class="tab<?= $flowAll_ ? '' : ' is-on' ?>" href="<?= url('hr_dashboard', ['year' => $year]) ?>#hr-flows"><?= tt('hrf.v_open') ?></a><a class="tab<?= $flowAll_ ? ' is-on' : '' ?>" href="<?= url('hr_dashboard', ['year' => $year, 'flow' => 'all']) ?>#hr-flows"><?= tt('hrf.v_all') ?></a></nav></div>
+  <p class="hint"><?= tt($flowAll_ ? 'hrf.all_hint' : 'hrf.dash_hint') ?></p>
+  <?php if ($flowAll_): ?><p class="hint" style="margin-top:0;"><b><?= e(t('hrf.all_sum', $flowN_)) ?></b> · <?php if ($flowOpen_): ?><a href="<?= url('hr_dashboard', ['year' => $year, 'flow' => 'all']) ?>#hr-flows"><?= tt('hrf.show_all') ?></a><?php else: ?><a href="<?= url('hr_dashboard', ['year' => $year, 'flow' => 'all', 'fopen' => 1]) ?>#hr-flows"><?= tt('hrf.only_open') ?></a><?php endif; ?></p><?php endif; ?>
+  <?php if (!$flow_['on'] && !$flow_['off']): ?><div class="empty"><?= tt('hrf.none') ?></div><?php endif; ?>
   <?php foreach (['on' => 'hrf.on_title', 'off' => 'hrf.off_title'] as $fk_ => $ft_): if (!$flow_[$fk_]) continue; ?>
   <h3 style="margin:10px 0 4px;"><?= $fk_ === 'on' ? '🟢' : '↩' ?> <?= tt($ft_) ?> <span class="count"><?= count($flow_[$fk_]) ?></span></h3>
-  <div class="table-scroll"><table class="tbl" data-nosort><thead><tr><th><?= tt('hr.person') ?></th><th><?= tt($fk_ === 'on' ? 'hrf.hired' : 'hrf.left') ?></th><th><?= tt('hrf.flow') ?></th><th><?= tt('hrf.next') ?></th><th class="num"><?= tt('hrf.steps') ?></th></tr></thead><tbody>
+  <div class="table-scroll"<?= $flowAll_ ? ' style="max-height:640px;"' : '' ?>><table class="tbl" data-nosort><thead><tr><th><?= tt('hr.person') ?></th><th><?= tt($fk_ === 'on' ? 'hrf.hired' : 'hrf.left') ?></th><th><?= tt('hrf.flow') ?></th><th><?= tt('hrf.next') ?></th><th class="num"><?= tt('hrf.steps') ?></th></tr></thead><tbody>
   <?php foreach ($flow_[$fk_] as $x_): $nx_ = null; foreach ($x_['steps'] as $s_) if (in_array($s_['state'], ['run', 'todo'], true)) { $nx_ = $s_; break; } ?>
     <tr><td><a href="<?= url('hr_person', ['id' => (int)$x_['p']['id']]) ?>#hr-flow"><b><?= e($x_['p']['name_en']) ?></b></a><?= (string)($x_['p']['department'] ?? '') !== '' ? '<br><span class="hint">' . e($x_['p']['department']) . '</span>' : '' ?></td><td class="hint"><?= $x_['date'] ? e(fmt_date($x_['date'])) : '—' ?></td><td><?= hrf_html($x_['steps'], true) ?></td>
-      <td><?php if ($nx_): ?><a href="<?= e($nx_['url']) ?>"><?= e($nx_['label']) ?></a><?= $nx_['note'] !== '' ? '<br><span class="hint">' . e($nx_['note']) . '</span>' : '' ?><?php endif; ?></td><td class="num"><?= $x_['pr']['done'] ?> / <?= $x_['pr']['total'] ?></td></tr>
+      <td><?php if ($nx_): ?><a href="<?= e($nx_['url']) ?>"><?= e($nx_['label']) ?></a><?= $nx_['note'] !== '' ? '<br><span class="hint">' . e($nx_['note']) . '</span>' : '' ?><?php else: ?><?= pill('green', t('hrf.complete')) ?><?php endif; ?></td><td class="num"><?= $x_['pr']['done'] ?> / <?= $x_['pr']['total'] ?></td></tr>
   <?php endforeach; ?></tbody></table></div>
   <?php endforeach; ?>
   <p class="hint" style="margin-top:8px;"><?= tt('hrf.legend') ?></p>
