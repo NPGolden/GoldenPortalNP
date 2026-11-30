@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Company Tools (v1.286.0): no change for HR.',
       'Parts for testing (v1.285.0): no change for HR. Staff see parts given to them for testing under My equipment, apart from the equipment lists of HR.',
       'Company Tools (v1.284.0): no change for HR. New tools are checked by QHSE before they are given to a person.',
       'Company Tools (v1.283.0): no change for HR.',

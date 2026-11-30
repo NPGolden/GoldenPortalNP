@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.285.0';
+const CP_VERSION = '1.286.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-306', 'version' => '1.286.0', 'date' => '2026-11-30', 'title' => 'Company Tools — ticked tools are kept over pages, searches and filters; chosen tools shown as a list; tools added by number; tick all of a page or of a filter', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-305', 'version' => '1.285.0', 'date' => '2026-11-30', 'title' => 'Delivery notes — internal note «to staff for testing»: parts leave the warehouse in the name of a staff member for a project and sub-project, he sees them under My equipment and in the apps, and they come back with a return note to stay in stock or go on to a project or to production', 'db' => 'install/migrate_cp_r97_305_delivery_note_to_staff_for_testing.sql', 'check' => 'r9aj'],
         ['ref' => 'GAS-CP-R97-304', 'version' => '1.284.0', 'date' => '2026-11-30', 'title' => 'Company Tools — every new tool goes to the QHSE equipment register and waits for the QHSE check: QHSE is told, confirms the calibration certificate, and until then the tool is not handed out; categories Tools and Measuring instruments, more added by the user', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-303', 'version' => '1.283.0', 'date' => '2026-11-30', 'title' => 'Company Tools — «New tool»: a new tool or instrument is added on the Company Tools page itself, with its number, warehouse, purchase data and, for measuring equipment, its ISO record', 'db' => null, 'check' => null],

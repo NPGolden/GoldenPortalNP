@@ -5276,3 +5276,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The note is issued and returned only with the warehouse right; asking for the return only by the receiver; identifiers cast, texts cleaned and limited, output escaped, CSRF on the forms, the API call rate-limited. Proposal: a reminder to the receiver and the warehouse when parts stay out for testing longer than a set number of days. Not tested: on the live portal, on real phones, items with serial numbers on the second note.
 
+## §584 Company Tools — choice of tools kept over pages, added by number (GAS-CP-R97-306, v1.286.0)
+
+**Asked.** It is difficult to select several tools when they are on different pages, since the ticks of the other pages are lost; an easy way to add them to «assign to project».
+
+**Change.** No migration, view only (`views/inv_equipment.php`). The chosen unit ids are kept in `sessionStorage` (`eqp.pick`) of the browser tab; units that are not on the shown page travel as hidden `units[]` fields of the same form, so `ptl_send_from_post()` is unchanged and checks every unit as before. The page carries the list of units in a warehouse (id, number, short description, serial number; without those waiting for the QHSE check) for the labels and for «add by number»; the ids of the filtered list for «add all of this filter»; a box in the head ticks the page. Limit 300 as on the server.
+
+**Tests (bench, demo data, browser).** Ticks on page 1, two numbers added by typing with one unknown number reported, page 2 keeps all five and posts them, a tick on page 2, a tool taken out by its ✕, back on page 1 the ticks are shown, whole page, whole filter stopped at 300 with the message, clear; no script errors.
+
+**Security.** Nothing new is trusted: the server validates each id (asset, in a warehouse, not out of service, not waiting for QHSE). Labels are written with textContent; the embedded data is JSON-encoded with tags escaped; the script carries the nonce. Only unit ids are kept in the browser tab. Not tested: on the live portal.
+

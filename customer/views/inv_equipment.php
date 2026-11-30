@@ -72,9 +72,9 @@ layout_head(t('eqp.title'), 'inventory');
   <p class="hint"><?= e(t('eqp.n_units', ['n' => $total])) ?></p>
   <?php if (!$page): ?><div class="empty"><?= tt('eqp.none') ?><?php if (eqp_import_can() && !$S['all'] && !$S['retired']): ?> <a href="<?= url('inv_equipment_import') ?>"><?= tt('eqp.imp_title') ?></a><?php endif; ?></div><?php else: ?>
   <?php if ($send): ?><form method="post" data-lock id="ptl-send"><?= csrf_field() ?><input type="hidden" name="action" value="ptl_send"><?php endif; ?>
-  <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><?php if ($send): ?><th style="width:26px;" data-nosort></th><?php endif; ?><th><?= tt('eqp.c_no') ?></th><th><?= tt('stk.desc') ?></th><th><?= tt('eqp.c_maker') ?> · <?= tt('eqp.c_model') ?></th><th><?= tt('eqp.c_sn') ?></th><th><?= tt('eqp.c_where') ?></th><th><?= tt('qh.cal') ?></th><th><?= tt('eqp.c_warranty') ?></th><th><?= tt('th.status') ?></th></tr></thead><tbody>
+  <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><?php if ($send): ?><th style="width:26px;" data-nosort><input type="checkbox" id="pk-page" title="<?= tt('eqp.pk_all_page') ?>" aria-label="<?= tt('eqp.pk_all_page') ?>"></th><?php endif; ?><th><?= tt('eqp.c_no') ?></th><th><?= tt('stk.desc') ?></th><th><?= tt('eqp.c_maker') ?> · <?= tt('eqp.c_model') ?></th><th><?= tt('eqp.c_sn') ?></th><th><?= tt('eqp.c_where') ?></th><th><?= tt('qh.cal') ?></th><th><?= tt('eqp.c_warranty') ?></th><th><?= tt('th.status') ?></th></tr></thead><tbody>
   <?php foreach ($page as $r): $c = eqp_cal($r); $qw_ = eqp_qh_pending($r); $one = url('inv_equipment_unit', ['id' => (int)$r['id']]); ?><tr>
-    <?php if ($send): ?><td><?php if ($r['status'] === 'in_stock'): ?><input type="checkbox" name="units[]" value="<?= (int)$r['id'] ?>"><?php endif; ?></td><?php endif; ?>
+    <?php if ($send): ?><td><?php if ($r['status'] === 'in_stock' && !$qw_): ?><input type="checkbox" class="pk-box" name="units[]" value="<?= (int)$r['id'] ?>"><?php endif; ?></td><?php endif; ?>
     <td style="white-space:nowrap;"><a class="mono" href="<?= $one ?>"><b><?= e(eqp_no($r)) ?></b></a></td>
     <td><a href="<?= $one ?>"><?= e($r['description']) ?></a><?= $qw_ ? ' ' . pill('gold', t('eqp.qh_pill')) : '' ?><?= (string)$r['category'] !== '' ? '<br><span class="hint">' . e($r['category']) . '</span>' : '' ?></td>
     <td class="hint"><?= e(trim((string)$r['maker'] . ' ' . (string)$r['factory_code'])) ?></td>
@@ -87,6 +87,40 @@ layout_head(t('eqp.title'), 'inventory');
   <?php if ($send): ?>
   <div class="card card--tight" style="margin-top:10px;border-left:4px solid var(--cp-gold,#C9A227);">
     <h3 style="margin-top:0;">📍 <?= tt('ptl.send_h') ?></h3>
+    <?php /* R97-306: the ticks are kept over pages, searches and filters; tools are also added by their number */
+      $pkU_ = []; try { foreach (all("SELECT s.id, COALESCE(NULLIF(s.asset_tag, ''), s.serial_no) AS no, s.serial_no, i.description, r.data AS ism_data FROM inv_serials s JOIN inv_items i ON i.id = s.item_id AND i.is_asset = 1 LEFT JOIN ism_records r ON r.id = s.ism_eq_id AND r.reg = 'qequip' WHERE s.status = 'in_stock' ORDER BY s.id LIMIT 6000") as $x_) { if (str_contains((string)$x_['ism_data'], '"qh_check":"pending"')) continue; $pkU_[(int)$x_['id']] = [(string)$x_['no'], mb_substr((string)$x_['description'], 0, 60), (string)$x_['serial_no']]; } } catch (Throwable $e) {}
+      $pkF_ = []; foreach ($rows as $x_) if ($x_['status'] === 'in_stock' && isset($pkU_[(int)$x_['id']])) $pkF_[] = (int)$x_['id']; ?>
+    <div id="pk" style="margin-bottom:10px;">
+      <p style="margin:0 0 6px;"><b><?= tt('eqp.pk_h') ?></b> <span class="count" id="pk-n">0</span> <button class="btn btn--ghost btn--sm" type="button" id="pk-clear" hidden>✕ <?= tt('eqp.pk_clear') ?></button><?php if (count($pkF_) > count(array_filter($page, fn($x_) => $x_['status'] === 'in_stock')) || ($f['q'] !== '' || $f['cat'] || $f['cal'] !== '' || $f['state'] !== '')): ?> <button class="btn btn--ghost btn--sm" type="button" id="pk-flt">＋ <?= e(t('eqp.pk_all_flt', ['n' => count($pkF_)])) ?></button><?php endif; ?></p>
+      <div id="pk-chips" style="display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;"></div>
+      <p class="hint" id="pk-none"><?= tt('eqp.pk_none') ?></p>
+      <div class="btn-row" style="margin-top:6px;"><input id="pk-add" maxlength="2000" autocomplete="off" placeholder="<?= tt('eqp.pk_add_ph') ?>" style="flex:1;min-width:220px;"><button class="btn btn--navy btn--sm" type="button" id="pk-add-btn">＋ <?= tt('eqp.pk_add_btn') ?></button></div>
+      <p class="hint" id="pk-msg" style="color:#B3261E;" hidden></p>
+      <div id="pk-hid"></div>
+    </div>
+    <script nonce="<?= csp_nonce() ?>">
+    (function(){
+      var F=document.getElementById('ptl-send');if(!F)return;var U=<?= json_encode($pkU_, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>,FL=<?= json_encode($pkF_) ?>,T=<?= json_encode(['unknown' => t('eqp.pk_unknown'), 'max' => t('ptl.e_many'), 'rm' => t('eqp.pk_rm')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>,K='eqp.pick',MAX=300;
+      var $=function(i){return document.getElementById(i);},chips=$('pk-chips'),hid=$('pk-hid'),msg=$('pk-msg'),boxes=Array.prototype.slice.call(F.querySelectorAll('input.pk-box')),pageAll=$('pk-page');
+      function load(){try{var a=JSON.parse(sessionStorage.getItem(K)||'[]');return Array.isArray(a)?a.map(Number).filter(function(i){return U[i];}):[];}catch(e){return [];}}
+      function save(a){try{sessionStorage.setItem(K,JSON.stringify(a));}catch(e){}}
+      var P=load();boxes.forEach(function(b){if(b.checked&&P.indexOf(+b.value)<0)P.push(+b.value);});
+      function say(t){msg.textContent=t||'';msg.hidden=!t;}
+      function add(id){id=+id;if(!U[id]||P.indexOf(id)>=0)return true;if(P.length>=MAX){say(T.max);return false;}P.push(id);return true;}
+      function draw(){save(P);$('pk-n').textContent=P.length;$('pk-clear').hidden=!P.length;$('pk-none').hidden=!!P.length;var onPage={};boxes.forEach(function(b){onPage[b.value]=1;b.checked=P.indexOf(+b.value)>=0;});
+        chips.textContent='';hid.textContent='';P.forEach(function(id){var c=document.createElement('span');c.className='pill pill--navy';c.style.cssText='display:inline-flex;align-items:center;gap:6px;';var t=document.createElement('span');t.textContent=U[id][0];t.title=U[id][1];c.appendChild(t);var x=document.createElement('button');x.type='button';x.textContent='✕';x.setAttribute('aria-label',T.rm+' '+U[id][0]);x.style.cssText='border:0;background:none;color:inherit;cursor:pointer;padding:0;font-size:.9em;';x.addEventListener('click',function(){P=P.filter(function(i){return i!==id;});draw();});c.appendChild(x);chips.appendChild(c);
+          if(!onPage[id]){var h=document.createElement('input');h.type='hidden';h.name='units[]';h.value=id;hid.appendChild(h);}});
+        if(pageAll)pageAll.checked=boxes.length>0&&boxes.every(function(b){return b.checked;});}
+      boxes.forEach(function(b){b.addEventListener('change',function(){say('');if(b.checked){if(!add(b.value))b.checked=false;}else P=P.filter(function(i){return i!==+b.value;});draw();});});
+      if(pageAll)pageAll.addEventListener('change',function(){say('');boxes.forEach(function(b){if(pageAll.checked)add(b.value);else P=P.filter(function(i){return i!==+b.value;});});draw();});
+      $('pk-clear').addEventListener('click',function(){P=[];say('');draw();});
+      var fb=$('pk-flt');if(fb)fb.addEventListener('click',function(){say('');for(var i=0;i<FL.length;i++)if(!add(FL[i]))break;draw();});
+      var byNo={};Object.keys(U).forEach(function(i){byNo[String(U[i][0]).toUpperCase()]=+i;if(U[i][2])byNo[String(U[i][2]).toUpperCase()]=byNo[String(U[i][2]).toUpperCase()]||+i;});
+      function addCodes(){var inp=$('pk-add'),bad=[],ok=true;say('');inp.value.split(/[\s,;]+/).forEach(function(c){c=c.trim().toUpperCase();if(!c||!ok)return;var id=byNo[c];if(!id){bad.push(c);return;}ok=add(id);});inp.value=bad.join(' ');if(ok&&bad.length)say(T.unknown.replace('{c}',bad.join(', ')));draw();inp.focus();}
+      $('pk-add-btn').addEventListener('click',addCodes);$('pk-add').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addCodes();}});
+      draw();
+    })();
+    </script>
     <div class="grid grid-3">
       <div class="field"><label><?= tt('ptl.project') ?></label><select name="project_id" required><option value="">—</option><?php foreach (ptl_open_projects() as $pj): ?><option value="<?= (int)$pj['id'] ?>"><?= e($pj['project_code'] . ' — ' . $pj['name']) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label><?= tt('ptl.supervisor') ?></label><select name="site_user_id" required><option value="">—</option><?php foreach (ptl_staff() as $su): ?><option value="<?= (int)$su['id'] ?>"><?= e($su['full_name']) ?></option><?php endforeach; ?></select></div>
