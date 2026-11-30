@@ -13,8 +13,36 @@ layout_head(t('eqp.title'), 'inventory');
 ?>
 <p class="eyebrow"><a href="<?= url('inventory') ?>"><?= tt('stk.title') ?></a></p>
 <div class="page-head"><div><h1>🧰 <?= tt('eqp.title') ?></h1><p class="lede" style="margin-bottom:0;"><?= tt('eqp.lede') ?></p></div>
-  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= e($link(['format' => 'xlsx'])) ?>">⤓ Excel</a><?php if (eqp_import_can()): ?><a class="btn btn--ghost btn--sm" href="<?= url('inv_equipment_import') ?>">⤒ <?= tt('eqp.imp_title') ?></a><?php endif; ?><?php if (function_exists('eqp_holders_can') && eqp_holders_can()): ?><a class="btn btn--ghost btn--sm" href="<?= url('inv_equipment_holders') ?>">👤 <?= tt('eqp.hold_title') ?></a><?php endif; ?><?php if ($qh): ?><a class="btn btn--ghost btn--sm" href="<?= url('qhse', ['std' => '9001', 'reg' => 'qequip']) ?>">📏 <?= tt('eqp.to_iso') ?></a><?php endif; ?></div></div>
+  <div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= e($link(['format' => 'xlsx'])) ?>">⤓ Excel</a><?php if (eqp_import_can()): ?><a class="btn btn--gold btn--sm" href="<?= url('inv_equipment', ['new' => 1]) ?>#eqp-new">＋ <?= tt('eqp.new_btn') ?></a><a class="btn btn--ghost btn--sm" href="<?= url('inv_equipment_import') ?>">⤒ <?= tt('eqp.imp_title') ?></a><?php endif; ?><?php if (function_exists('eqp_holders_can') && eqp_holders_can()): ?><a class="btn btn--ghost btn--sm" href="<?= url('inv_equipment_holders') ?>">👤 <?= tt('eqp.hold_title') ?></a><?php endif; ?><?php if ($qh): ?><a class="btn btn--ghost btn--sm" href="<?= url('qhse', ['std' => '9001', 'reg' => 'qequip']) ?>">📏 <?= tt('eqp.to_iso') ?></a><?php endif; ?></div></div>
 <?php $eqrBack = 'inv'; include __DIR__ . '/_eqr_inbox.php'; ?>
+<?php if (eqp_import_can() && function_exists('eqp_new_from_post')): $nqh_ = eqp_qh() && function_exists('ism_can_reg') && ism_can_reg('qequip'); /* R97-303: a new tool is added here */ ?>
+<details class="card" id="eqp-new"<?= isset($_GET['new']) ? ' open' : '' ?>><summary style="cursor:pointer;font-weight:700;">＋ <?= tt('eqp.new_h') ?></summary>
+  <p class="hint" style="margin-top:8px;"><?= tt('eqp.new_hint') ?></p>
+  <form method="post" action="<?= url('inv_equipment') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="eqp_new">
+    <div class="grid grid-3">
+      <div class="field"><label><?= tt('eqp.c_no') ?> *</label><input name="code" maxlength="40" required placeholder="ET-000" autocomplete="off"></div>
+      <div class="field" style="grid-column: span 2;"><label><?= tt('stk.desc') ?> *</label><input name="description" maxlength="255" required></div>
+      <div class="field"><label><?= tt('eqp.c_sn') ?></label><input name="serial" maxlength="80" autocomplete="off"></div>
+      <div class="field"><label><?= tt('eqp.c_maker') ?></label><input name="maker" maxlength="80"></div>
+      <div class="field"><label><?= tt('eqp.c_model') ?></label><input name="model" maxlength="80"></div>
+      <div class="field"><label><?= tt('stk.category') ?></label><input name="category" maxlength="120" list="eqp-new-cats"><datalist id="eqp-new-cats"><?php foreach (eqp_cats() as $c_): ?><option value="<?= e($c_['name']) ?>"></option><?php endforeach; ?></datalist></div>
+      <div class="field"><label><?= tt('stk.warehouse') ?> *</label><select name="warehouse_id" data-nosearch required><?php foreach (stk_warehouses() as $w_): ?><option value="<?= (int)$w_['id'] ?>"<?= !empty($w_['is_default']) ? ' selected' : '' ?>><?= e($w_['code'] . ' — ' . $w_['name']) ?></option><?php endforeach; ?></select></div>
+      <div class="field"><label><?= tt('eqp.c_area') ?></label><input name="area" maxlength="80"></div>
+      <div class="field"><label><?= tt('eqp.c_supplier') ?></label><input name="supplier" maxlength="160"></div>
+      <div class="field"><label><?= tt('eqp.c_purchased') ?></label><input type="date" name="purchased_on" max="<?= date('Y-m-d') ?>"></div>
+      <div class="field"><label><?= tt('eqp.c_warranty') ?></label><input type="date" name="warranty"></div>
+      <div class="field"><label><?= tt('eqp.new_value') ?></label><input type="number" name="value" min="0" step="0.01" inputmode="decimal"></div>
+      <div class="field" style="grid-column: span 2;"><label><?= tt('eqp.c_note') ?></label><input name="note" maxlength="255"></div>
+    </div>
+    <?php if ($nqh_): ?><div class="grid grid-3" style="align-items:end;">
+      <div class="field"><label class="chk" style="margin:0;"><input type="checkbox" name="measuring" value="1"> 📏 <?= tt('eqp.new_meas') ?></label></div>
+      <div class="field"><label><?= tt('ism.f_last_cal') ?></label><input type="date" name="last_cal" max="<?= date('Y-m-d') ?>"></div>
+      <div class="field"><label><?= tt('ism.f_valid_until') ?></label><input type="date" name="cal_due"></div>
+    </div><p class="hint"><?= tt('eqp.new_meas_hint') ?></p><?php endif; ?>
+    <div class="btn-row"><button class="btn btn--gold" type="submit">＋ <?= tt('eqp.new_btn') ?></button></div>
+  </form>
+</details>
+<?php endif; ?>
 <div class="kpi kpi--4" style="margin-bottom:6px;">
   <a class="stat" href="<?= url('inv_equipment') ?>"><b><?= (int)$S['all'] ?></b><?= tt('eqp.k_all') ?></a>
   <a class="stat green" href="<?= url('inv_equipment', ['state' => 'wh']) ?>"><b><?= (int)$S['wh'] ?></b><?= tt('eqp.s_wh') ?></a>

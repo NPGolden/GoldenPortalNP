@@ -345,10 +345,25 @@ function eqp_holders_apply(array $pv, array $pick): array {
     if (function_exists('cache_bump_later')) cache_bump_later('inv');
     return $res;
 }
+/** R97-303 — one new tool typed on Company Tools: the same rules and the same writing as a row of the list import (inventory item as company asset with one unit in the chosen warehouse;
+ *  with «measuring» a record of the measuring equipment register). Returns the id of the unit. */
+function eqp_new_from_post(): int {
+    if (!eqp_import_can()) throw new RuntimeException(t('err.noaccess')); $g = fn(string $k) => trim((string)($_POST[$k] ?? ''));
+    $cal = !empty($_POST['measuring']); $last = eqp_d($g('last_cal')); $due = eqp_d($g('cal_due')); if ($cal && !$last && !$due) { $iv = max(1, min(120, (int)($g('cal_interval') ?: 12))); $due = date('Y-m-d'); $noDates = true; }
+    $hdr = ['Code', 'S/N', 'Category', 'Description', 'Maker', 'Model', 'Area', 'Supplier', 'Warranty Expiry', 'Last Calibration', 'Calibration Due Date', 'Purchase Date', 'Value', 'Notes'];
+    $row = [$g('code'), $g('serial'), $g('category'), $g('description'), $g('maker'), $g('model'), $g('area'), $g('supplier'), eqp_d($g('warranty')) ?? '', $cal ? ($last ?? '') : '', $cal ? ($due ?? '') : '', eqp_d($g('purchased_on')) ?? '', $g('value'), $g('note')];
+    $pv = eqp_import_read([$hdr, $row], 'dmy'); $x = $pv['rows'][0] ?? null; if (!$x) throw new RuntimeException(t('eqp.imp_e_cols')); if ($x['skip']) throw new RuntimeException((string)$x['skip']);
+    if ($cal && !$x['cal']) throw new RuntimeException($x['warn'] ? implode(' ', $x['warn']) : t('eqp.imp_w_qh'));
+    eqp_import_apply($pv, (int)($_POST['warehouse_id'] ?? 0));
+    $id = (int) scalar('SELECT id FROM inv_serials WHERE asset_tag = ? ORDER BY id DESC LIMIT 1', [(string)$x['code']]); if (!$id) throw new RuntimeException(t('err.notfound'));
+    if ($cal && !empty($noDates)) { $rid = (int) scalar('SELECT ism_eq_id FROM inv_serials WHERE id = ?', [$id]); if ($rid) { $r = one('SELECT data FROM ism_records WHERE id = ?', [$rid]); $d = json_decode((string)($r['data'] ?? ''), true) ?: []; $d['cal_interval'] = $iv; q('UPDATE ism_records SET review_date = NULL, data = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), $rid]); } }   // no calibration yet: the record shows «not calibrated» until the first one is entered
+    return $id;
+}
 function eqp_handle_action(string $action): bool {
     if (!str_starts_with($action, 'eqp_')) return false; if (!eqp_has()) throw new RuntimeException(t('err.noaccess'));
     $one = fn(int $id, string $hash = '') => redirect('inv_equipment_unit', ['id' => $id, '_r' => uniqid()], $hash);
     switch ($action) {
+        case 'eqp_new':       { $id = eqp_new_from_post(); flash('good', t('eqp.new_done')); $one($id); }
         case 'eqp_save':      $id = eqp_save_from_post(); flash('good', t('sys.saved')); $one($id);
         case 'eqp_measuring': $id = eqp_measuring_from_post(); flash('good', t('sys.saved')); $one($id, '#cal');
         case 'eqp_give':      { $id = (int)($_POST['unit_id'] ?? 0); eqp_give_from_post(); $uu = eqp_unit($id); flash('good', t($uu && in_array((string)$uu['eq_cat'], EQP_DIRECT, true) ? 'eqp.given_t' : 'eqp.given')); $one($id, '#holder'); }

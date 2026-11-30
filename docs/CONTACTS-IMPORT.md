@@ -5241,3 +5241,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Warehouse right checked on the server (`require_pr_wh`); line ids and quantities are cast, lines of other notes are ignored; the original note is locked during the booking, so two people cannot return the same quantity twice; texts are cut and escaped. Not tested: on the live portal; the e-mail acceptance of a return note.
 
+## §581 Company Tools — «New tool» on the page (GAS-CP-R97-303, v1.283.0)
+
+**Asked.** Where is a new tool added to the company equipment? It should be in Company Tools. **Before.** Only through the list import, or by making an inventory item, marking it a company asset and registering its serial number.
+
+**Change.** No migration. `eqp_new_from_post()` (action `eqp_new`, right `eqp_import_can()`): the form is turned into one row of the list import and written by `eqp_import_read()` / `eqp_import_apply()`, so the rules are the same — number unique among items and units, allowed characters, description needed, category created when new, unit in the chosen warehouse with place, supplier, dates, value, and with «measuring» a record of the register `qequip` (interval from the two dates, else 12 months; without dates the record carries no validity date). Form `#eqp-new` and the button «＋ New tool» on `views/inv_equipment.php`.
+
+**Tests (bench, demo data).** Plain tool with all fields; the same number again, no description and a number with forbidden characters refused; measuring with dates and without; page rendered without warnings.
+
+**Security.** Right checked on the server; every field goes through the cleaning and limits of the import; output escaped. Not tested: on the live portal.
+
