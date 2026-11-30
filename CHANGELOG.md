@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.287.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.287.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.287.1 | GAS-CP-R97-309 | 2026-11-30 | App check for administrators — what the apps should show to a member of staff, his devices and notifications; My tools says when it could not load; a new service report reads the planning again | — |
 | 1.287.0 | GAS-CP-R97-308 | 2026-11-30 | Planning — place of the work with coordinates and map link, an entry is changed on the board; Service app — the works I am planned for are ready choices of a new service report | `install/migrate_cp_r97_308_planning_location_coordinates.sql` |
 | 1.286.1 | GAS-CP-R97-307 | 2026-11-30 | Tools sent to a project — the delivery note is addressed to the supervisor (notice, acceptance in the app); the notice about tools opens My tools; My tools shows the tools of my projects above the tools in my name | — |
 | 1.286.0 | GAS-CP-R97-306 | 2026-11-30 | Company Tools — ticked tools are kept over pages, searches and filters; chosen tools shown as a list; tools added by number; tick all of a page or of a filter | — |

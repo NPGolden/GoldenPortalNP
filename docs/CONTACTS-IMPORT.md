@@ -5308,3 +5308,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Editing needs the planning right, HR cannot change work entries; coordinates are parsed to numbers and range-checked, pasted links are never stored or opened by the server; the map link is built by the portal from the stored numbers or name and opens with noopener; the app shows the link only when it begins with the map address. Proposal: none new. Not tested: on the live portal and on real phones; the web form of the service report does not offer the planned works yet.
 
+## §587 App check for administrators; My tools load error; planned work read again (GAS-CP-R97-309, v1.287.1)
+
+**Reported.** (1) The Service app of one engineer shows neither his equipment nor his tools nor delivery notes in his name. (2) No planned work is seen in the Service app.
+
+**Found (live, read only).** The engineer has one account, linked to his employee card; two issue lists wait for his acceptance and tools of a project are in his care, so the portal has the data for his app. What his phone received could not be seen from the portal — there was no page for it. (2) The planned works came only from the planning kept on the phone, which is renewed with the sync; a report started before that saw none, and nothing was said when no work was planned.
+
+**Change.** No migration. New page `views/admin_app_check.php` (`?p=admin_app_check&uid=`; administrators; read only; button on `admin_users.php`): account, employee card, the figures of My tools / delivery notes / planning computed with the functions the API uses (each in its own try, an error is shown), devices (`mob_devices`, version at sign-in against the version of `sw.js`, push token yes / no — the token itself is never shown), notifications of seven days by topic and the push queue by app and topic with failures. Apps: `tools.js` keeps the reason of a failed load and shows it; `reports.js` calls `PLAN.refresh(true)` (three seconds at most) before reading the planned works and shows a line when there are none; `plan.js` `refresh(force)`.
+
+**Tests (bench, demo data).** Page for an administrator and refused for another user; figures against the API of the same user; apps in demo mode.
+
+**Security.** Administrators only; nothing is written; no token, e-mail address or message text is shown — counts, topics and times only. Not tested: on real phones.
+

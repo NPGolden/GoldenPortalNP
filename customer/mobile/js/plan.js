@@ -7,8 +7,8 @@ window.PLAN = (() => {
   const dayName = (s) => { const d = new Date(s + "T12:00:00"); try { return d.toLocaleDateString(I18N.get(), { weekday: "long", day: "numeric", month: "short" }); } catch (e) { return s; } };
   const TONE = { work: "c-gold", office: "", travel: "", training: "", other: "" };
   let busy = false;
-  async function refresh() {
-    if (busy || API.mock && (await DB.get("meta", "plan"))) return false; busy = true;
+  async function refresh(force) {
+    if (busy || API.mock && !force && (await DB.get("meta", "plan"))) return false; busy = true;
     try { const p = await API.planning(); await DB.put("meta", { id: "plan", ...p, fetched_at: new Date().toISOString() }); return true; } catch (e) { return false; } finally { busy = false; }
   }
   const entry = (e) => `<div class="s" style="margin-top:6px"><b>${esc(e.label)}</b>${e.absence ? ` <span class="chip grey">${esc(t("pl.absence"))}</span>` : ""}${e.hours ? ` <span class="chip grey">${esc(String(e.hours))} h</span>` : ""}${e.detail ? `<div class="muted">${esc(e.detail)}</div>` : ""}${e.note ? `<div class="muted">📝 ${esc(e.note)}</div>` : ""}${e.car ? `<div class="muted">🚗 ${esc(e.car)}</div>` : ""}${e.place || e.coords ? `<div class="muted">📍 ${/^https:\/\/www\.google\.com\/maps\//.test(e.map || "") ? `<a href="${esc(e.map)}" target="_blank" rel="noopener noreferrer">${esc(e.place || e.coords)}</a>` : esc(e.place || e.coords)}${e.place && e.coords ? ` <small>${esc(e.coords)}</small>` : ""}</div>` : ""}</div>`;

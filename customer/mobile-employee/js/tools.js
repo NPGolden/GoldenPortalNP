@@ -39,7 +39,8 @@ window.TOOLS = (() => {
   const msg = (e) => (e && [403, 404, 409, 422].includes(e.status)) ? String(e.message || "").replace(/\s*\((GET|POST) [^)]*\)$/, "") : tt("offline");
   let busy = false;
   const keep = async (p) => { await DB.put("meta", Object.assign({ id: "tools", fetched_at: new Date().toISOString() }, p)); return p; };
-  async function refresh() { if (busy) return null; busy = true; try { return await keep(await API.toolsMine(lang())); } catch (e) { return null; } finally { busy = false; } }
+  let lastErr = "";   // R97-309: a failed load is said on the page, not hidden
+  async function refresh() { if (busy) return null; busy = true; try { const p = await keep(await API.toolsMine(lang())); lastErr = ""; return p; } catch (e) { lastErr = e && e.status ? "HTTP " + e.status + (e.message && !/^HTTP/.test(e.message) ? " — " + String(e.message).slice(0, 120) : "") : "offline"; return null; } finally { busy = false; } }
 
   function html(p) {
     if (!p) return `<div class="card"><p class="muted">${tt("loading")}</p></div>`;
@@ -94,7 +95,7 @@ window.TOOLS = (() => {
   async function page() {
     UI.chrome(true, tt("title"), "more", false);
     const have = await DB.get("meta", "tools");
-    refresh().then((p) => { if (p && /^#\/tools/.test(location.hash)) { const box = document.getElementById("tools-box"); if (box) box.innerHTML = html(p); } });
+    refresh().then((p) => { if (!/^#\/tools/.test(location.hash)) return; const box = document.getElementById("tools-box"); if (!box) return; if (p) box.innerHTML = html(p); else if (lastErr) box.insertAdjacentHTML("afterbegin", `<div class="card c-red"><p class="note red" style="margin:0">⚠ ${esc(lastErr)}${have && have.fetched_at ? ` · ${esc(String(have.fetched_at).slice(0, 16).replace("T", " "))}` : ""}</p></div>`); });
     return { html: `<div class="card"><p class="muted" style="margin:0">${tt("hint")}</p></div><div id="tools-box">${html(have)}</div>`, bind };
   }
   /** Card for the «More» screen. */

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.287.0';
+const CP_VERSION = '1.287.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-309', 'version' => '1.287.1', 'date' => '2026-11-30', 'title' => 'App check for administrators — what the apps should show to a member of staff, his devices and notifications; My tools says when it could not load; a new service report reads the planning again', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-308', 'version' => '1.287.0', 'date' => '2026-11-30', 'title' => 'Planning — place of the work with coordinates and map link, an entry is changed on the board; Service app — the works I am planned for are ready choices of a new service report', 'db' => 'install/migrate_cp_r97_308_planning_location_coordinates.sql', 'check' => 'r9ak'],
         ['ref' => 'GAS-CP-R97-307', 'version' => '1.286.1', 'date' => '2026-11-30', 'title' => 'Tools sent to a project — the delivery note is addressed to the supervisor (notice, acceptance in the app); the notice about tools opens My tools; My tools shows the tools of my projects above the tools in my name', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-306', 'version' => '1.286.0', 'date' => '2026-11-30', 'title' => 'Company Tools — ticked tools are kept over pages, searches and filters; chosen tools shown as a list; tools added by number; tick all of a page or of a filter', 'db' => null, 'check' => null],
