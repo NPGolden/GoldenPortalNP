@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.279.0';
+const CP_VERSION = '1.280.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-299', 'version' => '1.280.0', 'date' => '2026-11-30', 'title' => 'Company Tools — who holds what, from the check-out list: lines without a return date hand the tool or instrument to the person, who confirms each one in My equipment and the apps; preview, names matched to the personnel cards, numbers matched with or without leading zeros', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-298', 'version' => '1.279.0', 'date' => '2026-11-30', 'title' => 'Measuring equipment: who holds each instrument and whether the person has confirmed it, shown in the register; instruments handed out from the register to one person or to the owner of each record, confirmed or refused by the person in My equipment and the apps; a refused instrument is told to QHSE', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-297', 'version' => '1.278.2', 'date' => '2026-11-30', 'title' => 'Payables remembers the filter: coming back to Invoices, Payment requests or the Statement from a document shows the last selection again, one memory per tab, with Clear to return to the standard list', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-296', 'version' => '1.278.1', 'date' => '2026-11-30', 'title' => 'Apps: adding this device (passkey) no longer loses the name and the code box when the user leaves for the authenticator and comes back — Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0.17', 'db' => null, 'check' => null],

@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Tools — confirmation by the holder (v1.280.0): tools and instruments are handed out by the warehouse and confirmed by each person; HR is not involved and receives no notification about them.',
       'Measuring instruments (v1.279.0): tools and instruments are handed out by QHSE and the warehouse and confirmed by the person; HR is not involved. A refused instrument is told to QHSE, not to HR.',
       'Payables remembers the filter (v1.278.2): no change for HR.',
       'Golden HR 1.2.7 (v1.278.1): adding this device under More › Passkeys keeps the name and the code box when you leave for the authenticator and come back, also after the app locked in the meantime.',

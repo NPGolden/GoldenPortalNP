@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Tools in the name of your people (v1.280.0): the warehouse can now hand out, in one step, every tool that the check-out list shows as not returned. Your people confirm or refuse each tool in the app; Tools on projects is unchanged.',
       'Measuring instruments (v1.279.0): instruments handed to you or your team appear in My tools in the PM app and must be confirmed by the person who holds them.',
       'Payables remembers your filter (v1.278.2): the Payment requests tab keeps your last selection (for example «My requests») when you come back from a request.',
       'Golden PM 1.0.27 (v1.278.1): adding this device under More › Passkeys keeps the name and the code box when you leave for the authenticator and come back.',

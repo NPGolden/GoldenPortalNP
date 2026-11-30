@@ -284,6 +284,67 @@ function eqp_import_apply(array $pv, int $wh): array {
     return $res;
 }
 
+/* ------------------------------------------------------------------ R97-299 · who holds what, from the check-out list */
+const EQP_HOLD_COLS = ['code' => ['CODE', 'Code', 'Company No.', 'Equipment code', 'Asset tag'], 'user' => ['User', 'Holder', 'Person', 'Employee', 'Name'], 'out' => ['Date Out', 'Date out', 'Out', 'Given on'], 'ret' => ['Date Returned', 'Date returned', 'Returned', 'Return date'], 'title' => ['Title', 'Description'], 'note' => ['Notes', 'Note', 'Remarks']];
+/** A company number as people write it: capitals, the Greek letters that look Latin, no zeros in front of the number (ET-7 = ET-007). */
+function eqp_code_norm(string $c): string {
+    $c = mb_strtoupper(trim(preg_replace('/\s+/u', ' ', $c))); $c = strtr($c, ['Α' => 'A', 'Β' => 'B', 'Ε' => 'E', 'Ζ' => 'Z', 'Η' => 'H', 'Ι' => 'I', 'Κ' => 'K', 'Μ' => 'M', 'Ν' => 'N', 'Ο' => 'O', 'Ρ' => 'P', 'Τ' => 'T', 'Υ' => 'Y', 'Χ' => 'X']);
+    return preg_match('/^([A-Z]+)[- ]?0*(\d+)(.*)$/', $c, $m) ? $m[1] . '-' . $m[2] . $m[3] : $c;
+}
+/** A name for comparing: small letters, no accents, the words in alphabetical order (first name and surname in any order). */
+function eqp_name_key(string $n): string {
+    $n = mb_strtolower(trim(preg_replace('/[\s.,;]+/u', ' ', $n))); $n = strtr($n, ['ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι', 'ό' => 'ο', 'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ']);
+    $w = array_values(array_filter(explode(' ', $n), fn($x) => $x !== '')); sort($w); return implode(' ', $w);
+}
+/** [name key => personnel card id] of the active people; a key that two people share is left out (nobody is guessed). */
+function eqp_people_keys(): array {
+    $k = []; $twice = [];
+    foreach (hr_people(true) as $p) foreach (array_unique(array_filter([eqp_name_key((string)$p['name_en']), eqp_name_key((string)($p['name_el'] ?? '')), eqp_name_key((string)($p['account_name'] ?? ''))])) as $key) { if (isset($k[$key]) && $k[$key] !== (int)$p['id']) $twice[$key] = 1; $k[$key] = (int)$p['id']; }
+    return array_diff_key($k, $twice);
+}
+function eqp_holders_can(): bool { return eqp_import_can() && eqp_can_give(); }
+/** Reads the check-out list into a preview — nothing is written. A line without a return date is "still out"; of each company number only its last movement counts. */
+function eqp_holders_read(array $rows, string $order = 'auto'): array {
+    if (!eqp_holders_can()) throw new RuntimeException(t('err.noaccess')); if (count($rows) < 2) throw new RuntimeException(t('hre.imp_empty'));
+    require_once __DIR__ . '/xlsx.php'; $map = xlsx_header_map($rows[0], EQP_HOLD_COLS); if ($map['code'] === null || $map['user'] === null || $map['ret'] === null) throw new RuntimeException(t('eqp.hold_e_cols'));
+    $get = fn(array $r, string $k) => $map[$k] === null ? '' : trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($r[$map[$k]] ?? ''))); $data = array_slice($rows, 1, 20000, true);
+    if (!in_array($order, ['dmy', 'mdy'], true)) { $a = 0; $b = 0; foreach ($data as $r) foreach (['out', 'ret'] as $k) if (preg_match('#^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{4}#', $get($r, $k), $m)) { if ((int)$m[1] > 12) $a++; if ((int)$m[2] > 12) $b++; }
+        if ($a && $b) throw new RuntimeException(t('eqp.imp_e_dates')); $order = $b ? 'mdy' : 'dmy'; }
+    $last = []; $open = 0;
+    foreach ($data as $ri => $r) { $code = $get($r, 'code'); if ($code === '') continue; $k = eqp_code_norm($code); $out = eqp_date($get($r, 'out'), $order) ?? ''; $isOpen = $get($r, 'ret') === ''; if ($isOpen) $open++;
+        if (!isset($last[$k]) || $out > $last[$k]['out'] || ($out === $last[$k]['out'] && $isOpen && !$last[$k]['open'])) $last[$k] = ['line' => $ri + 1, 'code' => mb_substr($code, 0, 40), 'out' => $out, 'open' => $isOpen, 'user' => mb_substr($get($r, 'user'), 0, 120), 'title' => mb_substr($get($r, 'title'), 0, 160), 'note' => mb_substr($get($r, 'note'), 0, 160)]; }
+    $units = []; foreach (all("SELECT s.id, s.asset_tag, s.status, s.person_id, s.ism_eq_id, p.name_en AS person, i.description FROM inv_serials s JOIN inv_items i ON i.id = s.item_id AND i.is_asset = 1 LEFT JOIN hr_people p ON p.id = s.person_id WHERE s.asset_tag IS NOT NULL AND s.asset_tag <> ''") as $u) $units[eqp_code_norm((string)$u['asset_tag'])][] = $u;
+    $people = eqp_people_keys(); $out = []; $n = ['ok' => 0, 'already' => 0, 'skip' => 0, 'noperson' => 0, 'people' => 0, 'open' => $open, 'old' => 0]; $names = []; $who = [];
+    foreach ($last as $k => $x) { if (!$x['open']) continue;
+        $x['unit_id'] = 0; $x['person_id'] = 0; $x['skip'] = null; $x['state'] = 'ok'; $x['desc'] = $x['title']; $us = $units[$k] ?? [];
+        if ($x['user'] === '') { $x['skip'] = t('eqp.hold_e_nouser'); }
+        elseif (!$us) $x['skip'] = t('eqp.hold_e_nounit');
+        elseif (count($us) > 1) $x['skip'] = t('eqp.hold_e_twice');
+        else { $u = $us[0]; $x['unit_id'] = (int)$u['id']; $x['desc'] = mb_substr((string)$u['description'], 0, 160); $x['code'] = (string)$u['asset_tag']; $pid = $people[eqp_name_key($x['user'])] ?? 0; $x['person_id'] = $pid;
+            if ($u['status'] === 'with_person') { if ($pid && (int)$u['person_id'] === $pid) { $x['state'] = 'already'; } else $x['skip'] = t('eqp.hold_e_other', ['n' => (string)$u['person']]); }
+            elseif ($u['status'] !== 'in_stock') $x['skip'] = t('eqp.hold_e_state', ['s' => t('eqp.s_' . eqp_state($u))]);
+            elseif (!$pid) { $x['state'] = 'noperson'; $names[$x['user']] = ($names[$x['user']] ?? 0) + 1; } }
+        if ($x['skip']) { $x['state'] = 'skip'; $n['skip']++; } else { $n[$x['state']]++; if ($x['state'] === 'ok') $who[$x['person_id']] = 1; }
+        $out[] = $x; }
+    $n['old'] = $open - count($out); $n['people'] = count($who); if (!$out) throw new RuntimeException(t('eqp.hold_e_none'));
+    ksort($names, SORT_FLAG_CASE | SORT_STRING);
+    return ['rows' => $out, 'n' => $n, 'names' => $names, 'order' => $order, 'at' => time(), 'by' => (int)(current_user()['id'] ?? 0)];
+}
+/** Hands out what the preview shows: the unit goes to the person, one list per person which the person confirms line by line. $pick: [name of the file => personnel card id] for names not recognised.
+ *  Returns ['given', 'people', 'failed']. */
+function eqp_holders_apply(array $pv, array $pick): array {
+    if (!eqp_holders_can()) throw new RuntimeException(t('err.noaccess')); if ((int)($pv['by'] ?? 0) !== (int)(current_user()['id'] ?? -1) || time() - (int)($pv['at'] ?? 0) > 3600) throw new RuntimeException(t('sn.imp_stale'));
+    @set_time_limit(600); $res = ['given' => 0, 'people' => 0, 'failed' => 0]; $lines = [];
+    foreach ($pv['rows'] as $x) { $pid = (int)$x['person_id'];
+        if ($x['state'] === 'noperson') { $pid = (int)($pick[$x['user']] ?? 0); if (!$pid) continue; $p = hr_person($pid); if (!$p || empty($p['is_active'])) continue; }
+        elseif ($x['state'] !== 'ok') continue;
+        $note = mb_substr(trim(t('eqp.hold_ref') . ($x['out'] !== '' ? ' · ' . fmt_date($x['out']) : '') . ($x['note'] !== '' ? ' · ' . $x['note'] : '')), 0, 290);
+        try { [$pp, $line] = eqp_give_unit((int)$x['unit_id'], $pid, 'tool', 'good', $note); if ($line) $lines[$pp][] = $line; $res['given']++; }
+        catch (Throwable $e) { $res['failed']++; error_log('[eqp] holders ' . (int)$x['unit_id'] . ': ' . $e->getMessage()); } }
+    foreach ($lines as $pid => $ids) { try { hre_issue_direct((int)$pid, $ids); $res['people']++; } catch (Throwable $e) { error_log('[eqp] holders list ' . (int)$pid . ': ' . $e->getMessage()); } }
+    if (function_exists('cache_bump_later')) cache_bump_later('inv');
+    return $res;
+}
 function eqp_handle_action(string $action): bool {
     if (!str_starts_with($action, 'eqp_')) return false; if (!eqp_has()) throw new RuntimeException(t('err.noaccess'));
     $one = fn(int $id, string $hash = '') => redirect('inv_equipment_unit', ['id' => $id, '_r' => uniqid()], $hash);
@@ -295,6 +356,9 @@ function eqp_handle_action(string $action): bool {
             flash($r['given'] ? 'good' : 'warn', t('eqp.many_done', ['n' => $r['given'], 'p' => $r['people']]) . ($why ? ' ' . t('eqp.many_skip', ['why' => implode(', ', $why)]) : '')); redirect('qhse', ['reg' => 'qequip', '_r' => uniqid()]); }
         case 'eqp_take_back': $id = eqp_take_back_from_post(); flash('good', t('eqp.takeback_ok')); $one($id, '#holder');
         case 'eqp_retire':    $id = eqp_retire_from_post(); flash('good', t('eqp.retired_ok')); $one($id);
+        case 'eqp_holders_parse': { $_SESSION['eqp_holders'] = eqp_holders_read(eqp_import_file_rows($_FILES['file'] ?? []), (string)($_POST['order'] ?? 'auto')); redirect('inv_equipment_holders', ['_r' => uniqid()]); }
+        case 'eqp_holders_apply': { $pv = $_SESSION['eqp_holders'] ?? null; if (!$pv) throw new RuntimeException(t('sn.imp_stale')); $pick = []; foreach ((array)($_POST['pick'] ?? []) as $i => $v) { $nm = array_keys($pv['names'])[(int)$i] ?? null; if ($nm !== null && (int)$v > 0) $pick[$nm] = (int)$v; }
+            $r = eqp_holders_apply($pv, $pick); unset($_SESSION['eqp_holders']); $_SESSION['eqp_holders_result'] = $r; redirect('inv_equipment_holders', ['_r' => uniqid()]); }
         case 'eqp_import_parse': { $_SESSION['eqp_import'] = eqp_import_read(eqp_import_file_rows($_FILES['file'] ?? []), (string)($_POST['order'] ?? 'auto')); redirect('inv_equipment_import', ['_r' => uniqid()]); }
         case 'eqp_import_apply': { $pv = $_SESSION['eqp_import'] ?? null; if (!$pv) throw new RuntimeException(t('sn.imp_stale')); $r = eqp_import_apply($pv, (int)($_POST['warehouse_id'] ?? 0)); unset($_SESSION['eqp_import']); $_SESSION['eqp_import_result'] = $r; redirect('inv_equipment_import', ['_r' => uniqid()]); }
     }
