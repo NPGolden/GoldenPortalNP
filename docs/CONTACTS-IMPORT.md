@@ -5251,3 +5251,18 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Right checked on the server; every field goes through the cleaning and limits of the import; output escaped. Not tested: on the live portal.
 
+## §582 Company Tools — new tools into the QHSE register, QHSE check, categories (GAS-CP-R97-304, v1.284.0)
+
+**Asked.** Any new tool is registered in the QHSE tools equipment; the QHSE manager is informed and accepts, checks and confirms calibration certificates. Categories for tools: Tools, Measuring instruments, and the user adds more. (The return note already books quantities into the warehouse: §580.)
+
+**Change.** No migration — the state lives in the JSON data of the `qequip` record (`qh_check` pending / ok, `qh_by`, `qh_at`, `cal_needed`).
+- `eqp_new_from_post()` always makes the record (`eqp_ism_make`) through the one-time flag `$GLOBALS['eqp_sys_qequip']`, honoured by `ism_save_from_post()` only for a new `qequip` record; `cal_needed` yes for measuring equipment, else no; notification `eqp:new` to `qh_notify_uids()` + `qh_team()`.
+- `eqp_qh_pending()`, `eqp_qh_waiting()`, `eqp_qh_confirm_from_post()` (action `eqp_qh_confirm`, right `eqp_qh()` and `ism_can_reg('qequip')`): outcomes valid (date today or later, last calibration, certificate number) / none / hold (record `out_of_service`); event on the record; the warehouse and the creator are told.
+- `eqp_give_unit()` and `ptl_send_from_post()` refuse a tool that waits for the check. A record with `cal_needed` no is an ordinary tool when handed out; `eqp_is_meas()` keeps it out of the measuring figures and filter.
+- Categories: `EQP_BASE_CATS`, `eqp_cat_names()`, `eqp_cat_post()` (typed category wins; control characters and a leading `= + - @` removed); select + new-category box on the form and on the page of the unit (`eqp_save_from_post()` changes the category of the item).
+- Views: card `#qhwait` and filter «Waiting for the QHSE check» on `inv_equipment.php`; card `#qhcheck` on `inv_equipment_unit.php`.
+
+**Tests (bench, demo data).** New tool by a user without QHSE right: record made, pending, QHSE notified; hand-out and send to a project refused while pending; confirm refused for non-QHSE, without outcome, without or with a past date, and twice; three outcomes; hand-out after the check as tool / as instrument, refused when held; typed category with a leading `=`; category change; figures; pages rendered without warnings.
+
+**Security.** The bypass of the register right is limited to a new record made by the server for a user who may add tools; the check is QHSE only and verified on the server; inputs length-limited and cleaned; output escaped; CSRF on both forms. Proposal: four-eyes — a QHSE holder who added the tool himself should not be the one who confirms it. Not tested: on the live portal, push on phones.
+

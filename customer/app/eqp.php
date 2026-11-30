@@ -16,7 +16,7 @@ function eqp_can_edit(): bool { return eqp_has() && (sn_can() || eqp_it()); }
 function eqp_can_stock(): bool { return eqp_has() && sn_can(); }
 function eqp_can_give(): bool { return eqp_has() && function_exists('hre_prep_cats') && (sn_can() || eqp_qh() || eqp_it()) && (bool) hre_prep_cats(); }
 const EQP_STATES = ['wh', 'person', 'project', 'retired', 'out'];
-const EQP_CALS = ['measuring', 'valid', 'soon', 'expired', 'none', 'out'];
+const EQP_CALS = ['measuring', 'valid', 'soon', 'expired', 'none', 'out', 'qhwait'];
 
 function eqp_sql(): string {
     return "SELECT s.*, i.code AS item_code, i.description, i.maker, i.factory_code, i.last_price, c.name AS category, w.code AS wh_code, w.name AS wh_name, p.name_en AS person, p.user_id AS person_user,
@@ -37,9 +37,9 @@ function eqp_rows(array $f = [], int $limit = 4000): array {
     if (!empty($f['person'])) { $w[] = 's.person_id = ?'; $a[] = (int)$f['person']; }
     if (!empty($f['project'])) { $w[] = "s.project_id = ? AND s.status = 'on_project'"; $a[] = (int)$f['project']; }
     if (!empty($f['cat'])) { $w[] = 'i.category_id = ?'; $a[] = (int)$f['cat']; }
-    $cal = (string)($f['cal'] ?? ''); if ($cal !== '') $w[] = 's.ism_eq_id IS NOT NULL';
+    $cal = (string)($f['cal'] ?? ''); if ($cal !== '') $w[] = 's.ism_eq_id IS NOT NULL'; if ($cal === 'measuring') $w[] = "r.data NOT LIKE '%\"cal_needed\":\"no\"%'"; if ($cal === 'qhwait') $w[] = "r.data LIKE '%\"qh_check\":\"pending\"%'";
     $rows = all(eqp_sql() . ' WHERE ' . implode(' AND ', $w) . ' ORDER BY COALESCE(s.asset_tag, i.code), s.serial_no LIMIT ' . max(1, min(8000, $limit)), $a);
-    if ($cal !== '' && $cal !== 'measuring') $rows = array_values(array_filter($rows, function ($u) use ($cal) { $c = eqp_cal($u); return $c && ($c[0] === $cal || ($cal === 'expired' && $c[0] === 'none')); }));
+    if ($cal !== '' && $cal !== 'measuring' && $cal !== 'qhwait') $rows = array_values(array_filter($rows, function ($u) use ($cal) { $c = eqp_cal($u); return $c && ($c[0] === $cal || ($cal === 'expired' && $c[0] === 'none')); }));
     return $rows;
 }
 /** Figures of the head of the page. */
@@ -47,12 +47,19 @@ function eqp_stats(): array {
     $o = ['all' => 0, 'wh' => 0, 'person' => 0, 'project' => 0, 'retired' => 0, 'measuring' => 0, 'soon' => 0, 'expired' => 0]; if (!eqp_can_view()) return $o;
     foreach (all("SELECT s.status, s.ism_eq_id, r.status AS ism_status, r.review_date AS ism_until, r.data AS ism_data, r.code AS ism_code FROM inv_serials s JOIN inv_items i ON i.id = s.item_id LEFT JOIN ism_records r ON r.id = s.ism_eq_id AND r.reg = 'qequip' WHERE i.is_asset = 1 AND s.status <> 'removed'") as $u) {
         $st = eqp_state($u); if ($st === 'retired') { $o['retired']++; continue; } $o['all']++; if (isset($o[$st])) $o[$st]++;
-        if ($c = eqp_cal($u)) { $o['measuring']++; if ($c[0] === 'soon') $o['soon']++; if (in_array($c[0], ['expired', 'none', 'out'], true)) $o['expired']++; }
+        if (($c = eqp_cal($u)) && eqp_is_meas($u)) { $o['measuring']++; if ($c[0] === 'soon') $o['soon']++; if (in_array($c[0], ['expired', 'none', 'out'], true)) $o['expired']++; }
     }
     return $o;
 }
 function eqp_people(): array { try { return all("SELECT DISTINCT p.id, p.name_en FROM inv_serials s JOIN hr_people p ON p.id = s.person_id WHERE s.status = 'with_person' ORDER BY p.name_en"); } catch (Throwable $e) { return []; } }
 function eqp_cats(): array { try { return all('SELECT DISTINCT c.id, c.name FROM inv_items i JOIN inv_categories c ON c.id = i.category_id WHERE i.is_asset = 1 ORDER BY c.name'); } catch (Throwable $e) { return []; } }
+/** R97-304 — the categories of company tools: two that are always offered, then every category already used by a tool. A new one is typed by the user. */
+const EQP_BASE_CATS = ['Tools', 'Measuring instruments'];
+function eqp_cat_names(): array { $o = []; foreach (array_merge(EQP_BASE_CATS, array_column(eqp_cats(), 'name')) as $n) { $n = trim((string)$n); if ($n !== '' && !isset($o[mb_strtolower($n)])) $o[mb_strtolower($n)] = $n; } return array_values($o); }
+/** The category sent by a form: the one typed as new wins over the one chosen. */
+function eqp_cat_post(): string { $n = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['category_new'] ?? ''))); if ($n === '') $n = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['category'] ?? ''))); $n = mb_substr(preg_replace('/\s+/u', ' ', $n), 0, 120); return ltrim($n, "=+-@\t"); }
+/** Measuring equipment under calibration: in the register and not marked «no calibration needed». */
+function eqp_is_meas(array $u): bool { if (empty($u['ism_eq_id']) || ($u['ism_code'] ?? null) === null) return false; return ((json_decode((string)($u['ism_data'] ?? ''), true) ?: [])['cal_needed'] ?? 'yes') !== 'no'; }
 function eqp_d($v): ?string { $v = trim((string)$v); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4)) ? $v : null; }
 
 /* ------------------------------------------------------------------ one unit */
@@ -61,6 +68,7 @@ function eqp_save_from_post(): int {
     $S = fn(string $k, int $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST[$k] ?? ''))), 0, $n) ?: null; $tag = $S('asset_tag', 40);
     if ($tag !== null && scalar('SELECT COUNT(*) FROM inv_serials WHERE asset_tag = ? AND id <> ?', [$tag, $id])) throw new RuntimeException(t('eqp.e_tag', ['t' => $tag]));
     q('UPDATE inv_serials SET asset_tag = ?, location = ?, supplier = ?, purchased_on = ?, warranty_until = ?, note = ? WHERE id = ?', [$tag, $S('location', 80), $S('supplier', 160), eqp_d($_POST['purchased_on'] ?? ''), eqp_d($_POST['warranty_until'] ?? ''), $S('note', 255), $id]);
+    if (isset($_POST['category']) || isset($_POST['category_new'])) { $cn = eqp_cat_post(); if ($cn !== '' && mb_strtolower($cn) !== mb_strtolower((string)$u['category'])) q('UPDATE inv_items SET category_id = ? WHERE id = ? AND is_asset = 1', [stk_category_find($cn, true), (int)$u['item_id']]); }   // R97-304
     sn_log($id, 'edit', ['ref' => t('eqp.log_edit')]);
     if ($u['ism_eq_id'] && eqp_qh()) eqp_ism_sync($id);
     return $id;
@@ -110,6 +118,8 @@ function eqp_give_unit(int $id, int $personId, string $catWanted = 'tool', strin
     if (!eqp_can_give()) throw new RuntimeException(t('err.noaccess')); $u = eqp_unit($id); if (!$u) throw new RuntimeException(t('err.notfound'));
     if ($u['status'] !== 'in_stock') throw new RuntimeException(t('sn.not_in_stock', ['s' => (string)$u['serial_no'], 'st' => t('sn.s_' . $u['status'])]));
     $cal = eqp_cal($u); if ($cal && $cal[0] === 'out') throw new RuntimeException(t('eqp.e_out_of_service', ['c' => (string)$u['ism_code']]));
+    if (eqp_qh_pending($u)) throw new RuntimeException(t('eqp.e_qh_wait', ['c' => eqp_no($u)]));   // R97-304
+    if ($cal && $cal[0] === 'na') $cal = null;   // in the register, no calibration needed: an ordinary tool
     $cat = $cal ? 'instrument' : $catWanted; $keep = $_POST;
     try { $_POST = ['person_id' => $personId, 'category' => $cat, 'inv_sn' => $id, 'src_id' => $cal ? (int)$u['ism_eq_id'] : 0, 'description' => trim((string)$u['description'] . ((string)$u['maker'] !== '' ? ' — ' . trim($u['maker'] . ' ' . $u['factory_code']) : '')), 'asset_tag' => (string)($u['asset_tag'] ?? ''), 'cond_out' => $cond, 'note' => $note, 'qty' => '1'];
         $GLOBALS['hre_no_hr'] = in_array($cat, EQP_DIRECT, true); $pid = hre_add_from_post(); } finally { $_POST = $keep; $GLOBALS['hre_no_hr'] = false; }
@@ -345,18 +355,44 @@ function eqp_holders_apply(array $pv, array $pick): array {
     if (function_exists('cache_bump_later')) cache_bump_later('inv');
     return $res;
 }
-/** R97-303 — one new tool typed on Company Tools: the same rules and the same writing as a row of the list import (inventory item as company asset with one unit in the chosen warehouse;
- *  with «measuring» a record of the measuring equipment register). Returns the id of the unit. */
+/** R97-303 / 304 — one new tool typed on Company Tools: the same rules and the same writing as a row of the list import (inventory item as company asset with one unit in the chosen warehouse).
+ *  Every new tool gets a record of the QHSE measuring equipment register, marked «waiting for the QHSE check»; QHSE is told and confirms whether it needs calibration and that its certificate is in order. Returns the id of the unit. */
 function eqp_new_from_post(): int {
     if (!eqp_import_can()) throw new RuntimeException(t('err.noaccess')); $g = fn(string $k) => trim((string)($_POST[$k] ?? ''));
-    $cal = !empty($_POST['measuring']); $last = eqp_d($g('last_cal')); $due = eqp_d($g('cal_due')); if ($cal && !$last && !$due) { $iv = max(1, min(120, (int)($g('cal_interval') ?: 12))); $due = date('Y-m-d'); $noDates = true; }
-    $hdr = ['Code', 'S/N', 'Category', 'Description', 'Maker', 'Model', 'Area', 'Supplier', 'Warranty Expiry', 'Last Calibration', 'Calibration Due Date', 'Purchase Date', 'Value', 'Notes'];
-    $row = [$g('code'), $g('serial'), $g('category'), $g('description'), $g('maker'), $g('model'), $g('area'), $g('supplier'), eqp_d($g('warranty')) ?? '', $cal ? ($last ?? '') : '', $cal ? ($due ?? '') : '', eqp_d($g('purchased_on')) ?? '', $g('value'), $g('note')];
+    $catN = eqp_cat_post(); $meas = !empty($_POST['measuring']) || mb_strtolower($catN) === 'measuring instruments'; $last = $meas ? eqp_d($g('last_cal')) : null; $due = $meas ? eqp_d($g('cal_due')) : null; if ($last && $due && $due < $last) throw new RuntimeException(t('eqp.imp_w_calorder'));
+    $hdr = ['Code', 'S/N', 'Category', 'Description', 'Maker', 'Model', 'Area', 'Supplier', 'Warranty Expiry', 'Purchase Date', 'Value', 'Notes'];
+    $row = [$g('code'), $g('serial'), $catN, $g('description'), $g('maker'), $g('model'), $g('area'), $g('supplier'), eqp_d($g('warranty')) ?? '', eqp_d($g('purchased_on')) ?? '', $g('value'), $g('note')];
     $pv = eqp_import_read([$hdr, $row], 'dmy'); $x = $pv['rows'][0] ?? null; if (!$x) throw new RuntimeException(t('eqp.imp_e_cols')); if ($x['skip']) throw new RuntimeException((string)$x['skip']);
-    if ($cal && !$x['cal']) throw new RuntimeException($x['warn'] ? implode(' ', $x['warn']) : t('eqp.imp_w_qh'));
     eqp_import_apply($pv, (int)($_POST['warehouse_id'] ?? 0));
     $id = (int) scalar('SELECT id FROM inv_serials WHERE asset_tag = ? ORDER BY id DESC LIMIT 1', [(string)$x['code']]); if (!$id) throw new RuntimeException(t('err.notfound'));
-    if ($cal && !empty($noDates)) { $rid = (int) scalar('SELECT ism_eq_id FROM inv_serials WHERE id = ?', [$id]); if ($rid) { $r = one('SELECT data FROM ism_records WHERE id = ?', [$rid]); $d = json_decode((string)($r['data'] ?? ''), true) ?: []; $d['cal_interval'] = $iv; q('UPDATE ism_records SET review_date = NULL, data = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), $rid]); } }   // no calibration yet: the record shows «not calibrated» until the first one is entered
+    if (function_exists('ism_has') && ism_has() && function_exists('ism_has_ext') && ism_has_ext()) { try {
+        $u = eqp_unit($id); $iv = 12; if ($last && $due) $iv = max(1, min(120, (int) round((strtotime($due) - strtotime($last)) / 86400 / 30.44)));
+        $GLOBALS['eqp_sys_qequip'] = true; try { $rid = eqp_ism_make($u, $iv, $last, $due); } finally { $GLOBALS['eqp_sys_qequip'] = false; }
+        $r = one('SELECT data FROM ism_records WHERE id = ?', [$rid]); $d = json_decode((string)($r['data'] ?? ''), true) ?: []; $d['cal_needed'] = $meas ? 'yes' : 'no'; $d['qh_check'] = 'pending';
+        q('UPDATE ism_records SET data = ? WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), $rid]); q('UPDATE inv_serials SET ism_eq_id = ? WHERE id = ?', [$rid, $id]); ism_event($rid, 'update', t('eqp.ev_new', ['c' => (string)$x['code']])); eqp_ism_sync($id);
+        if (function_exists('nf_push')) { $me = (int)(current_user()['id'] ?? 0); $to = array_values(array_diff(array_unique(array_merge(function_exists('qh_notify_uids') ? qh_notify_uids() : [], function_exists('qh_team') ? qh_team() : [])), [$me])); $cu = current_user();
+            if ($to) nf_push($to, 'eqp:new', 'eqp:new:' . $id, t('eqp.nf_new', ['c' => (string)$x['code']]), mb_substr((string)$x['description'] . ($meas ? ' — ' . t('eqp.k_measuring') : ''), 0, 300), url('inv_equipment_unit', ['id' => $id]) . '#qhcheck', $me ?: null, (string)($cu['full_name'] ?? '')); }
+    } catch (Throwable $e) { error_log('[eqp] new tool, register: ' . $e->getMessage()); } }
+    return $id;
+}
+/** True while QHSE has not yet checked a new tool. $u: a row of eqp_sql(). */
+function eqp_qh_pending(array $u): bool { if (empty($u['ism_eq_id']) || empty($u['ism_data'])) return false; return ((json_decode((string)$u['ism_data'], true) ?: [])['qh_check'] ?? '') === 'pending'; }
+/** The new tools that wait for the QHSE check. */
+function eqp_qh_waiting(): array { if (!eqp_has()) return []; try { return all(eqp_sql() . " WHERE s.ism_eq_id IS NOT NULL AND r.data LIKE '%\"qh_check\":\"pending\"%' AND s.status NOT IN ('scrapped','removed') ORDER BY s.id"); } catch (Throwable $e) { return []; } }
+/** QHSE confirms a new tool: no calibration needed · calibration checked, valid until a date · not to be used until calibrated. The warehouse is told. */
+function eqp_qh_confirm_from_post(): int {
+    if (!eqp_qh() || !ism_can_reg('qequip')) throw new RuntimeException(t('err.noaccess')); $id = (int)($_POST['unit_id'] ?? 0); $u = eqp_unit($id); if (!$u || !eqp_qh_pending($u)) throw new RuntimeException(t('err.notfound'));
+    $out = (string)($_POST['outcome'] ?? ''); if (!in_array($out, ['none', 'valid', 'hold'], true)) throw new RuntimeException(t('eqp.qh_e_outcome')); $rid = (int)$u['ism_eq_id'];
+    $d = json_decode((string)$u['ism_data'], true) ?: []; $last = eqp_d($_POST['last_cal'] ?? ''); $until = eqp_d($_POST['valid_until'] ?? ''); $cert = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['cert_no'] ?? ''))), 0, 80); $note = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['note'] ?? ''))), 0, 300);
+    $status = 'in_use'; $review = null;
+    if ($out === 'none') { $d['cal_needed'] = 'no'; }
+    elseif ($out === 'valid') { if (!$until || $until < date('Y-m-d')) throw new RuntimeException(t('eqp.qh_e_until')); if ($last && $last > $until) throw new RuntimeException(t('eqp.imp_w_calorder')); $d['cal_needed'] = 'yes'; $review = $until; if ($last) { $d['last_cal'] = $last; $d['cal_interval'] = (string) max(1, min(120, (int) round((strtotime($until) - strtotime($last)) / 86400 / 30.44))); } if ($cert !== '') $d['cert_no'] = $cert; }
+    else { $d['cal_needed'] = 'yes'; $status = 'out_of_service'; }
+    $cu = current_user(); $d['qh_check'] = 'ok'; $d['qh_by'] = mb_substr((string)($cu['full_name'] ?? ''), 0, 120); $d['qh_at'] = date('Y-m-d');
+    q('UPDATE ism_records SET data = ?, status = ?, review_date = ?, updated_at = NOW() WHERE id = ?', [json_encode($d, JSON_UNESCAPED_UNICODE), $status, $review, $rid]);
+    ism_event($rid, 'update', t('eqp.ev_qh_' . $out) . ($note !== '' ? ' — ' . $note : ''));
+    if (function_exists('nf_push')) { try { $me = (int)($cu['id'] ?? 0); $to = array_values(array_diff(array_unique(array_filter(array_merge(function_exists('prq_proc_ids') ? prq_proc_ids() : [], [(int) scalar('SELECT created_by FROM inv_items WHERE id = ?', [(int)$u['item_id']])]))), [$me]));
+        if ($to) nf_push($to, 'eqp:new', 'eqp:qh:' . $id, t('eqp.nf_qh', ['c' => eqp_no($u)]), t('eqp.ev_qh_' . $out) . ($note !== '' ? ' — ' . $note : ''), url('inv_equipment_unit', ['id' => $id]), $me ?: null, (string)($cu['full_name'] ?? '')); } catch (Throwable $e) {} }
     return $id;
 }
 function eqp_handle_action(string $action): bool {
@@ -364,6 +400,7 @@ function eqp_handle_action(string $action): bool {
     $one = fn(int $id, string $hash = '') => redirect('inv_equipment_unit', ['id' => $id, '_r' => uniqid()], $hash);
     switch ($action) {
         case 'eqp_new':       { $id = eqp_new_from_post(); flash('good', t('eqp.new_done')); $one($id); }
+        case 'eqp_qh_confirm': { $id = eqp_qh_confirm_from_post(); flash('good', t('eqp.qh_done')); $one($id, '#qhcheck'); }
         case 'eqp_save':      $id = eqp_save_from_post(); flash('good', t('sys.saved')); $one($id);
         case 'eqp_measuring': $id = eqp_measuring_from_post(); flash('good', t('sys.saved')); $one($id, '#cal');
         case 'eqp_give':      { $id = (int)($_POST['unit_id'] ?? 0); eqp_give_from_post(); $uu = eqp_unit($id); flash('good', t($uu && in_array((string)$uu['eq_cat'], EQP_DIRECT, true) ? 'eqp.given_t' : 'eqp.given')); $one($id, '#holder'); }

@@ -59,6 +59,7 @@ function ptl_send_from_post(): int {
         foreach ($ids as $id) { $s = one('SELECT s.*, i.last_price, i.is_asset FROM inv_serials s JOIN inv_items i ON i.id = s.item_id WHERE s.id = ? FOR UPDATE', [$id]); if (!$s || empty($s['is_asset'])) throw new RuntimeException(t('err.notfound'));
             if ($s['status'] !== 'in_stock') throw new RuntimeException(t('sn.not_in_stock', ['s' => (string)($s['asset_tag'] ?: $s['serial_no']), 'st' => t('sn.s_' . $s['status'])]));
             if ($s['ism_eq_id'] && scalar("SELECT status FROM ism_records WHERE id = ?", [(int)$s['ism_eq_id']]) === 'out_of_service') throw new RuntimeException(t('eqp.e_out_of_service', ['c' => (string)($s['asset_tag'] ?: $s['serial_no'])]));
+            if ($s['ism_eq_id'] && str_contains((string) scalar('SELECT data FROM ism_records WHERE id = ?', [(int)$s['ism_eq_id']]), '"qh_check":"pending"')) throw new RuntimeException(t('eqp.e_qh_wait', ['c' => (string)($s['asset_tag'] ?: $s['serial_no'])]));   // R97-304
             $wh = (int)$s['warehouse_id']; $mid = stk_move((int)$s['item_id'], $wh, 'out', 1.0, ['unit_price' => $s['last_price'], 'reason' => 'manual', 'note' => $ref . ' · S/N ' . $s['serial_no']]);
             sn_attach($mid, [(string)$s['serial_no']], ['status' => 'on_project', 'ref' => $ref]);
             q('UPDATE inv_serials SET project_id = ?, site_user_id = ?, site_since = CURDATE(), site_due = ?, site_wh_id = ? WHERE id = ?', [(int)$P['id'], $sup, $due, $wh, $id]); $n++;

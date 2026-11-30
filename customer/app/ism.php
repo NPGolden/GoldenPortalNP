@@ -232,7 +232,7 @@ function ism_users(): array { $r = all("SELECT id, full_name FROM customer_users
 /** Save a record from the form. Returns its id. */
 function ism_save_from_post(): int {
     $reg = (string)($_POST['reg'] ?? ''); $R = ism_reg($reg); if (!$R) throw new RuntimeException(t('err.notfound'));
-    if (!ism_can_reg($reg)) throw new RuntimeException(t('err.noaccess'));
+    if (!ism_can_reg($reg) && !($reg === 'qequip' && !empty($GLOBALS['eqp_sys_qequip']) && empty($_POST['id']))) throw new RuntimeException(t('err.noaccess'));   // R97-304: a new tool of Company Tools is written in the register for QHSE to check
     $id = (int)($_POST['id'] ?? 0); $old = $id ? ism_get($id) : null; if ($id && (!$old || $old['reg'] !== $reg)) throw new RuntimeException(t('err.notfound'));
     $S = fn(string $k, int $max) => mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max);
     $D = function (string $k): ?string { $v = trim((string)($_POST[$k] ?? '')); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4)) ? $v : null; };

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.283.0';
+const CP_VERSION = '1.284.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-304', 'version' => '1.284.0', 'date' => '2026-11-30', 'title' => 'Company Tools — every new tool goes to the QHSE equipment register and waits for the QHSE check: QHSE is told, confirms the calibration certificate, and until then the tool is not handed out; categories Tools and Measuring instruments, more added by the user', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-303', 'version' => '1.283.0', 'date' => '2026-11-30', 'title' => 'Company Tools — «New tool»: a new tool or instrument is added on the Company Tools page itself, with its number, warehouse, purchase data and, for measuring equipment, its ISO record', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-302', 'version' => '1.282.0', 'date' => '2026-11-30', 'title' => 'Delivery notes — return note: chosen lines and quantities of a delivery note come back to a chosen warehouse on a new numbered note; the original stays; serial numbers, requisition and transfers handled', 'db' => 'install/migrate_cp_r97_302_delivery_note_return_note.sql', 'check' => 'r9ai'],
         ['ref' => 'GAS-CP-R97-301', 'version' => '1.281.1', 'date' => '2026-11-30', 'title' => 'HR dashboard — Onboarding and handover: a view «All personnel» with the steps of every active person and of everybody who left in the last 12 months, complete or not, with the count of complete and open', 'db' => null, 'check' => null],

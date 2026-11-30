@@ -8,7 +8,7 @@ layout_head(eqp_no($r) . ' · ' . t('eqp.title'), 'inventory');
 ?>
 <p class="eyebrow"><a href="<?= url('inventory') ?>"><?= tt('stk.title') ?></a> › <a href="<?= url('inv_equipment') ?>"><?= tt('eqp.title') ?></a></p>
 <div class="page-head"><div><h1>🧰 <span class="mono"><?= e(eqp_no($r)) ?></span> — <?= e($r['description']) ?></h1>
-  <p class="lede" style="margin-bottom:0;"><?= eqp_state_pill($r) ?> <?= e(eqp_where($r)) ?><?php if ($c): ?> · <?= tt('qh.cal') ?>: <?= pill($c[1], t('qh.cal_' . $c[0])) ?><?= $r['ism_until'] ? ' ' . e(fmt_date($r['ism_until'])) : '' ?><?php endif; ?></p></div>
+  <p class="lede" style="margin-bottom:0;"><?= eqp_state_pill($r) ?> <?= e(eqp_where($r)) ?><?= eqp_qh_pending($r) ? ' ' . pill('gold', t('eqp.qh_pill')) : '' ?><?php if ($c): ?> · <?= tt('qh.cal') ?>: <?= pill($c[1], t('qh.cal_' . $c[0])) ?><?= $r['ism_until'] ? ' ' . e(fmt_date($r['ism_until'])) : '' ?><?php endif; ?></p></div>
   <div class="btn-row"><?php if (function_exists('pr_wh') && pr_wh()): ?><a class="btn btn--ghost btn--sm" href="<?= url('inventory_item', ['id' => (int)$r['item_id']]) ?>#sn">📦 <?= e($r['item_code']) ?></a><?php endif; ?></div></div>
 <div class="cols">
 <div>
@@ -19,7 +19,7 @@ layout_head(eqp_no($r) . ' · ' . t('eqp.title'), 'inventory');
         <div class="field"><label><?= tt('eqp.c_no') ?></label><input name="asset_tag" maxlength="40" value="<?= e((string)$r['asset_tag']) ?>"<?= $ro ?>></div>
         <div class="field"><label><?= tt('eqp.c_sn') ?></label><input value="<?= e($r['serial_no']) ?>" disabled></div>
         <div class="field"><label><?= tt('eqp.c_maker') ?> · <?= tt('eqp.c_model') ?></label><input value="<?= e(trim((string)$r['maker'] . ' ' . (string)$r['factory_code'])) ?>" disabled></div>
-        <div class="field"><label><?= tt('stk.category') ?></label><input value="<?= e((string)$r['category']) ?>" disabled></div>
+        <div class="field"><label><?= tt('stk.category') ?></label><?php if ($edit): $cn_ = eqp_cat_names(); if ((string)$r['category'] !== '' && !in_array(mb_strtolower((string)$r['category']), array_map('mb_strtolower', $cn_), true)) $cn_[] = (string)$r['category']; ?><select name="category" data-nosearch><?php if ((string)$r['category'] === ''): ?><option value="">—</option><?php endif; foreach ($cn_ as $c_): ?><option value="<?= e($c_) ?>"<?= mb_strtolower($c_) === mb_strtolower((string)$r['category']) ? ' selected' : '' ?>><?= e($c_) ?></option><?php endforeach; ?></select><input name="category_new" maxlength="120" autocomplete="off" placeholder="<?= tt('eqp.cat_new_ph') ?>" style="margin-top:6px;"><?php else: ?><input value="<?= e((string)$r['category']) ?>" disabled><?php endif; ?></div>
         <div class="field"><label><?= tt('eqp.c_area') ?></label><input name="location" maxlength="80" value="<?= e((string)$r['location']) ?>"<?= $ro ?>></div>
         <div class="field"><label><?= tt('eqp.c_supplier') ?></label><input name="supplier" maxlength="160" value="<?= e((string)$r['supplier']) ?>"<?= $ro ?>></div>
         <div class="field"><label><?= tt('eqp.c_purchased') ?></label><input type="date" name="purchased_on" value="<?= e((string)$r['purchased_on']) ?>"<?= $ro ?>></div>
@@ -30,6 +30,26 @@ layout_head(eqp_no($r) . ' · ' . t('eqp.title'), 'inventory');
       <?php if ($edit): ?><div class="btn-row"><button class="btn btn--gold" type="submit"><?= tt('btn.save') ?></button></div><?php endif; ?>
     </form>
   </div>
+  <?php if (eqp_qh_pending($r)): $qhc_ = $qh && function_exists('ism_can_reg') && ism_can_reg('qequip'); /* R97-304 */ ?>
+  <div class="card" id="qhcheck" style="border-left:4px solid var(--gold);">
+    <h2>🔎 <?= tt('eqp.qh_h1') ?></h2>
+    <?php if (!$qhc_): ?><p class="hint"><?= tt('eqp.qh_wait_txt') ?></p><?php else: ?>
+    <p class="hint"><?= tt('eqp.qh_form_hint') ?> <a href="<?= url('isms_rec', ['id' => (int)$r['ism_eq_id']]) ?>"><?= tt('eqp.qh_attach') ?></a></p>
+    <form method="post" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="eqp_qh_confirm"><input type="hidden" name="unit_id" value="<?= $id ?>">
+      <div class="field"><label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600;"><input type="radio" name="outcome" style="width:auto;margin:0;" value="valid" required<?= eqp_is_meas($r) ? ' checked' : '' ?>> ✅ <?= tt('eqp.qh_o_valid') ?></label>
+        <label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600;"><input type="radio" name="outcome" style="width:auto;margin:0;" value="none"<?= eqp_is_meas($r) ? '' : ' checked' ?>> 🧰 <?= tt('eqp.qh_o_none') ?></label>
+        <label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600;"><input type="radio" name="outcome" style="width:auto;margin:0;" value="hold"> ⛔ <?= tt('eqp.qh_o_hold') ?></label></div>
+      <div class="grid grid-3">
+        <div class="field"><label><?= tt('ism.f_last_cal') ?></label><input type="date" name="last_cal" max="<?= date('Y-m-d') ?>" value="<?= e((string)($d['last_cal'] ?? '')) ?>"></div>
+        <div class="field"><label><?= tt('ism.f_valid_until') ?></label><input type="date" name="valid_until" min="<?= date('Y-m-d') ?>" value="<?= e((string)($r['ism_until'] ?? '')) ?>"></div>
+        <div class="field"><label><?= tt('eqp.qh_cert') ?></label><input name="cert_no" maxlength="80" autocomplete="off"></div>
+        <div class="field field--full"><label><?= tt('eqp.c_note') ?></label><input name="note" maxlength="300"></div>
+      </div>
+      <p class="hint"><?= tt('eqp.qh_dates_hint') ?></p>
+      <div class="btn-row"><button class="btn btn--gold" type="submit">✔ <?= tt('eqp.qh_confirm') ?></button></div>
+    </form><?php endif; ?>
+  </div>
+  <?php endif; ?>
   <div class="card" id="cal">
     <h2>📏 <?= tt('eqp.h_cal') ?></h2>
     <?php if ($c): ?>
@@ -39,6 +59,7 @@ layout_head(eqp_no($r) . ' · ' . t('eqp.title'), 'inventory');
         <tr><td class="hint"><?= tt('ism.f_valid_until') ?></td><td><?= $r['ism_until'] ? '<b>' . e(fmt_date($r['ism_until'])) . '</b>' : '—' ?></td></tr>
         <tr><td class="hint"><?= tt('ism.f_cal_interval') ?></td><td><?= e((string)($d['cal_interval'] ?? '—')) ?></td></tr>
       </tbody></table>
+      <?php if (($d['qh_check'] ?? '') === 'ok'): ?><p class="hint">🔎 <?= e(t('eqp.qh_by', ['n' => (string)($d['qh_by'] ?? ''), 'd' => fmt_date((string)($d['qh_at'] ?? ''))])) ?></p><?php endif; ?>
       <p class="hint"><?= tt('eqp.cal_hint') ?></p>
       <?php if ($qh): ?><div class="btn-row"><a class="btn btn--gold btn--sm" href="<?= url('isms_rec', ['reg' => 'qcal', 'parent' => (int)$r['ism_eq_id']]) ?>">+ <?= tt('eqp.cal_new') ?></a><a class="btn btn--ghost btn--sm" href="<?= url('isms_rec', ['id' => (int)$r['ism_eq_id']]) ?>"><?= tt('eqp.cal_open') ?></a>
         <form method="post" data-lock style="margin-left:auto;" data-confirm="<?= tt('eqp.unlink_confirm') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="eqp_measuring"><input type="hidden" name="unit_id" value="<?= $id ?>"><input type="hidden" name="how" value="unlink"><button class="btn btn--ghost btn--sm" type="submit"><?= tt('eqp.unlink') ?></button></form></div><?php endif; ?>
