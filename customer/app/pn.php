@@ -60,6 +60,7 @@ function pn_enqueue(int $uid, string $kind, string $refKey, string $title, ?stri
     if (!pn_has() || $uid <= 0) return false; $app = pn_pick_app(pn_devices($uid), $prefer ?? ($isDn ? 'engineer' : null), pn_commercial($kind) ? ['pm'] : (str_starts_with($kind, 'plan:') ? PN_PLAN_ORDER : null)); if (!$app) return false;
     if (str_starts_with($kind, 'plan:')) $route = in_array($app, ['engineer', 'employee'], true) ? '#/plan' : null;   // R97-221: a tap opens My planning
     if ($isDn) $route = $app === 'engineer' && preg_match('/^dn:(\d+)$/', $refKey, $dm) ? '#/dn?id=' . $dm[1] : null;
+    if ($route === null && in_array($kind, ['nf:hre', 'nf:ptl'], true) && in_array($app, ['engineer', 'pm', 'employee'], true)) $route = '#/tools';   // R97-307: a tap on a notice about tools opens My tools
     if (function_exists('wl_has') && wl_has() && !(wl_prefs($uid)['push'] ?? 1)) return false;
     $refKey = mb_substr($refKey, 0, 60);
     if (scalar('SELECT COUNT(*) FROM mob_push_queue WHERE user_id = ? AND ref_key = ? AND (sent_at IS NULL OR sent_at > NOW() - INTERVAL ' . (str_starts_with($refKey, 'ofu:day:') ? '20 HOUR' : '10 MINUTE') . ')', [$uid, $refKey])) return false;

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.286.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.286.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.286.1 | GAS-CP-R97-307 | 2026-11-30 | Tools sent to a project — the delivery note is addressed to the supervisor (notice, acceptance in the app); the notice about tools opens My tools; My tools shows the tools of my projects above the tools in my name | — |
 | 1.286.0 | GAS-CP-R97-306 | 2026-11-30 | Company Tools — ticked tools are kept over pages, searches and filters; chosen tools shown as a list; tools added by number; tick all of a page or of a filter | — |
 | 1.285.0 | GAS-CP-R97-305 | 2026-11-30 | Delivery notes — internal note «to staff for testing»: parts leave the warehouse in the name of a staff member for a project and sub-project, he sees them under My equipment and in the apps, and they come back with a return note to stay in stock or go on to a project or to production | `install/migrate_cp_r97_305_delivery_note_to_staff_for_testing.sql` |
 | 1.284.0 | GAS-CP-R97-304 | 2026-11-30 | Company Tools — every new tool goes to the QHSE equipment register and waits for the QHSE check: QHSE is told, confirms the calibration certificate, and until then the tool is not handed out; categories Tools and Measuring instruments, more added by the user | — |

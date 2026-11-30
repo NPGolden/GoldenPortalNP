@@ -5286,3 +5286,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Nothing new is trusted: the server validates each id (asset, in a warehouse, not out of service, not waiting for QHSE). Labels are written with textContent; the embedded data is JSON-encoded with tags escaped; the script carries the nonce. Only unit ids are kept in the browser tab. Not tested: on the live portal.
 
+## §585 Tools sent to a project — supervisor told, note accepted in the app, My tools order (GAS-CP-R97-307, v1.286.1)
+
+**Reported.** Tools are assigned to staff and accepted, but the staff do not see them in their tools list in the app and get no notifications. **Found.** On the live portal the tools in question were sent to projects and are in the care of the supervisors (none handed to a person). On the bench the notification to the supervisor is created and the app lists the tools, but (1) the delivery note of the hand-over was not addressed to anybody, so nothing waited for acceptance in the app; (2) a tap on the notification opened the home screen; (3) in My tools the section «Tools on my projects» came last, below «In my name (0)» and the report form. Whether the push reached the phones could not be read from the live portal.
+
+**Change.** No migration. `ptl_send_from_post()` gives the note `to_user_id` = supervisor (and his name as attention when none is typed): `dn_notify_to()` tells him, the Service app and the portal offer the acceptance. `pn_enqueue()`: kinds `nf:hre` and `nf:ptl` open `#/tools` in the Service, PM and Employee apps. `tools.js` (three apps): the block of the projects is drawn before «In my name».
+
+**Tests (bench, demo data).** Send to a project with a note: two notifications to the supervisor (note to accept, tools in his care), note in his waiting list, accepted; API of his tools lists the project; app screen in demo mode shows the new order without errors.
+
+**Security.** No new input; the receiver of the note is the supervisor chosen in the same form and already checked on the server. No new proposal. Not tested: push delivery on real phones.
+
