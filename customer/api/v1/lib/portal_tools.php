@@ -15,7 +15,7 @@ final class PortalTools {
                 'with' => (string)($u['d_person'] ?? ''), 'since' => $u['d_given_at'] ?: null, 'supervisor' => (string)($u['site_user'] ?? ''), 'due' => $u['site_due'] ?: null, 'can' => ptl_can_site($u), 'wait' => ptl_waits($u)];
     }
     public static function mine(): array {
-        if (!function_exists('hre_has') || !hre_has()) return ['enabled' => false, 'lists' => [], 'items' => [], 'handed' => [], 'site' => [], 'people' => []];
+        if (!function_exists('hre_has') || !hre_has()) return ['enabled' => false, 'lists' => [], 'items' => [], 'handed' => [], 'site' => [], 'people' => [], 'parts' => self::parts()];
         $u = current_user(); $P = hre_my_person(); $lists = []; $items = []; $handed = []; $site = []; $people = [];
         if ($P) { $pid = (int)$P['id']; $units = []; if (function_exists('eqp_of_person')) foreach (eqp_of_person($pid) as $x) if ($x['eq_item_id']) $units[(int)$x['eq_item_id']] = $x;
             foreach (hre_docs($pid) as $d) { if ($d['kind'] !== 'issue' || !in_array($d['status'], ['sent', 'disputed'], true)) continue; $L = [];
@@ -32,8 +32,15 @@ final class PortalTools {
         $reports = []; $cats = [];   // R97-300: equipment the person reported as not registered in his name
         if ($P && function_exists('eqr_has') && eqr_has()) { foreach (eqr_of_person((int)$P['id'], 15) as $x) $reports[] = ['id' => (int)$x['id'], 'date' => substr((string)$x['created_at'], 0, 10), 'category' => hre_cat_icon((string)$x['category']) . ' ' . self::tr('hre.c_' . (in_array($x['category'], HRE_CATS, true) ? $x['category'] : 'other')), 'description' => (string)$x['description'], 'serial' => (string)$x['serial_no'], 'tag' => (string)$x['asset_tag'], 'status' => (string)$x['status'], 'status_label' => self::tr('eqr.st_' . $x['status']), 'answer' => (string)$x['answer']];
             foreach (HRE_CATS as $k) $cats[] = ['k' => $k, 'label' => hre_cat_icon($k) . ' ' . self::tr('hre.c_' . $k)]; }
-        return ['enabled' => true, 'person' => (bool)$P, 'lists' => $lists, 'items' => $items, 'handed' => $handed, 'site' => $site, 'people' => $people, 'reports' => $reports, 'report_cats' => $cats];
+        return ['enabled' => true, 'person' => (bool)$P, 'lists' => $lists, 'items' => $items, 'handed' => $handed, 'site' => $site, 'people' => $people, 'reports' => $reports, 'report_cats' => $cats, 'parts' => self::parts()];
     }
+    /** R97-305 — parts of the inventory given to me for testing: one entry per delivery note, with what is still with me. */
+    private static function parts(): array { $o = []; $u = current_user(); if (!$u || !function_exists('dn_test_lines')) return $o;
+        foreach (dn_test_lines((int)$u['id']) as $l) { $k = (int)$l['dn_id']; if (!isset($o[$k])) $o[$k] = ['id' => $k, 'no' => (string)$l['dn_no'], 'date' => (string)$l['issued_at'], 'project' => trim((string)$l['project_code'] . ' ' . (string)$l['project_name'] . ($l['sub_code'] ? ' › ' . $l['sub_code'] : '')), 'wait' => in_array($l['delivery'], ['open', 'sent'], true), 'lines' => []];
+            $o[$k]['lines'][] = ['code' => (string)$l['item_code'], 'description' => (string)$l['description'], 'unit' => (string)$l['unit'], 'qty' => (float)$l['qty'], 'back' => (float)$l['back'], 'left' => (float)$l['left']]; }
+        return array_values($o); }
+    /** {note}: I bring the parts of this note back — the warehouse is told and books the return. */
+    public static function partsBack(int $dnId, array $p): array { if (!function_exists('dn_test_ask_back')) throw new ApiException(404, 'Not found'); self::guard(fn() => dn_test_ask_back($dnId, (string)($p['note'] ?? ''))); return ['status' => 'sent', 'mine' => self::mine()]; }
     /** R97-300 — {category, description, serial_no, asset_tag, since_on, note}: the person reports equipment he holds that is not on his card. */
     public static function report(array $p): array { if (!function_exists('eqr_has') || !eqr_has()) throw new ApiException(404, 'Not found'); $id = self::guard(fn() => eqr_report($p, 'app')); return ['status' => 'sent', 'id' => (int)$id, 'mine' => self::mine()]; }
     /** {agree: true, no: {"<line id>": "<reason>"}} — every other line of the list is accepted. */

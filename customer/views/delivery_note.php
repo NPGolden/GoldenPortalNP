@@ -121,6 +121,13 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
   </div>
   <div class="field"><label><?= tt('prq.note') ?></label><input name="note" maxlength="500" placeholder="<?= tt('dn.ret_note_ph') ?>"></div>
   <?php if ($retHasPr_): ?><label class="chk"><input type="checkbox" name="rereserve" value="1"> <?= tt('dn.ret_rereserve') ?></label><?php endif; ?>
+  <?php if ($d['kind'] === 'test'): /* R97-305: after testing — stay in stock, or on to a project or to production with a new note */ $nxP_ = all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') OR id = ? ORDER BY project_code DESC LIMIT 400", [(int)$d['project_id']]); $nxS_ = all("SELECT sp.id, sp.project_id, sp.code, sp.name FROM subprojects sp WHERE sp.status IN ('active','quoted','onhold') OR sp.id = ? ORDER BY sp.sort_order, sp.code LIMIT 1500", [(int)$d['subproject_id']]); ?>
+  <div class="grid grid-3" style="margin-top:6px;">
+    <div class="field"><label><?= tt('dn.next') ?></label><select name="next" data-nosearch><option value=""><?= tt('dn.next_stock') ?></option><option value="project"><?= tt('dn.next_project') ?></option><option value="production"><?= tt('dn.next_production') ?></option></select></div>
+    <div class="field"><label><?= tt('dn.next_p') ?></label><select name="next_project_id"><option value="">—</option><?php foreach ($nxP_ as $p_): ?><option value="<?= (int)$p_['id'] ?>"<?= (int)$p_['id'] === (int)$d['project_id'] ? ' selected' : '' ?>><?= e(($p_['project_code'] ?: '') . ' · ' . $p_['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="field"><label><?= tt('prq.subproject') ?></label><select name="next_subproject_id"><option value="">—</option><?php foreach ($nxS_ as $s_): ?><option value="<?= (int)$s_['id'] ?>"<?= (int)$s_['id'] === (int)$d['subproject_id'] ? ' selected' : '' ?>><?= e(($s_['code'] ?: '') . ' · ' . $s_['name']) ?></option><?php endforeach; ?></select></div>
+  </div><p class="hint"><?= tt('dn.next_hint') ?></p>
+  <?php endif; ?>
   <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit">⤵ <?= tt('dn.ret_btn') ?></button></div>
   </form><?php endif; ?>
 </div>

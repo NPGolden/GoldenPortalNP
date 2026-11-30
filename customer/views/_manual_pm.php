@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Parts for testing (v1.285.0): parts of your project can be given to a staff member for testing with an internal delivery note; after the test the warehouse returns them to stock or sends them on to the project or to production. PM app 1.0.29 shows the parts you hold yourself under My tools.',
       'Company Tools (v1.284.0): a new tool can be sent to your project only after the QHSE check; until then it shows «Waiting for the QHSE check».',
       'Company Tools (v1.283.0): a new tool is added by the warehouse on the Company Tools page and can then be sent to your project.',
       'Return note (v1.282.0): parts returned from your project come back on a return note made from the original delivery note; the note of the project shows what was returned and when, and the cost of the project is credited with the return.',

@@ -7,6 +7,21 @@ $P = $ok ? hre_my_person() : null;
 layout_head(t('hre.mine'), 'my_equipment');
 ?>
 <div class="page-head"><div><h1>🧰 <?= tt('hre.mine') ?></h1><p class="lede" style="margin-bottom:0;"><?= tt('hre.mine_lede') ?></p></div></div>
+<?php $tMine_ = function_exists('dn_test_lines') ? dn_test_lines((int)$u['id']) : []; if ($tMine_): $tBy_ = []; foreach ($tMine_ as $tl_) $tBy_[(int)$tl_['dn_id']][] = $tl_; /* R97-305: parts of the inventory given to me for testing */ ?>
+<div class="card" id="eq-test" style="border-left:4px solid var(--cp-gold,#C9A227);">
+  <h2>🧪 <?= tt('dn.test_mine_h') ?> <span class="count"><?= count($tMine_) ?></span></h2>
+  <p class="hint"><?= tt('dn.test_mine_hint') ?></p>
+  <?php foreach ($tBy_ as $tid_ => $tls_): $t0_ = $tls_[0]; ?>
+  <div style="border-top:1px solid var(--line,#E3E7EE);padding-top:8px;margin-top:8px;">
+    <p style="margin:0 0 6px;"><a class="mono" href="<?= url('delivery_note', ['id' => $tid_]) ?>"><b><?= e($t0_['dn_no']) ?></b></a> · <?= e(fmt_date($t0_['issued_at'])) ?><?= $t0_['project_code'] ? ' · ' . e($t0_['project_code'] . ' ' . $t0_['project_name']) . ($t0_['sub_code'] ? ' › ' . e($t0_['sub_code']) : '') : '' ?><?= in_array($t0_['delivery'], ['open', 'sent'], true) ? ' ' . pill('gold', t('dn.test_wait_acc')) : '' ?></p>
+    <div class="table-scroll"><table class="tbl tbl--compact tbl--wrap" data-nosort><thead><tr><th><?= tt('prq.item') ?></th><th><?= tt('prq.desc') ?></th><th class="num"><?= tt('dn.ret_c_del') ?></th><th class="num"><?= tt('dn.ret_c_back') ?></th><th class="num"><?= tt('dn.test_c_left') ?></th></tr></thead><tbody>
+    <?php foreach ($tls_ as $tl_): ?><tr><td class="mono"><?= e((string)$tl_['item_code']) ?></td><td><?= e($tl_['description']) ?></td><td class="num"><?= e(stk_qty((float)$tl_['qty'])) ?> <?= e($tl_['unit']) ?></td><td class="num"><?= (float)$tl_['back'] > 0 ? e(stk_qty((float)$tl_['back'])) : '—' ?></td><td class="num"><b><?= e(stk_qty((float)$tl_['left'])) ?></b></td></tr><?php endforeach; ?>
+    </tbody></table></div>
+    <form method="post" action="<?= url('my_equipment') ?>" data-lock class="btn-row" style="margin-top:6px;"><?= csrf_field() ?><input type="hidden" name="action" value="dn_test_back"><input type="hidden" name="id" value="<?= $tid_ ?>"><input name="note" maxlength="300" placeholder="<?= tt('dn.test_back_ph') ?>" style="flex:1;min-width:200px;"><button class="btn btn--gold btn--sm" type="submit">↩ <?= tt('dn.test_back_btn') ?></button></form>
+  </div>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
 <?php if (!$ok): ?><div class="flash flash--warn"><?= tt('hre.need_db') ?></div>
 <?php elseif (!$P): ?><div class="empty"><?= tt('hre.mine_noperson') ?></div>
 <?php else: $pid = (int)$P['id']; $docs = hre_docs($pid); $with = hre_items($pid, HRE_WITH); $free = array_values(array_filter($with, 'hre_free'));
