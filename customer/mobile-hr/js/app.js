@@ -70,7 +70,7 @@ window.UI = (() => {
   }
   SYNC.on(syncUI);
   let lastSync = SYNC.state.last;
-  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; if (!document.querySelector("#sheet") && !document.activeElement.matches("textarea, input:not([readonly])")) render(); } });
+  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; if (!document.querySelector("#sheet") && !PKD.busy() && !document.activeElement.matches("textarea, input:not([readonly])")) render(); } });
 
   const routes = [
     [/^#\/login$/, () => SCREENS.login()], [/^#\/lock$/, () => SCREENS.lock()],

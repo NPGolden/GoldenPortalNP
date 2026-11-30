@@ -94,7 +94,7 @@ window.UI = (() => {
   SYNC.on(syncUI);
   // after a completed sync, refresh list screens (never an editor the engineer may be typing in)
   let lastSync = SYNC.state.last;
-  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; const h = location.hash; if (!/^#\/(fsr\/|hours(\?|$)|notes\?new)/.test(h) && !document.querySelector("#sheet")) render(); } });
+  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; const h = location.hash; if (!/^#\/(fsr\/|hours(\?|$)|notes\?new)/.test(h) && !document.querySelector("#sheet") && !PKD.busy()) render(); } });
 
   // router
   const routes = [

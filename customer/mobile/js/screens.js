@@ -271,7 +271,7 @@ window.SCREENS = (() => {
     UI.chrome(false);
     return { html: `<div class="login"><img class="logo" src="img/logo.png" alt=""><h1 style="text-align:center">${t("lock.title")}</h1><p class="muted" style="text-align:center">${t("lock.lede")}</p>
       <button class="btn gold" id="unlock">${t("lock.unlock")}</button><button class="btn line" id="out">${t("lock.signout")}</button></div>`, bind(root) {
-      const go = async () => { if (await UI.biometric()) { try { localStorage.removeItem("gas.locked"); } catch (e) {} location.hash = "#/home"; } };
+      const go = async () => { if (await UI.biometric()) { try { localStorage.removeItem("gas.locked"); } catch (e) {} location.hash = PKD.pending() ? "#/more" : "#/home"; } };
       root.querySelector("#unlock").onclick = go; root.querySelector("#out").onclick = async () => { await API.logout(); await DB.wipe(); try { localStorage.removeItem("gas.locked"); } catch (e) {} location.hash = "#/login"; };
       if (!API.mock) setTimeout(go, 300);   // on a phone the Face ID prompt opens by itself
     } };
@@ -305,7 +305,7 @@ ${ctx.me.hr !== false ? `<div class="card tap c-gold" data-go="#/hr"><div class=
       root.querySelector("#out").onclick = async () => { await API.logout(); await DB.wipe(); location.hash = "#/login"; };
       const pkRender = async () => { const el = root.querySelector("#pklist"); if (!el) return; try { const r = await API.passkeys(); el.innerHTML = r.items.length ? r.items.map((k) => `<div class="kv"><b>${esc(k.name)}</b><span class="v">${k.last_used_at ? esc(k.last_used_at.slice(0, 10)) : "—"} <button class="btn red sm" data-pkrm="${k.id}">${t("pk.remove")}</button></span></div>`).join("") : t("pk.none"); el.querySelectorAll("[data-pkrm]").forEach((b) => b.onclick = async () => { try { await API.passkeyRemove(b.dataset.pkrm); } catch (e) {} pkRender(); }); } catch (e) { el.textContent = (e.data && e.data.error) || "—"; } };
       if (!API.mock) pkRender(); else { const el = root.querySelector("#pklist"); if (el) el.textContent = t("pk.none"); }
-      const pka = root.querySelector("#pkadd"); if (pka) pka.onclick = async () => { pka.disabled = true; try { await API.passkeyRegister(root.querySelector("#pkname").value.trim(), root.querySelector("#pkcode").value.trim()); UI.toast(t("pk.added")); pkRender(); } catch (e) { if (e.data && e.data.totp) root.querySelector("#pkcoderow").classList.remove("hidden"); UI.toast(e && e.name === "InvalidStateError" ? t("pk.added") : (e.data && e.data.error) || e.message || t("pk.failed")); } pka.disabled = false; };
+      PKD.attach(root, "gas"); const pka = root.querySelector("#pkadd"); if (pka) pka.onclick = async () => { pka.disabled = true; try { await API.passkeyRegister(root.querySelector("#pkname").value.trim(), root.querySelector("#pkcode").value.trim()); PKD.done(root); UI.toast(t("pk.added")); pkRender(); } catch (e) { if (e.data && e.data.totp) PKD.ask(root); UI.toast(e && e.name === "InvalidStateError" ? t("pk.added") : (e.data && e.data.error) || e.message || t("pk.failed")); } pka.disabled = false; };
       root.querySelector("#lock").onclick = async () => { if (!(await UI.biometricAvailable())) { UI.toast(t("lock.need_bio")); await API.logout(); await DB.wipe(); location.hash = "#/login"; return; } try { localStorage.setItem("gas.locked", "1"); } catch (e) {} location.hash = "#/lock"; };
     } };
   }

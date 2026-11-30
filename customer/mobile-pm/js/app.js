@@ -107,7 +107,7 @@ window.UI = (() => {
   SYNC.on(syncUI);
   // after a completed sync, refresh list screens (never while a sheet is open or the PM is typing a note)
   let lastSync = SYNC.state.last;
-  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; if (!/^#\/notes\?new/.test(location.hash) && !document.querySelector("#sheet") && !document.activeElement.matches("textarea, input:not([readonly])")) render(); } });
+  SYNC.on((s) => { if (s.last && s.last !== lastSync) { lastSync = s.last; if (!/^#\/notes\?new/.test(location.hash) && !document.querySelector("#sheet") && !PKD.busy() && !document.activeElement.matches("textarea, input:not([readonly])")) render(); } });
 
   // router
   const routes = [

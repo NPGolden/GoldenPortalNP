@@ -5147,3 +5147,20 @@ Confirmed by the CEO in the review session of 29/11/2026: rows 1–5 of the revi
 **Not tested:** the live database (real sizes and plans — the 408 ms statement was not reproduced, the bench table is small); the pages in a browser; a buyer of the IT department (`po_it()`), whose extra condition is in `po_to_buy_where()` unchanged; the apps on a phone against the 429 answer; the daily e-mail itself.
 
 **Security review.** Every `IN (…)` list is built from integers; the cut-over date is taken from the clause by a fixed pattern and compared in PHP, never put into a statement; no new page, right, table or inline script. The limit per address closes the gap the report showed — one address trying names that do not exist stayed under every account's count. Its weak point: the address is the first of `CF-Connecting-IP`, `X-Forwarded-For`, `REMOTE_ADDR`, as everywhere in the sign-in log; behind the website firewall that is the visitor, but a header can be invented by whoever reaches the hosting directly (closed since R97-260) or if the firewall passes a header of the visitor through. Somebody who could invent it could make an address wait (20 attempts) — sessions already open are not touched and the wait ends after 15 minutes. Proposed, not done (no effect on speed): (a) read the visitor address in one function from the header the website firewall itself sets, and use it in `login_log()`, `pk_rate_ok()`, `sec_addr_blocked()` and the new-device notice — needs the header name confirmed on the live server; (b) the secure flag of the session cookie also when the configured base address is https — open since §544.
+
+## §574 Apps — adding this device (passkey): the form survives the trip to the authenticator (GAS-CP-R97-296, v1.278.1)
+
+**Reported.** On Android, registering the phone for biometric sign-in took many attempts: after reading the code in the authenticator the app came back with an empty form and the device name had to be typed again before the code expired.
+
+**Cause.** Coming back to the app fires `visibilitychange` → `SYNC.run()`; when the sync ends the app redraws the current screen. Service and Employee redrew More always; PM and HR only skipped the redraw while an input had the focus, which it loses when the app goes to the background. Android may also restart the web view of a background app. Either way `#pkname` came back empty and `#pkcoderow` hidden.
+
+**Change.** No portal change, no migration. New `js/pkd.js` (identical in Service, PM, HR, Employee; `lib/pkd.js` in Customer), object `PKD`:
+- `attach(root, key)` on More: restores the kept name, reopens the code row with a short explanation (six languages, inside the file) and puts the cursor in the code box; follows what is typed.
+- `ask(root)` when `/me/passkeys/options` answers 401 `totp`; `done(root)` after success; `busy()` — the sync does not redraw the screen while the form is in use; `pending()` — after unlocking, the app opens More instead of the start page.
+- Kept in `localStorage` under `<app>.pkdraft` for 15 minutes: `{n: name, r: code row open, at}`. The authenticator code is never stored.
+App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0.17 (`sw.js`, `api.js`, `index.html`).
+
+**Tests (bench, demo mode, Chromium at phone size; Service, PM, Employee).** Name typed and code asked → sync on return: name and code row still there; forced redraw: still there, cursor in the code box; page reloaded (app restarted): still there on More; after success the draft is gone and the form is empty. No script errors. Not tested: HR and Customer in the browser (same file and the same three edits), real Android phones, the native store builds — the store apps load these files from the portal, so no store release is needed.
+
+**Security.** Only the device name the user typed and a flag stay on the phone, for 15 minutes, and are removed on success; the one-time code is never written anywhere. The step-up rule on the server is unchanged: the authenticator code is still required and checked for every new passkey. The explanation text is set with `textContent`. No new request, right or input on the portal.
+

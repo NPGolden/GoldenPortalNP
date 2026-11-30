@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.278.0** (build 2026-11-29). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.278.1** (build 2026-11-29). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.278.1 | GAS-CP-R97-296 | 2026-11-30 | Apps: adding this device (passkey) no longer loses the name and the code box when the user leaves for the authenticator and comes back — Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0.17 | — |
 | 1.278.0 | GAS-CP-R97-295 | 2026-11-29 | Corrections after the health report of 29/11/2026: a requisition with many lines and the Purchase orders page read the supplier of a maker once and through its index; Projects reads the production orders of its sub-projects in batches; HR dashboard and planning read leave after a cut-over date once for everybody; sign-in limited per network address (20 refused attempts in 15 minutes), in the portal and the apps; daily report shows refused sign-ins without e-mail | — |
 | 1.277.1 | GAS-CP-R97-294 | 2026-11-28 | Notifications that kept coming back: a due or review date of an ISO / QHSE register and the calibration of a tool are told once per person and date (they returned every hour, in the portal and on the phone); a reminder of the portal repeated word for word while unread no longer renews the notification or sends a second push | — |
 | 1.277.0 | GAS-CP-R97-293 | 2026-11-27 | Wellness for the field and the office: wellness in the Service, PM and Employee apps (0.8.13, 1.0.26, 1.1.10), weather notice for the planned place, rest between shifts, travel checklist, leave nudge, quiet hours for the phone, workload per team, follow-up of the mood check-in, company information, anonymous questions to HR, thank a colleague | `install/migrate_cp_r97_293_wellness_field_quiet_hours_info_questions.sql` |

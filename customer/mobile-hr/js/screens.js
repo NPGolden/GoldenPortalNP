@@ -49,7 +49,7 @@ window.SCREENS = (() => {
     UI.chrome(false);
     return { html: `<div class="login"><img class="logo" src="img/logo.png" alt=""><h1 style="text-align:center">${t("lock.title")}</h1><p class="muted" style="text-align:center">${t("lock.lede")}</p>
       <button class="btn gold" id="unlock">${t("lock.unlock")}</button><button class="btn line" id="out">${t("lock.signout")}</button></div>`, bind(root) {
-      const go = async () => { if (await UI.biometric()) { UI.unlock(); location.hash = "#/today"; } };
+      const go = async () => { if (await UI.biometric()) { UI.unlock(); location.hash = PKD.pending() ? "#/more" : "#/today"; } };
       root.querySelector("#unlock").onclick = go; root.querySelector("#out").onclick = () => UI.signOut();
       setTimeout(go, 300);
     } };
@@ -179,7 +179,7 @@ window.SCREENS = (() => {
       root.querySelector("#out").onclick = () => UI.signOut(); root.querySelector("#lock").onclick = () => { UI.lockNow(); location.hash = "#/lock"; };
       const pkRender = async () => { const el = root.querySelector("#pklist"); if (!el) return; try { const r = await API.passkeys(); el.innerHTML = r.items.length ? r.items.map((k) => `<div class="kv"><b>${esc(k.name)}</b><span class="v">${k.last_used_at ? esc(k.last_used_at.slice(0, 10)) : "—"} <button class="btn red sm" data-pkrm="${k.id}">${t("pk.remove")}</button></span></div>`).join("") : t("pk.none"); el.querySelectorAll("[data-pkrm]").forEach((b) => b.onclick = async () => { await API.passkeyRemove(b.dataset.pkrm); pkRender(); }); } catch (e) { el.textContent = e.message || "—"; } };
       pkRender();
-      const pka = root.querySelector("#pkadd"); if (pka) pka.onclick = async () => { pka.disabled = true; try { await API.passkeyRegister(root.querySelector("#pkname").value.trim(), root.querySelector("#pkcode").value.trim()); UI.toast(t("pk.added")); pkRender(); } catch (e) { if (e.data && e.data.totp) root.querySelector("#pkcoderow").classList.remove("hidden"); UI.toast(e && e.name === "InvalidStateError" ? t("pk.already") : (e.data && e.data.error) || e.message || t("pk.failed"), 4000); } pka.disabled = false; };
+      PKD.attach(root, "ghr"); const pka = root.querySelector("#pkadd"); if (pka) pka.onclick = async () => { pka.disabled = true; try { await API.passkeyRegister(root.querySelector("#pkname").value.trim(), root.querySelector("#pkcode").value.trim()); PKD.done(root); UI.toast(t("pk.added")); pkRender(); } catch (e) { if (e.data && e.data.totp) PKD.ask(root); UI.toast(e && e.name === "InvalidStateError" ? t("pk.already") : (e.data && e.data.error) || e.message || t("pk.failed"), 4000); } pka.disabled = false; };
     } };
   }
   return { load, ctx, esc, fmt, login, lock, inbox, people, person: personScreen, messages, thread, calendar, balances, more };
