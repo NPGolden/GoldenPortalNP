@@ -122,3 +122,59 @@ function hr_leaves_ask(string $from, string $to, int $disc, string $q): array {
     return ai_run('ask', ['title' => t('hr.leaves'), 'headline' => hr_lv_summary($from, $to, $people, $m, (int) substr($from, 0, 4))], $q, null, 'hr_leaves');
 }
 function hr_lv_people(int $disc = 0): array { return array_values(array_filter(hr_people(false), fn($p) => $p['is_active'] && (!$disc || (int)($p['department_id'] ?? 0) === $disc))); }
+
+/* ---- R97-314: monthly status of the personnel — every leave of the month, of every type, with or without its supporting document; export to Excel ---- */
+function hr_lvm_ok(string $ym): string { return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym) ? $ym : date('Y-m'); }
+/** Document state of a request: yes (attached) · missing (required and not handed in) · none (not required, none attached). */
+function hr_lvm_doc(array $r): string { return !empty($r['doc_path']) ? 'yes' : ((!empty($r['needs_doc']) || !empty($r['doc_due'])) ? 'missing' : 'none'); }
+/**
+ * The month of a discipline (0 = whole company): ['entries' => rows, 'people' => summary per person, 'codes' => [code => [name, unit]], 'tot' => totals].
+ * Entries: leave requests that touch the month (approved; awaiting approval when $pending) and absences entered on the planning without a request.
+ * Days are the working days that fall inside the month. $doc filters: '' all · yes · no (none + missing) · missing.
+ */
+function hr_lvm_report(string $ym, int $disc = 0, bool $pending = false, string $doc = ''): array {
+    if (!hr_can()) throw new RuntimeException(t('err.noaccess'));
+    $ym = hr_lvm_ok($ym); $from = $ym . '-01'; $to = date('Y-m-t', strtotime($from)); $types = hr_types(false);
+    $people = []; foreach (hr_people(false) as $p) if (!$disc || (int)($p['department_id'] ?? 0) === $disc || (int)($p['discipline_id'] ?? 0) === $disc) $people[(int)$p['id']] = $p;
+    $E = []; $covered = []; if (!$people) return ['entries' => [], 'people' => [], 'codes' => [], 'tot' => ['n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0, 'days' => 0.0, 'hours' => 0.0], 'from' => $from, 'to' => $to];
+    $in = implode(',', array_keys($people)); $st = $pending ? "'approved','pending_mgr','pending_hr'" : "'approved'"; $hasR = hr_req_has_reasons();
+    foreach (all("SELECT r.* FROM hr_requests r WHERE r.person_id IN ($in) AND r.status IN ($st) AND r.date_from <= ? AND r.date_to >= ? ORDER BY r.date_from, r.id", [$to, $from]) as $r) {
+        $t = $types[(int)$r['type_id']] ?? null; if (!$t) continue; $p = $people[(int)$r['person_id']];
+        $a = max((string)$r['date_from'], $from); $b = min((string)$r['date_to'], $to); $whole = $r['date_from'] >= $from && $r['date_to'] <= $to; $hour = ($t['unit'] ?? 'day') === 'hour';
+        $days = $hour ? 0.0 : ($whole ? (float)$r['days'] : (float) hr_working_days($p, $a, $b)); $hours = $hour ? ($whole ? (float)$r['hours'] : 0.0) : 0.0;
+        if ($hour && !$whole && (string)$r['date_from'] >= $from) $hours = (float)$r['hours'];   // an hour entry belongs to the month of its first day
+        for ($d = strtotime($a); $d <= strtotime($b); $d += 86400) $covered[(int)$r['person_id']][date('Y-m-d', $d)] = 1;
+        $E[] = ['pid' => (int)$r['person_id'], 'req' => (int)$r['id'], 'code' => (string)$t['code'], 'type' => (string)$t['name'], 'unit' => $hour ? 'hour' : 'day', 'from' => (string)$r['date_from'], 'to' => (string)$r['date_to'], 'days' => $days, 'hours' => $hours,
+            'status' => (string)$r['status'], 'reason' => trim(($hasR && !empty($r['reason_code']) ? hr_reason_label($r['reason_code']) : '') . ($r['reason'] ? ($hasR && !empty($r['reason_code']) ? ' — ' : '') . $r['reason'] : '')),
+            'doc' => hr_lvm_doc($r + ['needs_doc' => $t['needs_doc'] ?? 0]), 'doc_name' => (string)($r['doc_name'] ?? ''), 'doc_due' => (string)($r['doc_due'] ?? '')];
+    }
+    $byUser = []; foreach ($people as $p) if ($p['user_id']) $byUser[(int)$p['user_id']] = (int)$p['id'];
+    if ($byUser) { $run = null; $flush = function () use (&$run, &$E) { if ($run) $E[] = $run; $run = null; };
+        foreach (all('SELECT e.user_id, e.plan_date, e.kind, e.hours, t.code, t.name FROM plan_entries e LEFT JOIN hr_leave_types t ON t.id = e.leave_type_id WHERE e.user_id IN (' . implode(',', array_keys($byUser)) . ") AND e.kind IN ('leave','sick','parental','strike') AND e.request_id IS NULL AND e.plan_date BETWEEN ? AND ? ORDER BY e.user_id, e.plan_date", [$from, $to]) as $e) {
+            $pid = $byUser[(int)$e['user_id']]; if (isset($covered[$pid][$e['plan_date']])) continue; $code = (string)($e['code'] ?: t('pl.k_' . $e['kind'])); $h = (float)($e['hours'] ?? 0);
+            if ($run && $run['pid'] === $pid && $run['code'] === $code && !$h && $run['unit'] === 'day' && (strtotime($e['plan_date']) - strtotime($run['to'])) <= 3 * 86400) { $run['to'] = $e['plan_date']; $run['days'] += 1; continue; }
+            $flush(); $run = ['pid' => $pid, 'req' => 0, 'code' => $code, 'type' => (string)($e['name'] ?: t('pl.k_' . $e['kind'])), 'unit' => $h ? 'hour' : 'day', 'from' => $e['plan_date'], 'to' => $e['plan_date'], 'days' => $h ? 0.0 : 1.0, 'hours' => $h, 'status' => 'board', 'reason' => '', 'doc' => 'none', 'doc_name' => '', 'doc_due' => ''];
+        } $flush(); }
+    if ($doc !== '') $E = array_values(array_filter($E, fn($x) => $doc === 'yes' ? $x['doc'] === 'yes' : ($doc === 'missing' ? $x['doc'] === 'missing' : $x['doc'] !== 'yes')));
+    $P = []; $codes = []; $tot = ['n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0, 'days' => 0.0, 'hours' => 0.0];
+    foreach ($people as $pid => $p) if ($p['is_active']) $P[$pid] = ['pid' => $pid, 'name' => (string)$p['name_en'], 'disc' => (string)($p['department'] ?: ($p['discipline'] ?? '')), 'by' => [], 'days' => 0.0, 'hours' => 0.0, 'n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0];
+    foreach ($E as $i => $x) { $pid = $x['pid']; $p = $people[$pid];
+        if (!isset($P[$pid])) $P[$pid] = ['pid' => $pid, 'name' => (string)$p['name_en'], 'disc' => (string)($p['department'] ?: ($p['discipline'] ?? '')), 'by' => [], 'days' => 0.0, 'hours' => 0.0, 'n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0];
+        $E[$i]['name'] = $P[$pid]['name']; $E[$i]['disc'] = $P[$pid]['disc']; $v = $x['unit'] === 'hour' ? $x['hours'] : $x['days'];
+        $codes[$x['code']] = ['name' => $x['type'], 'unit' => $x['unit']]; $P[$pid]['by'][$x['code']] = ($P[$pid]['by'][$x['code']] ?? 0) + $v;
+        $P[$pid]['days'] += $x['days']; $P[$pid]['hours'] += $x['hours']; $P[$pid]['n']++; $P[$pid][$x['doc']]++;
+        $tot['n']++; $tot[$x['doc']]++; $tot['days'] += $x['days']; $tot['hours'] += $x['hours']; }
+    usort($E, fn($a, $b) => [$a['name'], $a['from']] <=> [$b['name'], $b['from']]); uasort($P, fn($a, $b) => strcmp($a['name'], $b['name'])); ksort($codes);
+    return ['entries' => $E, 'people' => array_values($P), 'codes' => $codes, 'tot' => $tot, 'from' => $from, 'to' => $to];
+}
+function hr_lvm_doc_label(array $x): string { return $x['doc'] === 'yes' ? t('hr.lvm_doc_yes') : ($x['doc'] === 'missing' ? t('hr.lvm_doc_missing') . ($x['doc_due'] ? ' (' . fmt_date($x['doc_due']) . ')' : '') : t('hr.lvm_doc_none')); }
+function hr_lvm_status_label(string $s): string { return $s === 'board' ? t('hr.lvm_board') : t('hr.s_' . $s); }
+/** Two sheets: one line per person, one line per leave. */
+function hr_lvm_sheets(string $ym, array $rep, bool $all): array {
+    $f = fn($v) => (float)$v == 0.0 ? '' : (float)$v; $codes = array_keys($rep['codes']); $A = []; $B = [];
+    foreach ($rep['people'] as $p) { if (!$all && !$p['n']) continue; $row = [$p['name'], $p['disc']]; foreach ($codes as $c) $row[] = $f($p['by'][$c] ?? 0); array_push($row, $f($p['days']), $f($p['hours']), $p['n'] ?: '', $p['yes'] ?: '', $p['none'] ?: '', $p['missing'] ?: ''); $A[] = $row; }
+    foreach ($rep['entries'] as $x) $B[] = [$x['name'], $x['disc'], $x['code'], $x['type'], date('d/m/Y', strtotime($x['from'])), date('d/m/Y', strtotime($x['to'])), $f($x['days']), $f($x['hours']), hr_lvm_status_label($x['status']), $x['reason'], hr_lvm_doc_label($x), $x['doc_name']];
+    $hA = [t('io.th_person'), t('disc.one')]; foreach ($codes as $c) $hA[] = $c . ($rep['codes'][$c]['unit'] === 'hour' ? ' (h)' : ''); array_push($hA, t('hr.lvm_days'), t('hr.hours'), t('hr.lvm_entries'), t('hr.lvm_doc_yes'), t('hr.lvm_doc_none'), t('hr.lvm_doc_missing'));
+    return [['name' => t('hr.lvm_sheet_people') . ' ' . $ym, 'first' => true, 'header' => $hA, 'rows' => $A, 'widths' => array_merge([30, 22], array_fill(0, count($codes), 9), [10, 9, 9, 13, 13, 13])],
+            ['name' => t('hr.lvm_sheet_entries') . ' ' . $ym, 'header' => [t('io.th_person'), t('disc.one'), t('th.code'), t('hr.type'), t('pl.from'), t('pl.to'), t('hr.lvm_days'), t('hr.hours'), t('th.status'), t('hr.reason'), t('hr.document'), t('hr.lvm_file')], 'rows' => $B, 'widths' => [30, 22, 8, 26, 12, 12, 9, 9, 16, 40, 26, 30]]];
+}

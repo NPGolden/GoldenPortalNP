@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.289.2';
+const CP_VERSION = '1.290.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-314', 'version' => '1.290.0', 'date' => '2026-12-01', 'title' => 'HR — Leaves: monthly status of the personnel — every leave of the month per person and type, with or without supporting document, filter by document, export to Excel', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-313', 'version' => '1.289.2', 'date' => '2026-12-01', 'title' => 'Filters keep the place on the page: applying a filter (Enter, a selection, Clear or a filter chip) reloads the page where it was, not at the top — everywhere in the portal', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-312', 'version' => '1.289.1', 'date' => '2026-11-30', 'title' => 'Apps — My tools, delivery notes, wellness and reminders answered «nothing» in the Service, PM and Employee apps: the app interface did not load their modules; corrected, with a check that stops it from happening again', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-311', 'version' => '1.289.0', 'date' => '2026-11-30', 'title' => 'Equipment — annual services: service agreements per unit with offer, price and free manhours, visits due / planned / done with the next one made by itself, register, schedule and sales view for project managers and sales, notices before a service is due', 'db' => 'install/migrate_cp_r97_311_equipment_annual_service.sql', 'check' => 'r9am'],

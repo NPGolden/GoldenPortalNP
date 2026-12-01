@@ -4,6 +4,7 @@
 require __DIR__ . '/_layout.php';
 $u = require_staff();
 if (!function_exists('hr_lv_has') || !hr_lv_has() || !hr_can()) { http_response_code(403); layout_head(t('hr.leaves'), 'hr_leaves'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
+if (($_GET['view'] ?? '') === 'month' && function_exists('hr_lvm_report')) { require __DIR__ . '/_hr_leave_month.php'; return; }   // R97-314: monthly status
 $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['from'] ?? '')) ? $_GET['from'] : date('Y-m-01'); $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['to'] ?? '')) ? $_GET['to'] : date('Y-m-t', strtotime($from));
 if ($to < $from) $to = $from; if ((strtotime($to) - strtotime($from)) > 92 * 86400) $to = date('Y-m-d', strtotime($from) + 92 * 86400);
 $disc = (int)($_GET['disc'] ?? 0); $year = (int) substr($from, 0, 4);
@@ -27,6 +28,7 @@ layout_head(t('hr.leaves'), 'hr_leaves');
   </form>
 </div>
 
+<?php if (function_exists('hr_lvm_report')): ?><div class="tabs"><a class="on" href="<?= url('hr_leaves') ?>"><?= tt('hr.lvm_tab_period') ?></a><a href="<?= url('hr_leaves', ['view' => 'month', 'ym' => substr($from, 0, 7)]) ?>"><?= tt('hr.lvm_title') ?></a></div><?php endif; ?>
 <div class="kpi kpi--4" style="margin-bottom:14px;">
   <span class="stat"><b><?= count($people) ?></b><span class="s"><?= tt('hr.d_headcount') ?></span></span>
   <span class="stat gold"><b><?= count($m) ?></b><span class="s"><?= tt('hr.people_away') ?></span></span>

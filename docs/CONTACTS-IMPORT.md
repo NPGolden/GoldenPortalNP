@@ -5364,3 +5364,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Only the page key and a number are kept, in the browser of the user, for one page view; no filter value, no address. No new route. No new proposal in this revision beyond the open one (run `tools/check-api-modules.php` in the deploy workflow). Not tested: on the live portal with real lists, Safari on iPhone.
 
+## §592 HR — Leaves: monthly status with supporting documents, Excel (GAS-CP-R97-314, v1.290.0)
+
+**Asked.** In HR a monthly status of the personnel with the leaves of all types taken, with or without supporting documents, with export to Excel.
+
+**Where.** HR › Leaves › tab «Monthly status» (`?p=hr_leaves&view=month&ym=YYYY-MM`). Access as the Leaves page: `hr_can()` (HR, owner, General Manager).
+
+**Code.** `app/hr5.php`: `hr_lvm_report($ym, $disc, $pending, $doc)`, `hr_lvm_doc()`, `hr_lvm_sheets()`; view `views/_hr_leave_month.php`, included by `views/hr_leaves.php` after its access check. No migration, no new page key, no new action.
+
+**Rules.** Requests that touch the month with status approved (and awaiting approval when ticked); cancelled and rejected never. Days = stored days when the request lies inside the month, else the working days of the person that fall inside it; an hour entry counts in the month of its first day. Planning entries of kind leave / sick / parental / strike without a request, on days no request covers, are grouped into runs and shown as «On the planning, no request». Document: attached (`doc_path`), missing (type needs a document or a certificate is due, none attached), none (not required, none attached). Filter `doc`: yes · no (none + missing) · missing. Excel through `xlsxw.php`: sheet per person, sheet per leave.
+
+**Tests (bench, invented data).** Annual 5 days; sick with document 2; sick without, over two months, 2 in November and 2 in December; hour entry 2 h; planning entry 2 days; cancelled strike absent; pending shown only when ticked; filters missing / no; workbook read back, 2 sheets; a user outside HR refused on page and function.
+
+**Security.** Read only; no new route. The page and the workbook carry reasons of absence, which may be medical: the same people see them as on HR requests. Proposals (no performance cost): (1) keep a line in a log whenever an HR list is exported to Excel (who, when, which month); (2) decide whether the General Manager should see the reason column, or only HR. Not tested: with the real personnel and leave data.
+
