@@ -5416,3 +5416,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Only page key, record number and a number are kept, in the browser, for one page view; no form content. No new route. No new proposal in this revision. Not tested: on the live portal; Safari on iPhone.
 
+## §596 HR leave entitlements — the table fixed people on Save; list of fixed entitlements; carry-over on the card (GAS-CP-R97-318, v1.291.2)
+
+**Reported.** HR changed a person by hand and returned him to automatic, but the figures in HR — leave planning are not correct; in the table most people show the open lock; for that person the carry-over and the opening days are wrong (empty).
+
+**Cause.** `hr_entitlements_save_from_post()` (the table) received, for a cell that follows the rules, the computed days shown in the input and treated them as typed: when they differed from the stored `days` it set `auto = 0`; for a person without a row it inserted one, and the column `auto` defaults to 0. Every Save of the table therefore fixed people. The carry-over and opening days of the reported person are stored as zero; nothing in the code clears them on a return to automatic (tested), so they were emptied by an entry — their earlier values are in `hr_audit`.
+
+**Change.** Table save: for the annual type, when the effective mode is automatic and the posted days equal the effective days, the row stays / becomes `auto = 1`; only carry-over and opening are written; no row is created when both are zero. A different number still fixes the year. `hr_ent_fixed_list($year)` and `hr_ent_auto_bulk_from_post()` (action `hr_ent_auto_bulk`, HR only): card «Annual leave fixed by HR» on the Entitlements tab with fixed days, days by the rules, difference, basis, how it became fixed (last change-log entry: table or card); the ticked people return to automatic, carry-over and opening untouched, one change-log line each. Card form: field carry-over (`carry`), logged as kind `carry`. No migration.
+
+**Tests (bench, invented data).** Save of the untouched table: no row created, mode automatic; with carry-over and opening typed: row automatic with both. Stored figure older than the rules, Save: stays automatic, figure of the rules. Another number typed: fixed. Card: fixed with carry-over and opening; list shows both people with rule days; bulk return: 2 returned, an unknown id skipped, carry-over and opening kept; change log lines written; a user outside HR refused.
+
+**Security.** New action for HR only (restricted list), CSRF and confirmation as the other forms; every change in the change log. No new proposal in this revision. Not done: no stored data was changed by the release — who returns to automatic is decided by HR in the list. Not tested: with the live data.
+

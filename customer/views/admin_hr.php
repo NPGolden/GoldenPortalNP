@@ -164,6 +164,18 @@ layout_head(t('hr.settings'), 'admin_hr');
 
 <?php endif; endif; ?>
 <?php if ($tab === 'ent'): ?>
+<?php $FX = function_exists('hr_ent_fixed_list') ? hr_ent_fixed_list($year) : []; if ($FX): $fxGrid = count(array_filter($FX, fn($x) => $x['by_grid'])); ?>
+<div class="card" id="hr-fixed">
+  <div class="card-head"><h2>🔓 <?= e(t('hr.fx_title', ['y' => $year])) ?> <span class="count"><?= count($FX) ?></span></h2></div>
+  <p class="hint"><?= tt('hr.fx_hint') ?><?= $fxGrid ? ' ' . e(t('hr.fx_grid_n', ['n' => $fxGrid])) : '' ?></p>
+  <form method="post" action="<?= url('admin_hr', ['tab' => 'ent', 'year' => $year]) ?>" data-lock data-confirm="<?= tt('hr.fx_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('hr.fx_btn') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="hr_ent_auto_bulk"><input type="hidden" name="year" value="<?= $year ?>">
+  <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><th style="width:34px;"><input type="checkbox" data-check-all="pid[]" aria-label="<?= tt('hr.fx_all') ?>"></th><th><?= tt('ll.who') ?></th><th><?= tt('hr.department') ?></th><th class="num"><?= tt('hr.fx_fixed') ?></th><th class="num"><?= tt('hr.statutory') ?></th><th class="num"><?= tt('hr.fx_diff') ?></th><th><?= tt('hr.basis') ?></th><th><?= tt('hr.fx_how') ?></th></tr></thead><tbody>
+  <?php foreach ($FX as $x): $df = round($x['rule'] - $x['fixed'], 2); ?><tr><td><input type="checkbox" name="pid[]" value="<?= $x['pid'] ?>"></td><td><a href="<?= url('hr_person', ['id' => $x['pid'], 'tab' => 'ent', 'year' => $year]) ?>"><b><?= e($x['name']) ?></b></a></td><td class="hint"><?= e($x['dept']) ?></td><td class="num"><b><?= e($fh($x['fixed'])) ?></b></td><td class="num"><?= e($fh($x['rule'])) ?></td><td class="num"><?= abs($df) < 0.005 ? '—' : pill($df > 0 ? 'green' : 'gold', ($df > 0 ? '+' : '') . $fh($df)) ?></td><td class="hint"><?= e($x['basis']) ?></td><td class="hint"><?= $x['by_grid'] ? pill('gold', t('hr.fx_by_grid')) : pill('navy', t('hr.fx_by_card')) ?><?= $x['note'] !== '' && $x['note'] !== 'matrix' ? ' ' . e($x['note']) : '' ?><?= $x['at'] ? '<br>' . e(fmt_date(substr($x['at'], 0, 10)) . ($x['by'] !== '' ? ' · ' . $x['by'] : '')) : '' ?></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold btn--sm" type="submit">🔒 <?= tt('hr.fx_btn') ?></button><span class="hint"><?= tt('hr.fx_btn_hint') ?></span></div>
+  </form>
+</div>
+<?php endif; ?>
 <div class="card" id="hr-ent">
   <div class="card-head"><h2><?= tt('hr.entitlements') ?> <?= $year ?></h2>
     <form method="get" action="index.php" class="inline"><input type="hidden" name="p" value="admin_hr"><select name="year" data-nosearch data-js-submit="1"><?php foreach (array_unique(array_merge(hr_years(), [$year])) as $yy): ?><option value="<?= $yy ?>"<?= $sel($yy, $year) ?>><?= $yy ?></option><?php endforeach; ?></select></form>

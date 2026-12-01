@@ -102,10 +102,38 @@ function hr_entitlement_override_from_post(): void {
     $row = one('SELECT id FROM hr_entitlements WHERE year = ? AND type_id = ? AND (person_id = ? OR (user_id = ? AND ? > 0)) LIMIT 1', [$year, $tid, $pid, (int)($p['user_id'] ?? 0), (int)($p['user_id'] ?? 0)]);
     $hasOpen = isset($_POST['opening']) && function_exists('hr2_has') && hr2_has();   // R77-014: opening taken days editable on the card
     $open = $hasOpen ? min(2000, max(0, (float) str_replace(',', '.', (string)$_POST['opening']))) : null; $oldOpen = $hasOpen ? (float) (scalar('SELECT opening_taken FROM hr_entitlements WHERE id = ?', [(int)($row['id'] ?? 0)]) ?: 0) : null;
-    if ($row) q('UPDATE hr_entitlements SET days = ?, auto = ?, override_note = ?, person_id = ?, updated_by = ?' . ($hasOpen ? ', opening_taken = ?' : '') . ' WHERE id = ?', array_merge([$days, $mode === 'auto' ? 1 : 0, $note, $pid, $me], $hasOpen ? [$open] : [], [(int)$row['id']]));
-    else q('INSERT INTO hr_entitlements (user_id, person_id, year, type_id, days, carry, auto, override_note, updated_by' . ($hasOpen ? ', opening_taken' : '') . ') VALUES (?,?,?,?,?,?,?,?,?' . ($hasOpen ? ',?' : '') . ')', array_merge([(int)($p['user_id'] ?? 0) ?: null, $pid, $year, $tid, $days, 0, $mode === 'auto' ? 1 : 0, $note, $me], $hasOpen ? [$open] : []));
+    $hasCarry = isset($_POST['carry']);   // R97-318: the carry-over is on the card too, so the three figures of a year are kept in one place
+    $carry = $hasCarry ? min(2000, max(0, (float) str_replace(',', '.', (string)$_POST['carry']))) : null; $oldCarry = $hasCarry ? (float) (scalar('SELECT carry FROM hr_entitlements WHERE id = ?', [(int)($row['id'] ?? 0)]) ?: 0) : null;
+    if ($row) q('UPDATE hr_entitlements SET days = ?, auto = ?, override_note = ?, person_id = ?, updated_by = ?' . ($hasOpen ? ', opening_taken = ?' : '') . ($hasCarry ? ', carry = ?' : '') . ' WHERE id = ?', array_merge([$days, $mode === 'auto' ? 1 : 0, $note, $pid, $me], $hasOpen ? [$open] : [], $hasCarry ? [$carry] : [], [(int)$row['id']]));
+    else q('INSERT INTO hr_entitlements (user_id, person_id, year, type_id, days, carry, auto, override_note, updated_by' . ($hasOpen ? ', opening_taken' : '') . ') VALUES (?,?,?,?,?,?,?,?,?' . ($hasOpen ? ',?' : '') . ')', array_merge([(int)($p['user_id'] ?? 0) ?: null, $pid, $year, $tid, $days, $hasCarry ? $carry : 0, $mode === 'auto' ? 1 : 0, $note, $me], $hasOpen ? [$open] : []));
     hr_audit($pid, 'entitlement', hr_type($tid)['code'] . ' ' . $year, $oldDays . ' (' . $oldMode . ')', $days . ' (' . $mode . ')', $note);
     if ($hasOpen && abs($open - $oldOpen) > 0.001) hr_audit($pid, 'opening', hr_type($tid)['code'] . ' ' . $year, (string)$oldOpen, (string)$open, $note);
+    if ($hasCarry && abs($carry - $oldCarry) > 0.001) hr_audit($pid, 'carry', hr_type($tid)['code'] . ' ' . $year, (string)$oldCarry, (string)$carry, $note);
+}
+/* ---- R97-318: the annual entitlements that are fixed (not following the rules) in a year, and their return to automatic in one step ---- */
+/** One row per person whose annual leave of $year is fixed: fixed days, days by the rules, how it became fixed (the last entry of the change log). */
+function hr_ent_fixed_list(int $year): array {
+    if (!hr_can() || !hr4_has() || !($ann = hr_annual_type_id())) return []; $code = (string)(hr_type($ann)['code'] ?? ''); $out = [];
+    foreach (hr_people() as $p) {
+        if (function_exists('hr_is_contractor') && hr_is_contractor($p)) continue;
+        [$d, $m, $st] = hr_entitlement_effective($p, $ann, $year); if ($m !== 'manual' || !$st) continue;
+        $row = hr_ent_row((int)$p['id'], (int)($p['user_id'] ?? 0), $ann, $year);
+        $a = one("SELECT a.note, a.created_at, cu.full_name AS by_name FROM hr_audit a LEFT JOIN customer_users cu ON cu.id = a.user_id WHERE a.person_id = ? AND a.kind = 'entitlement' AND a.field = ? ORDER BY a.id DESC LIMIT 1", [(int)$p['id'], $code . ' ' . $year]);
+        $out[] = ['pid' => (int)$p['id'], 'name' => (string)$p['name_en'], 'dept' => (string)($p['department'] ?: ($p['discipline'] ?? '')), 'fixed' => (float)$d, 'rule' => (float)$st['days'], 'basis' => hr_basis_text($st), 'note' => (string)($row['override_note'] ?? ''), 'by_grid' => $a && (string)$a['note'] === 'matrix', 'at' => (string)($a['created_at'] ?? ''), 'by' => (string)($a['by_name'] ?? '')];
+    }
+    return $out;
+}
+/** Return the ticked people to automatic for the year: the days become those of the rules; carry-over and opening days stay. POST year, pid[]. */
+function hr_ent_auto_bulk_from_post(): int {
+    if (!hr_can() || !hr4_has() || !($ann = hr_annual_type_id())) throw new RuntimeException(t('err.noaccess'));
+    $year = (int)($_POST['year'] ?? 0); if ($year < 2000 || $year > 2100) throw new RuntimeException(t('err.notfound')); $me = (int)(current_user()['id'] ?? 0); $n = 0; $code = (string)(hr_type($ann)['code'] ?? '');
+    foreach (array_unique(array_map('intval', (array)($_POST['pid'] ?? []))) as $pid) {
+        $p = hr_person($pid); if (!$p) continue; [$d, $m, $st] = hr_entitlement_effective($p, $ann, $year); if ($m !== 'manual' || !$st) continue;
+        $row = one('SELECT id FROM hr_entitlements WHERE year = ? AND type_id = ? AND (person_id = ? OR (user_id = ? AND ? > 0)) ORDER BY person_id IS NULL LIMIT 1', [$year, $ann, $pid, (int)($p['user_id'] ?? 0), (int)($p['user_id'] ?? 0)]); if (!$row) continue;
+        q('UPDATE hr_entitlements SET days = ?, auto = 1, person_id = ?, updated_by = ? WHERE id = ?', [(float)$st['days'], $pid, $me, (int)$row['id']]);
+        hr_audit($pid, 'entitlement', $code . ' ' . $year, $d . ' (manual)', $st['days'] . ' (auto)', 'returned to automatic from the list'); $n++;
+    }
+    return $n;
 }
 /** Year roll-over: one auto row per employed person for $year (annual type), carry = min(cap, remaining of the previous year); nothing overwritten. */
 function hr_entitlements_rollover(int $year): int {

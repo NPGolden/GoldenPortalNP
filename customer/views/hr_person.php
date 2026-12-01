@@ -244,10 +244,11 @@ $pend = count(array_filter(hr_requests_for('hr', 0), fn($r) => (int)$r['person_i
     <div class="grid grid-5">
       <div class="field"><label><?= tt('hr.mode') ?></label><select name="mode" id="hr_mode" data-nosearch><option value="auto"<?= $cur['mode'] !== 'manual' ? ' selected' : '' ?>>🔒 <?= tt('hr.mode_auto') ?><?= $stY ? ' (' . e($fh($stY['days'])) . ')' : '' ?></option><option value="manual"<?= $cur['mode'] === 'manual' ? ' selected' : '' ?>>🔓 <?= tt('hr.mode_manual') ?></option></select></div>
       <div class="field"><label><?= tt('hr.entitled') ?> (<?= tt('hr.days') ?>)</label><input name="days" inputmode="decimal" value="<?= e($fh($cur['entitled'])) ?>"></div>
+      <div class="field"><label><?= tt('hr.carry') ?></label><input name="carry" inputmode="decimal" value="<?= e($fh($cur['carry'])) ?>"></div>
       <div class="field"><label><?= tt('hr.opening') ?> <span class="hint" title="<?= tt('hr.opening_hint') ?>">ⓘ</span></label><input name="opening" inputmode="decimal" value="<?= e($fh($cur['opening'])) ?>"></div>
-      <div class="field" style="grid-column:span 2;"><label><?= tt('hr.override_note') ?></label><div style="display:flex;gap:6px;"><input name="note" maxlength="200" placeholder="<?= tt('hr.override_ph') ?>"><button class="btn btn--gold btn--sm" type="submit"><?= tt('btn.save') ?></button></div></div>
+      <div class="field" style="grid-column:1 / -1;"><label><?= tt('hr.override_note') ?></label><div style="display:flex;gap:6px;"><input name="note" maxlength="200" placeholder="<?= tt('hr.override_ph') ?>"><button class="btn btn--gold btn--sm" type="submit"><?= tt('btn.save') ?></button></div></div>
     </div>
-    <p class="hint"><?= tt('hr.override_hint') ?></p>
+    <p class="hint"><?= tt('hr.override_hint2') ?></p>
   </form>
 </div>
 <?php endif; ?>
