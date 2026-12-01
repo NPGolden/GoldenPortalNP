@@ -19,6 +19,7 @@ function nav_groups(): array {
         ['key' => 'library',    'label' => t('nav.g_library'),    'items' => [['documents', t('nav.docs'), '📁'], ['support', t('nav.support'), '?']], 'folded' => true],
     ];
     if (function_exists('eq_has') && eq_has()) $g[1]['items'][] = ['equipment', t('eq.title'), '🔌'];
+    if (function_exists('eqs_can') && eqs_can()) $g[1]['items'][] = ['eq_services', t('eqs.title'), '🗓'];   // R97-311
     if ($staff) $g[2]['items'][] = ['timesheets', t('nav.timesheets'), '⏱'];
     if ($staff && function_exists('pl_has') && pl_has()) $g[2]['items'][] = ['planning', t('pl.title'), '🗓'];
     if ($staff && function_exists('io_has') && io_has()) $g[2]['items'][] = ['inout', t('io.title'), '⏱'];   // R97-182

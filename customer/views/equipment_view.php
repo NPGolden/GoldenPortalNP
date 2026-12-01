@@ -124,6 +124,7 @@ layout_head(t('eq.sn') . ' ' . $e['serial_no'], 'equipment');
 </div>
 <?php endif; ?>
 
+<?php if ($staff && is_file(__DIR__ . '/_eqs_card.php')) include __DIR__ . '/_eqs_card.php'; /* R97-311: service agreements, visits, free manhours */ ?>
 <div class="card">
   <div class="page-head" style="margin-bottom:6px;"><h2 style="margin:0;"><?= tt('eq.history') ?> <span class="hint" style="font-weight:400;">(<?= count($all) ?>)</span></h2></div>
   <nav class="tabs" aria-label="<?= tt('eq.history') ?>">

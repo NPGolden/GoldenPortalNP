@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Annual services (v1.289.0): no change for HR.',
       'My reminders (v1.288.0): every member of staff keeps personal reminders (⏰ in the top bar). They are private — HR cannot read them — and are not part of the wellness figures.',
       'Apps (v1.287.1): no change for HR. An administrator can check what the apps show to a member of staff under Portal accounts › App check.',
       'Planning (v1.287.0): an entry is changed with a click on it (day, car, note, place). HR still changes absences only; the kind of an entry is changed by deleting it and planning again.',
