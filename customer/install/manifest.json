@@ -2,7 +2,7 @@
     "name": "Golden A/S Customer Portal",
     "version": "1.292.0",
     "build": "2026-11-30",
-    "generated_at": "2026-12-01T16:10:08+00:00",
+    "generated_at": "2026-12-01T16:11:33+00:00",
     "count": 1057,
     "files": {
         ".htaccess": {
@@ -10,8 +10,8 @@
             "size": 181
         },
         "CHANGELOG.md": {
-            "sha256": "b84b72abee3c55c99dfc26bd9bb9c6611df99a741b40072fbf5097405c231187",
-            "size": 241801
+            "sha256": "1e57e9cde21e27787ecd6070011559fb329517448e0c8bfa9981cb215d6a9953",
+            "size": 241853
         },
         "README.md": {
             "sha256": "aaac31c2a33e616de5c3dc217d5e2f5b7803f116db21e3d4a01cfb1b96e4b974",
@@ -3002,8 +3002,8 @@
             "size": 47982
         },
         "customer/views/_manual_golden.php": {
-            "sha256": "b900795ea84951070ead5e0c9a6df66c6cfb80a42b92dd5b03a1655a2bc88821",
-            "size": 579655
+            "sha256": "e3e18045d55c0312db785987f2febb92ed7ec7f83accc1c6828407adbdd9c82f",
+            "size": 579662
         },
         "customer/views/_manual_hr.php": {
             "sha256": "66845545e9bcc045e7a1329fd2193efb3c06ab3ddcf838b2f22de96337454377",
