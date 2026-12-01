@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Filters (v1.289.2): after you apply a filter the page stays where you were instead of jumping to the top.',
       'Apps (v1.289.1): staff now see and accept their equipment lists in the Service, PM and Employee apps, so acceptances that waited since the lists were issued can be given from the phone.',
       'Annual services (v1.289.0): no change for HR.',
       'My reminders (v1.288.0): every member of staff keeps personal reminders (⏰ in the top bar). They are private — HR cannot read them — and are not part of the wellness figures.',

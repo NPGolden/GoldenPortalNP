@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.289.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.289.2** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.289.2 | GAS-CP-R97-313 | 2026-12-01 | Filters keep the place on the page: applying a filter (Enter, a selection, Clear or a filter chip) reloads the page where it was, not at the top — everywhere in the portal | — |
 | 1.289.1 | GAS-CP-R97-312 | 2026-11-30 | Apps — My tools, delivery notes, wellness and reminders answered «nothing» in the Service, PM and Employee apps: the app interface did not load their modules; corrected, with a check that stops it from happening again | — |
 | 1.289.0 | GAS-CP-R97-311 | 2026-11-30 | Equipment — annual services: service agreements per unit with offer, price and free manhours, visits due / planned / done with the next one made by itself, register, schedule and sales view for project managers and sales, notices before a service is due | `install/migrate_cp_r97_311_equipment_annual_service.sql` |
 | 1.288.0 | GAS-CP-R97-310 | 2026-11-30 | Personal reminders — each member of staff sets his own, up to 16 a day, with a timer or a clock time and a short text; pop-up with OK and Snooze in the portal, the same notice on his phone, and a reminders screen in the Service, PM and Employee apps | `install/migrate_cp_r97_310_personal_reminders.sql` |

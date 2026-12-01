@@ -5352,3 +5352,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new route and no new right: the same functions run with the same checks of the signed-in user as on the web. Proposal: run `tools/check-api-modules.php` in the deploy workflow so a release cannot go out with a missing module. Not tested: on real phones.
 
+## §591 Filters keep the place on the page (GAS-CP-R97-313, v1.289.2)
+
+**Reported.** After a filter is applied with Enter the portal moves to the top of the page; this happens in filters all over the portal.
+
+**Cause.** Every filter is a form with method GET: applying it loads the page again, and a newly loaded page opens at the top.
+
+**Change.** `assets/portal.js` only. When a GET form, a link inside it, or a link of `.chips` / `.fltbar` leads to the same page (`p`), the script notes the page key and the vertical position in `sessionStorage` (`gas.keepy`); the next page view of that same page within 20 seconds scrolls back to it, once, and again after images have loaded unless the user has already scrolled. Forms sent by script (`data-js-submit`) are covered. Not covered on purpose: links to another page, POST forms, addresses with `#anchor`, the pager and the tabs.
+
+**Tests (bench, browser).** Position 800 px kept after: Enter in a filter box, a select that applies at once, Clear, a filter chip. Position 0 after: a link to another page, a GET form to another page, a POST, a later plain visit of the page.
+
+**Security.** Only the page key and a number are kept, in the browser of the user, for one page view; no filter value, no address. No new route. No new proposal in this revision beyond the open one (run `tools/check-api-modules.php` in the deploy workflow). Not tested: on the live portal with real lists, Safari on iPhone.
+

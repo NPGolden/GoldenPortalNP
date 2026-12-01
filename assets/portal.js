@@ -688,3 +688,31 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
 
 /* R97-103: data-pack — a form with hundreds of lines sends its text fields as one JSON list (_packed); the server puts them back (post_unpack). Files and _csrf / action / id stay as they are. */
 (function(){ try { document.querySelectorAll('form[data-pack]').forEach(function (f) { f.addEventListener('formdata', function (e) { try { var fd = e.formData, keep = { _csrf: 1, action: 1, id: 1 }, pairs = [], names = {}; fd.forEach(function (v, k) { if (typeof v !== 'string' || keep[k]) return; pairs.push([k, v]); names[k] = 1; }); if (pairs.length < 200) return; Object.keys(names).forEach(function (k) { fd.delete(k); }); fd.set('_packed', JSON.stringify(pairs)); } catch (x) {} }); }); } catch (e) {} })();
+
+/* ---- R97-313: a filter keeps the place on the page — when a filter form (method GET), a link inside it or a filter chip reloads the same page, the page opens where it was instead of at the top ---- */
+(function () {
+  var K = 'gas.keepy';
+  function pageOf(u) { try { return new URL(u, location.href).searchParams.get('p') || ''; } catch (e) { return ''; } }
+  function note(p) { try { sessionStorage.setItem(K, JSON.stringify({ p: p, y: Math.round(window.scrollY || 0), t: Date.now() })); } catch (e) {} }
+  function isFilter(f) { return !!f && f.tagName === 'FORM' && (f.getAttribute('method') || 'get').toLowerCase() === 'get' && !f.target; }
+  function noteForm(f) { if (!isFilter(f)) return; var pi = f.querySelector('[name="p"]'); var p = pi ? pi.value : pageOf(f.getAttribute('action') || location.href); if (p === pageOf(location.href)) note(p); }
+  try {
+    var here = pageOf(location.href), st = JSON.parse(sessionStorage.getItem(K) || 'null'); sessionStorage.removeItem(K);
+    if (st && st.p === here && st.y > 0 && Date.now() - st.t < 20000 && !location.hash) {
+      try { history.scrollRestoration = 'manual'; } catch (e) {}
+      var go = function () { window.scrollTo(0, st.y); }; go();
+      var moved = false, stop = function () { moved = true; };
+      window.addEventListener('wheel', stop, { passive: true, once: true }); window.addEventListener('touchstart', stop, { passive: true, once: true }); window.addEventListener('keydown', stop, { once: true });
+      window.addEventListener('load', function () { if (!moved) go(); });
+    }
+  } catch (e) {}
+  document.addEventListener('submit', function (e) { if (!e.defaultPrevented) noteForm(e.target); });   // registered last: the confirm / prompt / lock handlers have already decided
+  try { var sub = HTMLFormElement.prototype.submit; HTMLFormElement.prototype.submit = function () { noteForm(this); return sub.apply(this, arguments); }; } catch (e) {}
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.target || a.hasAttribute('download')) return;
+    if (!(isFilter(a.closest('form')) || a.closest('.chips, .fltbar'))) return;
+    var h = a.getAttribute('href') || ''; if (h.charAt(0) === '#' || h.indexOf('#') >= 0) return;
+    var p = pageOf(a.href); if (p && p === pageOf(location.href)) note(p);
+  });
+})();
