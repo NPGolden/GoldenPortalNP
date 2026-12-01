@@ -60,7 +60,8 @@ function pn_enqueue(int $uid, string $kind, string $refKey, string $title, ?stri
     if (!pn_has() || $uid <= 0) return false; $app = pn_pick_app(pn_devices($uid), $prefer ?? ($isDn ? 'engineer' : null), pn_commercial($kind) ? ['pm'] : (str_starts_with($kind, 'plan:') ? PN_PLAN_ORDER : null)); if (!$app) return false;
     if (str_starts_with($kind, 'plan:')) $route = in_array($app, ['engineer', 'employee'], true) ? '#/plan' : null;   // R97-221: a tap opens My planning
     if ($isDn) $route = $app === 'engineer' && preg_match('/^dn:(\d+)$/', $refKey, $dm) ? '#/dn?id=' . $dm[1] : null;
-    if ($route === null && in_array($kind, ['nf:hre', 'nf:ptl'], true) && in_array($app, ['engineer', 'pm', 'employee'], true)) $route = '#/tools';   // R97-307: a tap on a notice about tools opens My tools
+    if ($route === null && in_array($kind, ['nf:hre', 'nf:ptl'], true) && in_array($app, ['engineer', 'pm', 'employee'], true)) $route = '#/tools';
+    if ($route === null && $kind === 'nf:rem' && in_array($app, ['engineer', 'pm', 'employee'], true)) $route = '#/reminders';   // R97-310   // R97-307: a tap on a notice about tools opens My tools
     if (function_exists('wl_has') && wl_has() && !(wl_prefs($uid)['push'] ?? 1)) return false;
     $refKey = mb_substr($refKey, 0, 60);
     if (scalar('SELECT COUNT(*) FROM mob_push_queue WHERE user_id = ? AND ref_key = ? AND (sent_at IS NULL OR sent_at > NOW() - INTERVAL ' . (str_starts_with($refKey, 'ofu:day:') ? '20 HOUR' : '10 MINUTE') . ')', [$uid, $refKey])) return false;
@@ -257,6 +258,7 @@ function pn_tick(): array {
     if (!pn_has()) return ['off' => 1]; $o = ['io' => 0];
     try { $o['io'] = pn_io_tick(); } catch (Throwable $e) { $o['io_err'] = mb_substr($e->getMessage(), 0, 80); }
     try { $o['plan'] = pn_plan_tick(); } catch (Throwable $e) { $o['plan_err'] = mb_substr($e->getMessage(), 0, 80); }
+    try { if (function_exists('rem_tick')) $o['rem'] = rem_tick(); } catch (Throwable $e) { $o['rem_err'] = mb_substr($e->getMessage(), 0, 80); }   // R97-310: personal reminders that are due
     if (function_exists('sv_refresh') && PHP_SAPI === 'cli') { try { $o['stores'] = sv_refresh()['changed']; } catch (Throwable $e) { $o['sv_err'] = mb_substr($e->getMessage(), 0, 80); } }   // R97-200: only from the clock job — never while a visitor's page is being finished
     try { $o += pn_flush(); } catch (Throwable $e) { $o['flush_err'] = mb_substr($e->getMessage(), 0, 80); }
     cp_setting_set('pn_last_tick', date('Y-m-d H:i:s')); return $o;

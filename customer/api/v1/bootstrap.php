@@ -35,6 +35,7 @@ require_once API_ROOT . '/lib/portal_hr_demo.php';   // R97-169 demonstration da
 require_once API_ROOT . '/lib/portal_parts.php';   // R82-003 part ordering from the apps
 require_once API_ROOT . '/lib/portal_dn.php';      // R97-280 delivery notes for the receiver (Service app)
 require_once API_ROOT . '/lib/portal_tools.php';   // R97-291 «My tools» in the Service, PM and Employee apps
+require_once API_ROOT . '/lib/portal_reminders.php';   // R97-310 personal reminders
 require_once API_ROOT . '/lib/portal_wellness.php';   // R97-293 wellness in the Service, PM and Employee apps
 
 /** Act as a portal user for the rest of this request (the portal reads $_SESSION['cu_id']). */

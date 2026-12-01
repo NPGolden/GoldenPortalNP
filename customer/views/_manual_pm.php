@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'My reminders (v1.288.0): your own reminders with a timer or a time, in the portal (⏰ in the top bar) and in the PM app 1.0.32 under More; pop-up and phone notification with OK or Snooze. Seen only by you.',
       'Apps (v1.287.1): My tools tells you when it could not load. PM app 1.0.31.',
       'Planning (v1.287.0): give the place of the work and its coordinates when you plan, and change an entry with a click on it — day, sub-project, car, note and place — instead of deleting it.',
       'My tools (v1.286.1): tools sent to a project come with a delivery note addressed to the supervisor, who accepts it in the app; PM app 1.0.30 shows the tools of your projects near the top of My tools.',

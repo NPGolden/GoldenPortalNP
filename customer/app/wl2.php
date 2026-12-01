@@ -12,7 +12,7 @@ const WL_LONG_DAY_H = 10;          // a long day for the workload figure
 const WL_GROUP_MIN = 5;            // a group smaller than this shows no figure
 const WL_HOT_C = 32; const WL_COLD_C = 3; const WL_WIND_MS = 14;   // thresholds of the weather notice (about 50 km/h)
 const WL_LEAVE_DAYS = 120;         // no annual leave for this many days → a nudge
-const WL_URGENT = ['nf:sec', 'plan:', 'nf:plan', 'io:'];   // pushes that do not wait for the quiet hours to end
+const WL_URGENT = ['nf:sec', 'plan:', 'nf:plan', 'io:', 'nf:rem'];   // pushes that do not wait for the quiet hours to end
 
 function wl2_has(): bool { static $h = null; if ($h === null) { try { $h = wl_has() && (bool) scalar("SHOW TABLES LIKE 'wl_questions'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function wl_hr(): bool { return wl_can() && function_exists('hr_can') && hr_can(); }

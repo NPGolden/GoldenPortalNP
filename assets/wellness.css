@@ -33,3 +33,8 @@
 .wl-over button { border: 1px solid #fff; background: transparent; color: #fff; border-radius: 999px; padding: 8px 20px; cursor: pointer; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .wl-ball { transition: none; } .wl-toast { animation: none; } }
 @media print { .wl-panel, .wl-toasts, .wl-over, .wlbtn { display: none !important; } }
+
+/* Personal reminders (GAS-CP-R97-310) — the button of the top bar */
+.rembtn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.rembtn b { min-width: 18px; text-align: center; right: -4px; bottom: -4px; }
+.rem-toast { border-left-color: #1F3A5F; }

@@ -5320,3 +5320,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Administrators only; nothing is written; no token, e-mail address or message text is shown — counts, topics and times only. Not tested: on real phones.
 
+## §588 Personal reminders (GAS-CP-R97-310, v1.288.0)
+
+**Asked.** Per user personal reminders, up to 16 a day, each with a timer and a small text; on expiry a pop-up as with the wellness notifications, with snooze or OK; dedicated to each user; the same notification goes to the app of that user.
+
+**Change.** Migration `migrate_cp_r97_310_personal_reminders.sql` (key r9al): table `rem_items` (user, text, `due_ts` Unix time, day for the limit, state, `pushed_ts`, snoozes). New `app/rem.php`: `rem_due()` (minutes, clock time in the zone of the browser through `tz_off` or the company zone, or `due_ts` from the apps; not in the past, at most 31 days ahead), `rem_add()` (16 per day), `rem_done()`, `rem_snooze()` (5 / 10 / 30 / 60 minutes, clears `pushed_ts`), `rem_delete()`, `rem_list()`, `rem_state()`, `rem_tick()` (in `pn_tick()`: one notification `rem` per ring through `nf_push`, which also queues the push; route `#/reminders`; kind added to `WL_URGENT`), `rem_head_html()` / `rem_foot_html()` in the layout, actions `rem_add`, `rem_done`, `rem_snooze`, `rem_delete` (JSON for the pop-up), page `reminders`, JSON `rem_state`. New `assets/reminders.js` (pop-up in the wellness toast box, server clock, other tabs closed through a storage event, desktop notification when the tab is hidden and allowed). API: `GET/POST /reminders`, `POST /reminders/{id}/done|snooze|delete` (`api/v1/lib/portal_reminders.php`). Apps: `js/rem.js` in the Service, PM and Employee apps (screen, More card, sheet with OK and Snooze while the app is open).
+
+**Tests (bench, demo data).** Times: minutes, clock time in two zones, passed time → tomorrow, past date, too far, epoch; text cleaned; 17th of a day refused, another day free; another user cannot close, snooze or see a reminder; clock job writes one notification and one push per ring, again after a snooze; notice marked read on answer; closed after two days; page and pop-up in a browser; the three apps in demo mode: add, pop-up, snooze.
+
+**Security.** Every read and write is bound to the signed-in user id on the server; no page, report or administrator function lists the reminders of another person; text limited to 160 characters, control characters removed, written with textContent / escaped; CSRF on the forms, the API rate-limited. Proposal: none new. Not tested: delivery on real phones; the HR app and the Customer app have no reminders screen.
+
