@@ -5404,3 +5404,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Read only; same visibility as before (everybody for HR, management, administrators; a manager his people; everyone himself). The notice with the unmatched names is shown only to those who see everybody. Proposal (no performance cost): choose the engineer of a service-report line from the list of accounts instead of typing the name, so hours can not be lost or given to the wrong person. Not tested: with the real reports and timesheets.
 
+## §595 Saving keeps the place on the page (GAS-CP-R97-317, v1.291.1)
+
+**Reported.** In the core qualities assessment, every save takes the user to the top of the page and the position is lost.
+
+**Cause.** A saved form (POST) is answered with a redirect to the page, which opens at the top. §591 covered the filters (GET) only.
+
+**Change.** `assets/portal.js`, the block of §591: a POST form without `target` notes page key, record (`id`, `pid`, `c` of the address) and vertical position in `sessionStorage`; the next view of the same page and record within 60 seconds scrolls back. The messages of the page (`#main > .flash`) are copied into `.flash-toast`, fixed on top of the screen for 7 seconds, closed by a click (`assets/portal.css`). A form with the attribute `data-top` keeps the old behaviour. Forms sent after the confirm dialog or by script are covered. Not covered on purpose: a save that leads to another page or another record; the sign-in.
+
+**Tests (bench, browser).** Position 800 px and message on screen after: save on the same record; save after the confirm dialog. Position 0 after: save that leads to another record; form with `data-top`. Filters as in §591. Core qualities assessment: «Save and continue later» returns to the same campaign (and person for the head), final submit of the head returns to the list — read in the code, not run with a real campaign.
+
+**Security.** Only page key, record number and a number are kept, in the browser, for one page view; no form content. No new route. No new proposal in this revision. Not tested: on the live portal; Safari on iPhone.
+

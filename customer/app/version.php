@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.291.0';
+const CP_VERSION = '1.291.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-317', 'version' => '1.291.1', 'date' => '2026-12-01', 'title' => 'Saving keeps the place on the page: after a form is saved the page comes back where it was, with its message shown on top of the screen — core qualities assessment and every other form of the portal', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-316', 'version' => '1.291.0', 'date' => '2026-12-01', 'title' => 'Utilization counts every declared manhour: timesheets, service reports and remote-support sessions; attended training as internal time; hours by source; the same day and project on timesheet and service report counted once', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-315', 'version' => '1.290.1', 'date' => '2026-12-01', 'title' => 'HR — monthly status of leaves made ready for the declarations to ERGANI: sheet per day, times of hour leaves, strikes, calendar days, employee code, Greek name, country filter, tax number on request', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-314', 'version' => '1.290.0', 'date' => '2026-12-01', 'title' => 'HR — Leaves: monthly status of the personnel — every leave of the month per person and type, with or without supporting document, filter by document, export to Excel', 'db' => null, 'check' => null],

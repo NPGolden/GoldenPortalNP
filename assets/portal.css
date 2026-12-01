@@ -2067,3 +2067,7 @@ html[data-theme="dark"] .appcard-h b { color: #fff; }
 html[data-theme="dark"] .gate-apps .appcard { background: #fff; } html[data-theme="dark"] .gate-apps .appcard-h b { color: #0B1E2D; }
 html[data-theme="dark"] .apptile.is-soon { background: #E9EDF1; }
 @media print { .apps-card, .gate-apps { display: none; } }
+
+/* R97-317: the message of a saved form, shown on top of the screen when the page keeps its place */
+.flash-toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 90; width: min(640px, calc(100vw - 24px)); cursor: pointer; }
+.flash-toast .flash { margin: 0 0 6px; box-shadow: 0 12px 32px rgba(10,27,46,.28); }

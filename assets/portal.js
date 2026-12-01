@@ -693,17 +693,21 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
 (function () {
   var K = 'gas.keepy';
   function pageOf(u) { try { return new URL(u, location.href).searchParams.get('p') || ''; } catch (e) { return ''; } }
-  function note(p) { try { sessionStorage.setItem(K, JSON.stringify({ p: p, y: Math.round(window.scrollY || 0), t: Date.now() })); } catch (e) {} }
+  function idOf(u) { try { var q = new URL(u, location.href).searchParams; return (q.get('id') || '') + '|' + (q.get('pid') || '') + '|' + (q.get('c') || ''); } catch (e) { return ''; } }
+  function note(p, post) { try { sessionStorage.setItem(K, JSON.stringify({ p: p, y: Math.round(window.scrollY || 0), t: Date.now(), post: post ? 1 : 0, id: post ? idOf(location.href) : '' })); } catch (e) {} }
   function isFilter(f) { return !!f && f.tagName === 'FORM' && (f.getAttribute('method') || 'get').toLowerCase() === 'get' && !f.target; }
-  function noteForm(f) { if (!isFilter(f)) return; var pi = f.querySelector('[name="p"]'); var p = pi ? pi.value : pageOf(f.getAttribute('action') || location.href); if (p === pageOf(location.href)) note(p); }
+  /* R97-317: saving a form (POST) that comes back to the same page and record keeps the place too; the message of the page is then shown on top of the screen */
+  function isSave(f) { return !!f && f.tagName === 'FORM' && (f.getAttribute('method') || '').toLowerCase() === 'post' && !f.target && !f.hasAttribute('data-top'); }
+  function noteForm(f) { if (isSave(f)) { note(pageOf(location.href), true); return; } if (!isFilter(f)) return; var pi = f.querySelector('[name="p"]'); var p = pi ? pi.value : pageOf(f.getAttribute('action') || location.href); if (p === pageOf(location.href)) note(p); }
   try {
     var here = pageOf(location.href), st = JSON.parse(sessionStorage.getItem(K) || 'null'); sessionStorage.removeItem(K);
-    if (st && st.p === here && st.y > 0 && Date.now() - st.t < 20000 && !location.hash) {
+    if (st && st.p === here && st.y > 0 && Date.now() - st.t < (st.post ? 60000 : 20000) && !location.hash && (!st.post || st.id === idOf(location.href))) {
       try { history.scrollRestoration = 'manual'; } catch (e) {}
       var go = function () { window.scrollTo(0, st.y); }; go();
       var moved = false, stop = function () { moved = true; };
       window.addEventListener('wheel', stop, { passive: true, once: true }); window.addEventListener('touchstart', stop, { passive: true, once: true }); window.addEventListener('keydown', stop, { once: true });
       window.addEventListener('load', function () { if (!moved) go(); });
+      if (st.post) { var fl = document.querySelectorAll('#main > .flash'); if (fl.length) { var box = document.createElement('div'); box.className = 'flash-toast'; box.setAttribute('role', 'status'); fl.forEach(function (x) { box.appendChild(x.cloneNode(true)); }); document.body.appendChild(box); var bye = function () { if (box.parentNode) box.parentNode.removeChild(box); }; box.addEventListener('click', bye); setTimeout(bye, 7000); } }
     }
   } catch (e) {}
   document.addEventListener('submit', function (e) { if (!e.defaultPrevented) noteForm(e.target); });   // registered last: the confirm / prompt / lock handlers have already decided
