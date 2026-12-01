@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.290.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.291.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.291.0 | GAS-CP-R97-316 | 2026-12-01 | Utilization counts every declared manhour: timesheets, service reports and remote-support sessions; attended training as internal time; hours by source; the same day and project on timesheet and service report counted once | — |
 | 1.290.1 | GAS-CP-R97-315 | 2026-12-01 | HR — monthly status of leaves made ready for the declarations to ERGANI: sheet per day, times of hour leaves, strikes, calendar days, employee code, Greek name, country filter, tax number on request | — |
 | 1.290.0 | GAS-CP-R97-314 | 2026-12-01 | HR — Leaves: monthly status of the personnel — every leave of the month per person and type, with or without supporting document, filter by document, export to Excel | — |
 | 1.289.2 | GAS-CP-R97-313 | 2026-12-01 | Filters keep the place on the page: applying a filter (Enter, a selection, Clear or a filter chip) reloads the page where it was, not at the top — everywhere in the portal | — |

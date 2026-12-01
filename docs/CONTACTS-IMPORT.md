@@ -5392,3 +5392,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The tax number leaves the portal only when HR ticks it, for the people of the report; it is never shown on the page. Proposals (no performance cost): log every export of an HR list (who, when, month, with or without tax number); limit the tax-number tick to HR and the owner, without the General Manager. Not tested: with real data; against a file of ERGANI.
 
+## §594 Utilization — every source of declared manhours (GAS-CP-R97-316, v1.291.0)
+
+**Asked.** The utilization of the persons must also include the hours from service reports, timesheets and any other source that declares usage of the engineer in manhours.
+
+**Found.** `ut.php` read the timesheets only. Other declarations of actual hours per person in the portal: `fsr_lines` (service reports — engineer by name), `rs_sessions` (remote support — `engineer_id`), attended `hr_trainings`. Not usable as hours worked by a person: `sp_work_people.hours_planned` (planned), `eq_svc_hours` (free service manhours — no engineer, and they come from a service report), In / Out (presence, not work on a project).
+
+**Change.** `ut_work_hours()` returns the lines of `ut_ts_hours()` plus: service-report lines of submitted / accepted reports (kind internal; WT, TT and NC), matched to the account by full name as the accounting register does (`ut_users_by_name()`, `ut_fsr_rows()`), grouped per person, day and project — the hours above those of the timesheet of that same day and project are added (`dup` = the hours on both); remote-support sessions under the heading «Remote support». `ut_training_hours()` spreads the hours of an attended course over its working days; `ut_user()` adds them to internal time when the planning has no training entry that day. `ut_user()` returns `sources`, `dup`, `training`. `ut_fsr_unmatched()` lists the hours under names that match no account (only for those who see everybody). View: Hours by source, notice, CSV rows; texts `ut.how2`, `ut.missing_days2`.
+
+**Tests (bench, invented data).** One person: timesheet 8 + 6 h; service reports 5 h (same day and project as the 8 h → 0 added), 9 h (against 6 h → 3 added, awaiting approval), 6 h WT + 2 h TT on another day → 8; remote support 2 h; training 4 h. Result: projects 27 h (timesheets 14, service reports 11, remote support 2), on both 11 h, internal 4 h, pending 3 h. Second person: 4 h NC from a service report. Name in other letter case matched. Unknown name: 3 h in the notice, in nobody's hours; notice not shown to an ordinary user.
+
+**Security.** Read only; same visibility as before (everybody for HR, management, administrators; a manager his people; everyone himself). The notice with the unmatched names is shown only to those who see everybody. Proposal (no performance cost): choose the engineer of a service-report line from the list of accounts instead of typing the name, so hours can not be lost or given to the wrong person. Not tested: with the real reports and timesheets.
+
