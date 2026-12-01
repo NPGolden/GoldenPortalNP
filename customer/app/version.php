@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.289.0';
+const CP_VERSION = '1.289.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-312', 'version' => '1.289.1', 'date' => '2026-11-30', 'title' => 'Apps — My tools, delivery notes, wellness and reminders answered «nothing» in the Service, PM and Employee apps: the app interface did not load their modules; corrected, with a check that stops it from happening again', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-311', 'version' => '1.289.0', 'date' => '2026-11-30', 'title' => 'Equipment — annual services: service agreements per unit with offer, price and free manhours, visits due / planned / done with the next one made by itself, register, schedule and sales view for project managers and sales, notices before a service is due', 'db' => 'install/migrate_cp_r97_311_equipment_annual_service.sql', 'check' => 'r9am'],
         ['ref' => 'GAS-CP-R97-310', 'version' => '1.288.0', 'date' => '2026-11-30', 'title' => 'Personal reminders — each member of staff sets his own, up to 16 a day, with a timer or a clock time and a short text; pop-up with OK and Snooze in the portal, the same notice on his phone, and a reminders screen in the Service, PM and Employee apps', 'db' => 'install/migrate_cp_r97_310_personal_reminders.sql', 'check' => 'r9al'],
         ['ref' => 'GAS-CP-R97-309', 'version' => '1.287.1', 'date' => '2026-11-30', 'title' => 'App check for administrators — what the apps should show to a member of staff, his devices and notifications; My tools says when it could not load; a new service report reads the planning again', 'db' => null, 'check' => null],

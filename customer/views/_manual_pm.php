@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'PM app (v1.289.1): My tools now shows the equipment in your name and the tools of the projects in your care, as the web portal does.',
       'Annual services (v1.289.0): Fleet › Annual services gives you the register and the twelve-month schedule of the repeated services of the equipment — agreement, offer, next and last service, free manhours used and left. Open a unit to add an agreement, plan a visit with an engineer, mark it done or enter free manhours. You are told 30 days before a service of your agreements is due and when it is late.',
       'My reminders (v1.288.0): your own reminders with a timer or a time, in the portal (⏰ in the top bar) and in the PM app 1.0.32 under More; pop-up and phone notification with OK or Snooze. Seen only by you.',
       'Apps (v1.287.1): My tools tells you when it could not load. PM app 1.0.31.',

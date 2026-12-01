@@ -5340,3 +5340,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Golden A/S staff only (customers do not see the card or the page); writing limited to management, roles that may see financial data and project / service / technical managers; prices hidden on the server for roles without financial data, and their price fields are ignored on save; all inputs typed, limited and escaped; CSRF on every form. Proposal: none new. Not tested: on the live portal. Not included: Excel export of the register, entries in the planning board, a customer view.
 
+## §590 Apps answered «nothing» for tools, delivery notes, wellness, reminders — modules not loaded by the API (GAS-CP-R97-312, v1.289.1)
+
+**Reported.** Most users do not see their equipment and the tools charged to them in the Employee, PM and Service apps; on the web they do. Screenshot of the PM app: My tools › «Nothing is in your name».
+
+**Cause.** `customer/api/v1/bootstrap.php` loads its own list of portal modules. `ism`, `eqp`, `ptl`, `dn`, `hre`, `soc`, `wl2`, `rem` and `ft` were never in it. `PortalTools::mine()` and `PortalReminders::state()` test `function_exists()` and so answered `enabled: false`; the delivery-note and wellness calls ended in an error. This has been so since R97-280 (delivery notes), R97-291 (My tools), R97-293 (wellness) and R97-310 (reminders). The bench tests of those releases, and the page «App check» of R97-309, ran with the modules of the web portal and therefore showed data the apps never received; the conclusion of R97-309 that the cause was on the phone was wrong.
+
+**Change.** The nine modules are added to the list of the API. New `tools/check-api-modules.php`: reads every file of the API and fails when it calls a function of `customer/app/*.php` whose module is not loaded by the API (or by that file itself); it is run in the release steps next to `check-scopes.php`. The bench has a second boot (`apiboot.php`) that loads exactly the list of the API; app features are tested with it from now on.
+
+**Tests (bench, demo data, API boot).** Before: the nine modules absent, My tools `enabled: false`, reminders `enabled: false`, wellness error. After: My tools with items, hand-outs, project tools and parts; report and «bringing back» written; delivery notes waiting and answered; reminders add, snooze, delete; wellness state; planning unchanged. The check reports the nine modules on the old file and passes on the new one.
+
+**Security.** No new route and no new right: the same functions run with the same checks of the signed-in user as on the web. Proposal: run `tools/check-api-modules.php` in the deploy workflow so a release cannot go out with a missing module. Not tested: on real phones.
+
