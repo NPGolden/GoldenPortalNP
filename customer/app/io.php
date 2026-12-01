@@ -131,11 +131,102 @@ function io_decide(int $id, string $status, string $note): void {
     if (!in_array($status, ['approved', 'rejected'], true)) throw new RuntimeException(t('err.noaccess'));
     q('UPDATE io_entries SET status = ?, decided_by = ?, decided_at = UTC_TIMESTAMP(), decide_note = ? WHERE id = ?', [$status, (int)current_user()['id'], mb_substr(trim($note), 0, 300) ?: null, $id]);
 }
-function io_ot_decide(int $uid, string $day, string $status, string $note): void {
+/* ---- R97-319: accepted overtime — way of settlement, project with an overtime timesheet for approval, settlement by HR / General Manager ---- */
+const IO_SETTLE = ['pay', 'toil'];
+function io_ot2_has(): bool { static $v = null; if ($v === null) { try { $v = io_has() && (bool) one("SHOW COLUMNS FROM io_overtime LIKE 'settle'"); } catch (Throwable $e) { $v = false; } } return $v; }
+/** HR (with the owner) and the General Manager settle and see the whole register. */
+function io_ot_can_settle(): bool { return is_staff() && function_exists('hr_can') && hr_can(); }
+/** Projects the overtime can be charged to: open projects, newest first. */
+function io_ot_projects(): array { static $c = null; if ($c === null) { try { $c = all("SELECT id, project_code, name FROM projects WHERE status <> 'completed' ORDER BY project_code DESC LIMIT 800"); } catch (Throwable $e) { $c = []; } } return $c; }
+/** The project the person already booked that day on a timesheet (most hours first), or null. */
+function io_ot_ts_project(int $uid, string $day): ?array {
+    try { return one('SELECT t.project_id, MAX(l.subproject_id) AS subproject_id, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ? AND t.status <> "rejected" AND t.project_id IS NOT NULL AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL) GROUP BY t.project_id ORDER BY h DESC LIMIT 1', [$uid, $day]) ?: null; } catch (Throwable $e) { return null; }
+}
+/** An overtime timesheet of one line, submitted for approval to the project manager (else to the person's own approver). Returns its id. */
+function io_ot_make_timesheet(int $uid, string $day, int $minutes, int $pid, ?int $sid, bool $workday, string $by): int {
+    $me = one('SELECT cu.*, d.name AS discipline_name FROM customer_users cu LEFT JOIN disciplines d ON d.id = cu.discipline_id WHERE cu.id = ?', [$uid]); if (!$me || !function_exists('ts_has') || !ts_has()) throw new RuntimeException(t('err.notfound'));
+    $pm = (int) scalar('SELECT pm_user_id FROM projects WHERE id = ?', [$pid]); $mgr = function_exists('ts_manager_for') ? ts_manager_for($me) : null;
+    $appr = $pm && $pm !== $uid && scalar('SELECT COUNT(*) FROM customer_users WHERE id = ? AND is_active = 1', [$pm]) ? $pm : (int)($mgr['id'] ?? 0);
+    $h = max(0.25, min(24, round($minutes / 60 * 4) / 4)); $type = $workday ? 'overtime' : 'holiday'; $note = t('io.ot_ts_note', ['by' => $by]);
+    q('INSERT INTO timesheets (ts_no, user_id, user_name, discipline_id, discipline_name, project_id, period_start, period_end, note, h_normal, h_overtime, h_holiday, approver_id, status, submitted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,"submitted",NOW())',
+      [ts_number((string)$me['full_name']), $uid, (string)$me['full_name'], $me['discipline_id'] ?? null, $me['discipline_name'] ?? null, $pid, $day, $day, $note, 0, $type === 'overtime' ? $h : 0, $type === 'holiday' ? $h : 0, $appr ?: null]);
+    $id = (int) db()->lastInsertId();
+    q('INSERT INTO timesheet_lines (timesheet_id, work_date, subproject_id, hour_type, hours, description) VALUES (?,?,?,?,?,?)', [$id, $day, $sid, $type, $h, $note]);
+    if (function_exists('eng_has') && eng_has() && function_exists('eng_default_activity')) { try { q('UPDATE timesheet_lines SET activity = ? WHERE timesheet_id = ?', [eng_default_activity((int)($me['discipline_id'] ?? 0) ?: null, $sid), $id]); } catch (Throwable $e) {} }
+    if (function_exists('ts_event')) { try { ts_event($id, 'submitted', $note); } catch (Throwable $e) {} }
+    if (function_exists('eng_rows_reset')) eng_rows_reset(); if (function_exists('cache_bump_later')) cache_bump_later('eng');
+    if ($appr && function_exists('nf_push')) { try { nf_push([$appr], 'ts', 'ts:' . $id, t('io.ot_ts_nf', ['name' => (string)$me['full_name']]), fmt_date($day) . ' · ' . $h . ' h', url('timesheet', ['id' => $id]), (int)(current_user()['id'] ?? 0), $by); } catch (Throwable $e) {} }
+    return $id;
+}
+/**
+ * Accept or reject the overtime of a day. Accepting needs the way of settlement (pay | toil). A project is optional:
+ * when the person has a timesheet on that day the overtime takes its project; otherwise the chosen project gets an overtime timesheet for approval.
+ */
+function io_ot_decide(int $uid, string $day, string $status, string $note, string $settle = '', int $pid = 0, int $sid = 0): void {
     if (!io_can_decide($uid) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || !in_array($status, ['approved', 'rejected'], true)) throw new RuntimeException(t('err.noaccess'));
-    $s = io_day($uid, $day);
+    $s = io_day($uid, $day); $me = current_user(); $v2 = io_ot2_has(); $old = $s['ot'];
+    if ($v2 && $old && !empty($old['settled_at'])) throw new RuntimeException(t('io.ot_e_settled'));
+    if ($v2 && $status === 'approved' && !in_array($settle, IO_SETTLE, true)) throw new RuntimeException(t('io.ot_e_settle'));
+    if ($status === 'approved' && (int)$s['ot_min'] <= 0) throw new RuntimeException(t('io.ot_e_none'));
+    if ($uid === (int)$me['id']) throw new RuntimeException(t('io.ot_e_own'));   // nobody accepts his own overtime
+    $oldTs = $v2 ? (int)($old['timesheet_id'] ?? 0) : 0; $oldSt = $oldTs ? (string) scalar('SELECT status FROM timesheets WHERE id = ?', [$oldTs]) : ''; $tsKept = in_array($oldSt, ['approved', 'invoiced'], true);
+    if ($status === 'rejected' && $tsKept) throw new RuntimeException(t('io.ot_e_ts_done'));   // checked before anything is written
     q('INSERT INTO io_overtime (user_id, day, minutes, status, decided_by, decided_at, note) VALUES (?,?,?,?,?,UTC_TIMESTAMP(),?) ON DUPLICATE KEY UPDATE minutes = VALUES(minutes), status = VALUES(status), decided_by = VALUES(decided_by), decided_at = VALUES(decided_at), note = VALUES(note)',
-        [$uid, $day, (int)$s['ot_min'], $status, (int)current_user()['id'], mb_substr(trim($note), 0, 300) ?: null]);
+        [$uid, $day, (int)$s['ot_min'], $status, (int)$me['id'], mb_substr(trim($note), 0, 300) ?: null]);
+    if (!$v2) return;
+    // a timesheet made by an earlier decision is taken back while it still waits for approval
+    $tsId = null;
+    if ($oldTs && !$tsKept) { if ($oldSt !== '') { q('DELETE FROM timesheet_lines WHERE timesheet_id = ?', [$oldTs]); q('DELETE FROM timesheets WHERE id = ?', [$oldTs]); } $oldTs = 0; }
+    if ($status === 'rejected') { q('UPDATE io_overtime SET settle = NULL, project_id = NULL, subproject_id = NULL, timesheet_id = NULL WHERE user_id = ? AND day = ?', [$uid, $day]); return; }
+    $has = io_ot_ts_project($uid, $day);
+    if ($oldTs) { $tsId = $oldTs; $pid = (int) scalar('SELECT project_id FROM timesheets WHERE id = ?', [$oldTs]); $sid = (int)($old['subproject_id'] ?? 0); }   // already approved by the project manager: kept as it is
+    elseif ($has) { $pid = (int)$has['project_id']; $sid = (int)($has['subproject_id'] ?? 0); }                                                                      // the person's own timesheet of the day decides
+    elseif ($pid > 0) {
+        if (!scalar('SELECT COUNT(*) FROM projects WHERE id = ?', [$pid])) throw new RuntimeException(t('err.notfound'));
+        if ($sid && !scalar('SELECT COUNT(*) FROM subprojects WHERE id = ? AND project_id = ?', [$sid, $pid])) $sid = 0;
+        $tsId = io_ot_make_timesheet($uid, $day, (int)$s['ot_min'], $pid, $sid ?: null, (bool)$s['workday'], (string)$me['full_name']);
+    }
+    q('UPDATE io_overtime SET settle = ?, project_id = ?, subproject_id = ?, timesheet_id = ? WHERE user_id = ? AND day = ?', [$settle, $pid ?: null, $sid ?: null, $tsId, $uid, $day]);
+    if (function_exists('nf_push') && $uid !== (int)$me['id']) { try { nf_push([$uid], 'io', 'io:ot:' . $uid . ':' . $day, t('io.ot_nf', ['h' => io_hm((int)$s['ot_min']), 'd' => fmt_date($day)]), t('io.settle_' . $settle), url('inout', ['tab' => 'my']), (int)$me['id'], (string)$me['full_name']); } catch (Throwable $e) {} }
+}
+/** The overtime register: accepted lines of a period (by day), everybody for those who settle, else the given user. $state: '' all · open · settled. */
+function io_ot_register(string $from, string $to, ?int $uid = null, string $state = ''): array {
+    if (!io_ot2_has()) return []; $me = (int)(current_user()['id'] ?? 0); if ($uid === null && !io_ot_can_settle()) $uid = $me; if ($uid !== null && $uid !== $me && !io_ot_can_settle()) throw new RuntimeException(t('err.noaccess'));
+    $w = "o.status = 'approved' AND o.day BETWEEN ? AND ?"; $a = [$from, $to]; if ($uid !== null) { $w .= ' AND o.user_id = ?'; $a[] = $uid; }
+    if ($state === 'open') $w .= ' AND o.settled_at IS NULL'; elseif ($state === 'settled') $w .= ' AND o.settled_at IS NOT NULL';
+    return all("SELECT o.*, cu.full_name, d.full_name AS decided_name, sb.full_name AS settled_name, p.project_code, p.name AS project_name, sp.code AS sub_code, t.ts_no, t.status AS ts_status
+                FROM io_overtime o JOIN customer_users cu ON cu.id = o.user_id LEFT JOIN customer_users d ON d.id = o.decided_by LEFT JOIN customer_users sb ON sb.id = o.settled_by
+                LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN subprojects sp ON sp.id = o.subproject_id LEFT JOIN timesheets t ON t.id = o.timesheet_id
+                WHERE {$w} ORDER BY cu.full_name, o.day LIMIT 3000", $a);
+}
+/** Accepted overtime of a person, all time, in minutes: total, settled, open — and the open part by way of settlement. */
+function io_ot_balance(int $uid): array {
+    $b = ['total' => 0, 'settled' => 0, 'open' => 0, 'open_pay' => 0, 'open_toil' => 0]; if (!io_ot2_has()) return $b;
+    foreach (all("SELECT settle, settled_at IS NOT NULL AS done, SUM(minutes) m FROM io_overtime WHERE user_id = ? AND status = 'approved' GROUP BY settle, done", [$uid]) as $r) {
+        $m = (int)$r['m']; $b['total'] += $m; if ($r['done']) $b['settled'] += $m; else { $b['open'] += $m; $b[$r['settle'] === 'toil' ? 'open_toil' : 'open_pay'] += $m; } }
+    return $b;
+}
+/** HR / General Manager settle the ticked lines: POST ids[], how (pay | toil), ref. Or take a settlement back: undo = 1. */
+function io_ot_settle_from_post(): int {
+    if (!io_ot2_has() || !io_ot_can_settle()) throw new RuntimeException(t('err.noaccess'));
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? []))))); if (!$ids) throw new RuntimeException(t('io.ot_e_tick')); $in = implode(',', $ids); $me = (int)current_user()['id'];
+    if (!empty($_POST['undo'])) return q("UPDATE io_overtime SET settled_at = NULL, settled_by = NULL, settled_how = NULL, settled_ref = NULL WHERE id IN ($in) AND settled_at IS NOT NULL")->rowCount();
+    $how = (string)($_POST['how'] ?? '');
+    if (!empty($_POST['way'])) { if (!in_array($how, IO_SETTLE, true)) throw new RuntimeException(t('io.ot_e_settle')); return q("UPDATE io_overtime SET settle = ? WHERE id IN ($in) AND status = 'approved' AND settled_at IS NULL", [$how])->rowCount(); }   // the way of settlement of open lines is changed, nothing is settled
+    $ref = mb_substr(trim((string)($_POST['ref'] ?? '')), 0, 160); if ($ref === '') throw new RuntimeException(t('io.ot_e_ref'));
+    if ($how === 'as') return q("UPDATE io_overtime SET settled_at = UTC_TIMESTAMP(), settled_by = ?, settled_how = settle, settled_ref = ? WHERE id IN ($in) AND status = 'approved' AND settled_at IS NULL AND settle IS NOT NULL", [$me, $ref])->rowCount();
+    if (!in_array($how, IO_SETTLE, true)) throw new RuntimeException(t('io.ot_e_settle'));
+    return q("UPDATE io_overtime SET settled_at = UTC_TIMESTAMP(), settled_by = ?, settled_how = ?, settled_ref = ?, settle = COALESCE(settle, ?) WHERE id IN ($in) AND status = 'approved' AND settled_at IS NULL", [$me, $how, $ref, $how])->rowCount();
+}
+/** Excel of the register: one line per accepted overtime, one line per person. */
+function io_ot_sheets(string $from, string $to, array $rows): array {
+    $h = fn(int $m) => round($m / 60, 2); $A = []; $P = [];
+    foreach ($rows as $r) { $done = !empty($r['settled_at']);
+        $A[] = [$r['full_name'], date('d/m/Y', strtotime($r['day'])), $h((int)$r['minutes']), $r['settle'] ? t('io.settle_' . $r['settle']) : '', trim((string)$r['project_code'] . ' ' . (string)$r['sub_code']), (string)$r['ts_no'], $r['ts_status'] ? t('ts.st_' . $r['ts_status']) : '', (string)$r['decided_name'], (string)$r['note'], $done ? t('io.settle_' . ($r['settled_how'] ?: $r['settle'])) : '', $done ? (string)$r['settled_ref'] : '', $done ? io_fmt_utc($r['settled_at']) : '', (string)$r['settled_name']];
+        $k = (string)$r['full_name']; $P[$k] = $P[$k] ?? [0, 0, 0, 0]; $P[$k][0] += (int)$r['minutes']; if ($done) $P[$k][1] += (int)$r['minutes']; else $P[$k][$r['settle'] === 'toil' ? 3 : 2] += (int)$r['minutes']; }
+    $B = []; foreach ($P as $n => $x) $B[] = [$n, $h($x[0]), $h($x[1]), $h($x[2]), $h($x[3])];
+    return [['name' => t('io.otr_sheet_lines'), 'first' => true, 'header' => [t('io.th_person'), t('th.date'), t('io.otr_hours'), t('io.otr_settle'), t('ut.project'), t('io.otr_ts'), t('io.otr_ts_status'), t('io.otr_by'), t('pl.note'), t('io.otr_settled'), t('io.otr_ref'), t('io.otr_settled_at'), t('io.otr_settled_by')], 'rows' => $A, 'widths' => [28, 12, 9, 16, 18, 18, 14, 24, 36, 16, 26, 18, 24]],
+            ['name' => t('io.otr_sheet_people'), 'header' => [t('io.th_person'), t('io.otr_hours'), t('io.otr_settled'), t('io.otr_open_pay'), t('io.otr_open_toil')], 'rows' => $B, 'widths' => [28, 12, 12, 16, 16]]];
 }
 function io_site_save(array $in): void {
     if (!io_sites_can()) throw new RuntimeException(t('err.noaccess'));
@@ -165,7 +256,7 @@ function io_entries(array $f, int $limit = 400): array {
 /** Hours booked by the person for a day: timesheet (all, and overtime + holiday) and service reports (working time). */
 function io_booked(int $uid, string $day): array {
     $ts = ['all' => null, 'ot' => 0.0]; $fsr = null;
-    try { foreach (all('SELECT l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ? GROUP BY l.hour_type', [$uid, $day]) as $r) { $ts['all'] = ($ts['all'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $ts['ot'] += (float)$r['h']; } } catch (Throwable $e) {}
+    try { foreach (all('SELECT l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ?' . (function_exists('io_ot2_has') && io_ot2_has() ? ' AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL)' : '') . ' GROUP BY l.hour_type', [$uid, $day]) as $r)   /* R97-319: the overtime timesheet made from In / Out is not a second declaration of the day */ { $ts['all'] = ($ts['all'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $ts['ot'] += (float)$r['h']; } } catch (Throwable $e) {}
     try { $v = scalar("SELECT SUM(l.hours) FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.created_by = ? AND r.report_date = ? AND l.time_type = 'WT'", [$uid, $day]); $fsr = $v === null ? null : (float)$v; } catch (Throwable $e) {}
     return ['ts' => $ts['all'], 'ts_ot' => $ts['ot'], 'fsr' => $fsr];
 }
@@ -326,5 +417,6 @@ function io_api_me(int $uid): array {
     return ['enabled' => io_has(), 'consent' => ['accepted' => io_consent_ok($uid), 'version' => IO_CONSENT_VER, 'at' => $c ? gmdate('c', strtotime($c['accepted_at'] . ' UTC')) : null, 'title' => t('io.c_title'), 'text' => t('io.c_text'), 'accept' => t('io.c_accept')], 'state' => $st['state'], 'since' => $st['last'] ? gmdate('c', strtotime($st['last']['at_utc'] . ' UTC')) : null,
         'schedule' => ['workday' => (bool)$d['workday'], 'start' => !empty($d['rule']['start_time']) ? substr((string)$d['rule']['start_time'], 0, 5) : null, 'end' => !empty($d['rule']['end_time']) ? substr((string)$d['rule']['end_time'], 0, 5) : null, 'tolerance_min' => io_tol()],
         'sites' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name'], 'lat' => (float)$s['lat'], 'lng' => (float)$s['lng'], 'radius_m' => (int)$s['radius_m']], io_sites()),
+        'overtime' => (function () use ($uid) { $b = io_ot_balance($uid); return ['accepted_min' => $b['total'], 'settled_min' => $b['settled'], 'open_min' => $b['open'], 'open_pay_min' => $b['open_pay'], 'open_toil_min' => $b['open_toil']]; })(),   // R97-319
         'entries' => array_map('io_row_api', $rows)];
 }

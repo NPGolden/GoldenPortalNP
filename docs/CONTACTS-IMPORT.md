@@ -5428,3 +5428,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** New action for HR only (restricted list), CSRF and confirmation as the other forms; every change in the change log. No new proposal in this revision. Not done: no stored data was changed by the release — who returns to automatic is decided by HR in the list. Not tested: with the live data.
 
+## §597 In / Out — accepted overtime: settlement, project timesheet, register (GAS-CP-R97-319, v1.292.0)
+
+**Asked.** How is approved overtime registered to the employee for settlement, how is it processed, and can it be assigned to a project when it has no timesheet. Decisions: settlement paid or time off, chosen by the approver; an overtime timesheet for the project manager to approve; settled by HR and the General Manager.
+
+**Before.** `io_overtime` kept day, minutes, status, approver and note; nothing followed.
+
+**Change.** Migration `migrate_cp_r97_319_io_overtime_settlement.sql` (key r9an): `io_overtime` + `settle`, `project_id`, `subproject_id`, `timesheet_id`, `settled_at`, `settled_by`, `settled_how`, `settled_ref`. `app/io.php`: `io_ot_decide()` takes settlement and project; `io_ot_ts_project()` (project of the person s timesheet of the day), `io_ot_make_timesheet()` (one line, hour type overtime, or holiday on a non-working day, quarter hours, status submitted, approver = project manager, else `ts_manager_for()`; notification to the approver), `io_ot_register()`, `io_ot_balance()`, `io_ot_settle_from_post()` (settle · change way · undo), `io_ot_sheets()`; `io_ot_can_settle()` = `hr_can()`. A timesheet made by an earlier decision is removed while it waits for approval and kept once approved. `io_booked()` leaves these timesheets out of the cross-check. View `inout.php`: settlement select and project field (datalist of open projects) on the Overtime tab, tab «Overtime register», card «My accepted overtime». Action `io_ot_settle` in the restricted list. API `GET /me/inout` carries `overtime` (minutes accepted, settled, open); the app screens are not changed.
+
+**Tests (bench, invented data).** Accept without settlement refused; accept paid with project: timesheet submitted, 3 h overtime, approver the project manager; accept again as time off: timesheet remade, one only; day with own timesheet: its project taken, no timesheet made; no project; balance; settle without reference refused; change way; settle as chosen; decide after settlement refused; undo; reject with approved timesheet refused and nothing changed; reject; own overtime refused; a user outside HR refused for settle and for the register of others, sees his own; Excel read back.
+
+**Security.** Settlement is for HR, owner and General Manager; the register of others likewise; a person sees only his own lines. New rule: nobody accepts his own overtime (before, a project manager could). Hours only — no amounts. Proposal (no performance cost): a second person for «Take the settlement back». Not tested: live data; the timesheet through accounting report and invoice.
+
