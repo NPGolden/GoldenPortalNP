@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'HR (v1.290.1): the monthly status of leaves of HR now lists every absence day by day, hour leaves and strikes included; nothing changes in your approvals.',
       'HR (v1.290.0): HR now has a monthly status of leaves per person with the supporting documents; nothing changes in the leave requests you approve.',
       'Filters (v1.289.2): after you apply a filter the page stays where you were instead of jumping to the top.',
       'PM app (v1.289.1): My tools now shows the equipment in your name and the tools of the projects in your care, as the web portal does.',

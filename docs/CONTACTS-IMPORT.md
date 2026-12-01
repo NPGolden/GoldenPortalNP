@@ -5378,3 +5378,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Read only; no new route. The page and the workbook carry reasons of absence, which may be medical: the same people see them as on HR requests. Proposals (no performance cost): (1) keep a line in a log whenever an HR list is exported to Excel (who, when, which month); (2) decide whether the General Manager should see the reason column, or only HR. Not tested: with the real personnel and leave data.
 
+## §593 HR — monthly status of leaves ready for the declarations to ERGANI (GAS-CP-R97-315, v1.290.1)
+
+**Asked.** Include all, strikes and hour leaves too, so the status is ready to submit to ERGANI.
+
+**Found.** Strikes and hour leaves were already in the report when registered (as a request or on the planning), but the file lacked what a declaration needs: the day-by-day lines, the times of hour leaves and an identification of the employee.
+
+**Change.** `hr_lvm_report()` adds per entry `kind`, `tf` / `tt` (times of hour leaves), `cal` (calendar days inside the month), `dates` (working days of the person inside the month; an hour entry is its first day), `emp`, `name_el`, `jur`; new parameter `$jur`. An hour request no longer hides a planning entry of the same day. `hr_lvm_sheets()` writes three sheets — per person, per leave, per day — each starting with employee code, name, Greek name; with `$afm` the tax number is read by `hr_lvm_afm()` for the people of the report only and added as a column. View: filter Country, tick «Tax number (ΑΦΜ) in the Excel file» (off by default), times under the hours in Table 2.
+
+**Limits.** The workbook is a working list; it is not an upload file in a format of ERGANI, which was not available. Sick leave is listed on working days; its calendar days are in the sheet per leave. Half days show 0.5 on their day.
+
+**Tests (bench, invented data).** Strike of one day in all three sheets; hour leave 2 h with 15:00–17:00; leave over two months: 2 working days and 4 calendar days in the first month; planning entry day by day; tax-number column present only when asked; Country = Italy gives an empty list for staff of Greece; non-HR refused.
+
+**Security.** The tax number leaves the portal only when HR ticks it, for the people of the report; it is never shown on the page. Proposals (no performance cost): log every export of an HR list (who, when, month, with or without tax number); limit the tax-number tick to HR and the owner, without the General Manager. Not tested: with real data; against a file of ERGANI.
+
