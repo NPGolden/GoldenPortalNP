@@ -17,4 +17,5 @@ try { $out += pn_tick(); } catch (Throwable $e) { $out['pn_err'] = substr($e->ge
 try { if (function_exists('prq_reserve_daily') && ($rv = prq_reserve_daily()) !== null) $out['rsv'] = $rv; } catch (Throwable $e) { $out['rsv_err'] = substr($e->getMessage(), 0, 80); }   // R97-214
 try { if (function_exists('sec_pubtest_daily') && ($pt = sec_pubtest_daily()) !== null) $out['pubtest'] = $pt; } catch (Throwable $e) { $out['pubtest_err'] = substr($e->getMessage(), 0, 80); }   // R97-258
 try { if (function_exists('fsr_sn_daily') && ($sn = fsr_sn_daily()) !== null) $out['fsr_sn'] = $sn; } catch (Throwable $e) { $out['fsr_sn_err'] = substr($e->getMessage(), 0, 80); }   // R97-225
+try { if (function_exists('sbp_ai_tick') && ($ai = sbp_ai_tick())) $out['sbp_ai'] = $ai; } catch (Throwable $e) { $out['sbp_ai_err'] = substr($e->getMessage(), 0, 80); }   // R97-332: price estimates that could not run after the page
 echo date('c') . ' tick ' . json_encode($out) . "\n";

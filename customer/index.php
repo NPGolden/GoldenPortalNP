@@ -341,7 +341,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'sbp_request': { require_staff(); $bid = (int)($_POST['id'] ?? 0); sbp_request($bid, (string)($_POST['note'] ?? '')); flash('good', t('sbp.sent')); redirect('system_budget', ['id' => $bid, '_r' => uniqid()]); }
             case 'sbp_recall': { require_staff(); $bid = (int)($_POST['id'] ?? 0); sbp_recall($bid); flash('good', t('sbp.recalled')); redirect('system_budget', ['id' => $bid, '_r' => uniqid()]); }
             case 'sbp_use_alt': { require_staff(); $bid = (int)($_POST['id'] ?? 0); sbp_use_alt($bid, (int)($_POST['part'] ?? 0)); flash('good', t('sbp.alt_used')); redirect('system_budget', ['id' => $bid, '_r' => uniqid()], '#procurement'); }
-            case 'sbp_ai': { require_staff(); $bid = (int)($_POST['id'] ?? 0); $r = sbp_ai_estimate($bid); flash('good', t('sbp.ai_done', ['n' => $r['done'], 'm' => $r['asked'], 's' => $r['searches']]) . ($r['left'] ? ' ' . t('sbp.ai_left', ['n' => $r['left']]) : '')); redirect('system_budget_proc', ['id' => $bid, '_r' => uniqid()]); }   // R97-331
+            case 'sbp_ai': {   // R97-331 · R97-332: answered at once; the research runs after the page (or in the clock job), the page asks for the state
+                require_staff(); $bid = (int)($_POST['id'] ?? 0); sbp_ai_start($bid);
+                header('Location: ' . url('system_budget_proc', ['id' => $bid, '_r' => uniqid()]) . '#sbp-ai');
+                if (function_exists('nf_can_detach') && nf_can_detach()) { if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); if (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); else litespeed_finish_request(); ignore_user_abort(true); @set_time_limit(240); sbp_ai_work($bid); }
+                exit;
+            }
             case 'sbp_save': { require_staff(); $bid = (int)($_POST['id'] ?? 0); $n = sbp_save($bid, !empty($_POST['return'])); if (!empty($_POST['return'])) { sbp_return($bid, (string)($_POST['note'] ?? '')); flash('good', t('sbp.returned', ['n' => $n])); redirect('system_budgets_proc', ['_r' => uniqid()]); } flash('good', t('sbp.saved', ['n' => $n])); redirect('system_budget_proc', ['id' => $bid, '_r' => uniqid()]); }
             case 'sbp_required': { require_staff(); if (!sb_can_reopen()) throw new RuntimeException(t('err.noaccess')); cp_setting_set('sb_proc_required', !empty($_POST['on']) ? '1' : '0'); flash('good', t('sbc.saved')); redirect('system_budget_checks', ['_r' => uniqid()], '#settings'); }
             // R97-048 consistency checks

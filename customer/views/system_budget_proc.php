@@ -4,9 +4,10 @@
 require __DIR__ . '/_layout.php';
 $u = sbp_require(); $id = (int)($_GET['id'] ?? 0); $B = sbp_get($id);
 if (!$B) { http_response_code(404); layout_head(t('err.notfound'), 'system_budgets_proc'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
+if (isset($_GET['aijob'])) { $j_ = function_exists('sbp_ai_job') ? sbp_ai_job($id) : null; header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['state' => (string)($j_['state'] ?? 'none')]); exit; }   // R97-332: the page asks for the state of the run
 $st = sbp_state($B); $ed = $st === 'requested' && in_array($B['status'], ['draft', 'working'], true); $ro = $ed ? '' : ' readonly'; $self = url('system_budget_proc', ['id' => $id]); $cur = (string)$B['currency'];
 $n2 = fn($v) => $v !== null && (float)$v > 0 ? number_format((float)$v, 2, ',', '.') : ''; $w1 = fn($v) => $v !== null && (float)$v > 0 ? sbp_weeks((float)$v) : '';
-$aiOn = $ed && function_exists('sbp_ai_can') && sbp_ai_can(); $est = function_exists('sbp_estimates') ? sbp_estimates($id) : []; $nOpen = count(sbp_open_lines($B));   // R97-331: price estimates by the assistant
+$aiOn = $ed && function_exists('sbp_ai_can') && sbp_ai_can(); $est = function_exists('sbp_estimates') ? sbp_estimates($id) : []; $nOpen = count(sbp_open_lines($B)); $job = function_exists('sbp_ai_job') ? sbp_ai_job($id) : null; $busy = $job && in_array($job['state'], ['queued', 'running'], true);   // R97-331: price estimates by the assistant
 layout_head($B['sb_no'] . ' · ' . t('sbp.q_title'), 'system_budgets_proc');
 ?>
 <p class="eyebrow"><a href="<?= url('system_budgets_proc') ?>"><?= tt('sbp.q_title') ?></a> › <?= e($B['sb_no'] . ' R' . (int)$B['revision']) ?></p>
@@ -17,8 +18,11 @@ layout_head($B['sb_no'] . ' · ' . t('sbp.q_title'), 'system_budgets_proc');
 <div class="card" id="sbp-ai">
   <div class="card-head"><h2>✨ <?= tt('sbp.ai_title') ?></h2><span class="hint"><?= e(t('sbp.ai_count', ['n' => $nOpen, 'e' => count($est)])) ?></span></div>
   <p class="hint"><?= e(t('sbp.ai_hint', ['n' => SBP_AI_MAX])) ?></p>
+  <?php if ($busy): ?><p class="flash flash--info" data-sbp-ai-wait="<?= e($self . '&aijob=1') ?>">⏳ <?= e(t('sbp.ai_working', ['u' => (string)($job['name'] ?? ''), 't' => date('H:i', (int)$job['at'])])) ?></p>
+  <?php elseif ($job && $job['state'] === 'done'): ?><p class="flash flash--good"><?= e(t('sbp.ai_done', ['n' => (int)($job['done'] ?? 0), 'm' => (int)($job['asked'] ?? 0), 's' => (int)($job['searches'] ?? 0)])) ?><?= !empty($job['left']) ? ' ' . e(t('sbp.ai_left', ['n' => (int)$job['left']])) : '' ?> <span class="hint"><?= e((string)($job['name'] ?? '') . ' · ' . fmt_datetime(date('Y-m-d H:i:s', (int)$job['at']))) ?></span></p>
+  <?php elseif ($job && $job['state'] === 'error'): ?><p class="flash flash--bad"><?= e(t('sbp.ai_failed', ['m' => (string)($job['msg'] ?? '')])) ?> <span class="hint"><?= e(fmt_datetime(date('Y-m-d H:i:s', (int)$job['at']))) ?></span></p><?php endif; ?>
   <div class="btn-row">
-    <?php if ($aiOn && $nOpen): ?><form method="post" action="<?= $self ?>#sbp-ai" class="inline" data-lock data-busy="<?= tt('sbp.ai_busy') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="sbp_ai"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn btn--gold btn--sm" type="submit">✨ <?= tt('sbp.ai_btn') ?></button></form><?php endif; ?>
+    <?php if ($aiOn && $nOpen && !$busy): ?><form method="post" action="<?= $self ?>#sbp-ai" class="inline" data-lock data-busy="<?= tt('sbp.ai_busy') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="sbp_ai"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn btn--gold btn--sm" type="submit">✨ <?= tt('sbp.ai_btn') ?></button></form><?php endif; ?>
     <?php if ($est): ?><button class="btn btn--ghost btn--sm" type="button" data-sbp-use-all>⤵ <?= tt('sbp.ai_use_all') ?></button><?php endif; ?>
   </div>
 </div>

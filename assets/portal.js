@@ -739,3 +739,12 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
     a.textContent = a.textContent.replace(/\s*\(\d+\)$/, '') + ' (' + n + ')';
   });
 })();
+
+/* R97-332: while the assistant researches prices the page asks for the state every six seconds and refreshes itself when the run has ended. */
+(function () {
+  var w = document.querySelector('[data-sbp-ai-wait]'); if (!w || !window.fetch) return; var url = w.getAttribute('data-sbp-ai-wait'), n = 0;
+  var t = setInterval(function () {
+    if (++n > 150) { clearInterval(t); return; }
+    fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.state !== 'queued' && j.state !== 'running') { clearInterval(t); location.replace(location.href.split('#')[0].replace(/([?&])_r=[^&]*/, '$1_r=' + Date.now()) + '#sbp-ai'); } }).catch(function () {});
+  }, 6000);
+})();

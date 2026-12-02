@@ -129,12 +129,48 @@ function sbp_ai_system(string $cur): string {
          . "Answer ONLY a JSON object: {\"lines\": [{\"line\": <number as given>, \"unit_price\": <number or null>, \"lead_weeks\": <number or null>, \"seller\": \"\", \"url\": \"\", \"basis\": \"found|similar|estimate\", \"confidence\": <0-100>, \"note\": \"<max 200 characters>\"}], \"summary\": \"<2 sentences>\"}. One object per line given, in the same order.";
 }
 /** Ask the assistant for the lines that have no procurement price yet (up to SBP_AI_MAX; lines without an estimate first). Nothing is priced: the estimates are stored beside the lines. Returns [asked, estimated, searches]. */
-function sbp_ai_estimate(int $id): array {
+function sbp_ai_estimate(int $id): array { $B = sbp_ai_check($id); $u = current_user(); return sbp_ai_run($id, (int)$u['id'], (string)$u['full_name'], array_filter(array_map('intval', (array)($_POST['parts'] ?? [])))); }
+/** May this person ask for estimates on this budget now? Returns the budget, or throws with the reason. */
+function sbp_ai_check(int $id): array {
     if (!sbp_ai_can()) throw new RuntimeException(t('err.noaccess')); $B = sbp_get($id); if (!$B) throw new RuntimeException(t('err.notfound'));
     if (sbp_state($B) !== 'requested' || !in_array($B['status'], ['draft', 'working'], true)) throw new RuntimeException(t('sbp.not_there'));
-    $u = current_user(); $uid = (int)$u['id']; if (!ai_rate_ok($uid)) throw new RuntimeException(t('ai.rate')); if (ai_cap() > 0 && ai_month_cost() >= ai_cap()) throw new RuntimeException(t('ai.cap_hit'));
+    if (!ai_rate_ok((int)current_user()['id'])) throw new RuntimeException(t('ai.rate')); if (ai_cap() > 0 && ai_month_cost() >= ai_cap()) throw new RuntimeException(t('ai.cap_hit'));
+    if (!sbp_open_lines($B)) throw new RuntimeException(t('sbp.ai_none'));
+    return $B;
+}
+/* R97-332: the research takes minutes — longer than the website firewall and the hosting keep a page waiting. The request is therefore answered at once and the
+ * research runs afterwards: after the page when the server can detach, otherwise in the clock job (every five minutes). The page asks for the state and refreshes itself. */
+const SBP_AI_STALE = 420;   // seconds after which a run that never reported back is taken as failed
+function sbp_ai_job(int $id): ?array { $j = json_decode((string)(cp_setting('sbp_ai_' . $id) ?? ''), true); if (!is_array($j) || empty($j['state'])) return null; if (in_array($j['state'], ['queued', 'running'], true) && time() - (int)($j['at'] ?? 0) > SBP_AI_STALE + ($j['state'] === 'queued' ? 600 : 0)) { $j['state'] = 'error'; $j['msg'] = 'no answer in time'; } return $j; }
+function sbp_ai_job_set(int $id, ?array $j): void { cp_setting_set('sbp_ai_' . $id, $j ? json_encode($j, JSON_UNESCAPED_UNICODE) : null); }
+function sbp_ai_busy(int $id): bool { $j = sbp_ai_job($id); return $j && in_array($j['state'], ['queued', 'running'], true); }
+/** The person presses the button: checks, then the run is queued. */
+function sbp_ai_start(int $id): void {
+    sbp_ai_check($id); if (sbp_ai_busy($id)) throw new RuntimeException(t('sbp.ai_running')); $u = current_user();
+    sbp_ai_job_set($id, ['state' => 'queued', 'uid' => (int)$u['id'], 'name' => (string)$u['full_name'], 'at' => time(), 'parts' => array_values(array_filter(array_map('intval', (array)($_POST['parts'] ?? []))))]);
+}
+/** Do a queued run and keep its outcome for the page. Never throws. */
+function sbp_ai_work(int $id): void {
+    $j = sbp_ai_job($id); if (!$j || $j['state'] !== 'queued') return; $j['state'] = 'running'; $j['at'] = time(); sbp_ai_job_set($id, $j);
+    try { $r = sbp_ai_run($id, (int)$j['uid'], (string)$j['name'], (array)($j['parts'] ?? [])); $j = ['state' => 'done', 'at' => time(), 'name' => $j['name']] + $r; }
+    catch (Throwable $e) { $j = ['state' => 'error', 'at' => time(), 'name' => $j['name'], 'msg' => mb_substr(html_entity_decode($e->getMessage()), 0, 300)]; }
+    try { if (function_exists('db_revive') && !db()->inTransaction()) db_revive(); } catch (Throwable $e) {}
+    sbp_ai_job_set($id, $j);
+}
+/** The clock job: runs that could not detach from the page. One per tick, so that a tick stays short. */
+function sbp_ai_tick(): int {
+    if (!sbp_est_has()) return 0; $n = 0;
+    foreach (all("SELECT k FROM cp_settings WHERE k LIKE 'sbp\\_ai\\_%' AND v LIKE '%\"state\":\"queued\"%' LIMIT 5") as $r) { $id = (int) substr((string)$r['k'], 7); $j = sbp_ai_job($id); if (!$id || !$j || $j['state'] !== 'queued' || time() - (int)$j['at'] < 20) continue; @set_time_limit(240); sbp_ai_work($id); $n++; break; }
+    return $n;
+}
+/** The research itself for one budget, on behalf of a person (checked when the run was asked). Returns [asked, done, searches, left]. */
+function sbp_ai_run(int $id, int $uid, string $uname, array $only = []): array {
+    if (!sbp_est_has() || !function_exists('ai_has') || !ai_has() || ai_setting('ai_enabled', '0') !== '1' || ai_key() === '') throw new RuntimeException(t('err.noaccess'));
+    $B = sbp_get($id); if (!$B) throw new RuntimeException(t('err.notfound'));
+    if (sbp_state($B) !== 'requested' || !in_array($B['status'], ['draft', 'working'], true)) throw new RuntimeException(t('sbp.not_there'));
+    $u = ['id' => $uid, 'full_name' => $uname];
     $have = sbp_estimates($id); $open = sbp_open_lines($B); usort($open, fn($a, $b) => (int)isset($have[(int)$a['id']]) <=> (int)isset($have[(int)$b['id']]));
-    $only = array_filter(array_map('intval', (array)($_POST['parts'] ?? []))); if ($only) $open = array_values(array_filter($open, fn($p) => in_array((int)$p['id'], $only, true)));
+    $only = array_filter(array_map('intval', $only)); if ($only) $open = array_values(array_filter($open, fn($p) => in_array((int)$p['id'], $only, true)));
     $open = array_slice($open, 0, SBP_AI_MAX); if (!$open) throw new RuntimeException(t('sbp.ai_none'));
     $cur = preg_match('/^[A-Z]{3}$/', (string)$B['currency']) ? (string)$B['currency'] : 'EUR'; $cl = fn($s, int $n) => mb_substr(trim((string) preg_replace('/[\x00-\x1F<>]+/u', ' ', (string)$s)), 0, $n);
     $txt = "<lines>\n"; $map = [];
@@ -167,6 +203,6 @@ function sbp_ai_estimate(int $id): array {
         if ($price === null && $note === '') continue;
         q('REPLACE INTO sb_part_est (part_id, budget_id, unit_price, currency, lead_weeks, seller, url, basis, confidence, note, user_id, user_name, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW())', [$pid, $id, $price, $cur, $lead, $seller ?: null, $url ?: null, $basis, $conf, $note ?: null, $uid, mb_substr((string)$u['full_name'], 0, 120)]); $n++;
     }
-    sb_event($id, 'ai_estimate', $n . '/' . count($open));
+    try { q('INSERT INTO sb_events (budget_id, user_id, kind, note) VALUES (?,?,?,?)', [$id, $uid ?: null, 'ai_estimate', $n . '/' . count($open)]); } catch (Throwable $e) {}   // written for the person who asked — the run may be in the clock job
     return ['asked' => count($open), 'done' => $n, 'searches' => $searches, 'left' => max(0, count(sbp_open_lines($B)) - count($open))];
 }
