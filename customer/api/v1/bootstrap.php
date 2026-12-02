@@ -18,7 +18,7 @@ function api_app(): string { $a = strtolower(trim((string)($_SERVER['HTTP_X_APP'
 $_SERVER['REQUEST_METHOD'] = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 ini_set('session.use_cookies', '0'); ini_set('session.use_only_cookies', '0'); ini_set('session.cache_limiter', '');
 
-foreach (['db', 'cache', 'i18n', 'helpers', 'auth', 'pi', 'col', 'totp', 'pm', 'pm_actions', 'inv', 'sn', 'prq', 'bom', 'po', 'si', 'fsr', 'isr', 'br', 'tm', 'pl', 'eq', 'fd', 'iss', 'rc', 'flt', 'vm', 'rs', 'wf', 'mn', 'rt', 'acc', 'kpi', 'sales', 'pd', 'num', 'pi', 'cf', 'eng', 'ai', 'mt', 'bg', 'wp', 'rl', 'ob', 'et', 'em', 'jo', 'oa', 'ts', 'version', 'tk', 'vh', 'of', 'wk', 'pipe', 'avatar', 'theme', 'ct', 'export', 'nf', 'iv', 'ar', 'rp', 'kb', 'lic', 'td', 'fk', 'wc', 'hr', 'hr2', 'hr3', 'hr4', 'hr5', 'hr6', 'pk', 'sgn', 'mailer', 'dl', 'io', 'wl', 'pn', 'sv', 'apr', 'ism', 'isd', 'eqp', 'ptl', 'dn', 'hre', 'soc', 'wl2', 'rem', 'ft'] as $m) {   // R97-312: the modules behind My tools, delivery notes, wellness and reminders were never loaded here — the apps answered «nothing» while the web showed everything   // R97-233: mailer — without it every e-mail asked for from an app answered «outgoing e-mail is not set up»   // R97-200: wl + pn so that notifications raised through the apps also reach the phones; sv = versions in the stores
+foreach (['db', 'cache', 'i18n', 'helpers', 'auth', 'pi', 'col', 'totp', 'pm', 'pm_actions', 'inv', 'sn', 'prq', 'bom', 'po', 'si', 'fsr', 'isr', 'br', 'tm', 'pl', 'eq', 'fd', 'iss', 'rc', 'flt', 'vm', 'rs', 'wf', 'mn', 'rt', 'acc', 'kpi', 'sales', 'pd', 'num', 'pi', 'cf', 'eng', 'ai', 'mt', 'bg', 'wp', 'rl', 'ob', 'et', 'em', 'jo', 'oa', 'ts', 'version', 'tk', 'vh', 'of', 'wk', 'pipe', 'avatar', 'theme', 'ct', 'export', 'nf', 'iv', 'ar', 'rp', 'kb', 'lic', 'td', 'fk', 'wc', 'hr', 'hr2', 'hr3', 'hr4', 'hr5', 'hr6', 'pk', 'sgn', 'mailer', 'dl', 'io', 'wl', 'pn', 'sv', 'apr', 'ism', 'isd', 'itk', 'eqp', 'ptl', 'dn', 'hre', 'soc', 'wl2', 'rem', 'ft'] as $m) {   // R97-312: the modules behind My tools, delivery notes, wellness and reminders were never loaded here — the apps answered «nothing» while the web showed everything   // R97-233: mailer — without it every e-mail asked for from an app answered «outgoing e-mail is not set up»   // R97-200: wl + pn so that notifications raised through the apps also reach the phones; sv = versions in the stores
     $f = CP_ROOT . '/app/' . $m . '.php'; if (is_file($f)) require_once $f;
 }
 date_default_timezone_set(tz_app());
@@ -51,7 +51,8 @@ function api_act_as(int $uid): array {
     if (api_app() === 'customer') { if (($u['role'] ?? 'customer') !== 'customer' || empty($u['customer_id'])) throw new ApiException(403, 'Customer account required'); }   // R68-001: the customer app is for owner accounts only
     else {
         if (!in_array($u['role'] ?? '', ['staff', 'admin'], true)) throw new ApiException(403, 'Staff account required');
-        if (!in_array(api_app(), ['hr', 'employee'], true) && function_exists('hr_only') && hr_only()) throw new ApiException(403, 'HR accounts use the web portal');   // R51 HR scope: no app access except Golden HR (R74-001)
+        if (!in_array(api_app(), ['hr', 'employee'], true) && function_exists('hr_only') && hr_only()) throw new ApiException(403, 'HR accounts use the web portal');
+        if (api_app() !== 'employee' && function_exists('it_only') && it_only()) throw new ApiException(403, 'IT department accounts use the Golden Employee app and the web portal');   // R97-328: no projects, tickets or offers through the other apps   // R51 HR scope: no app access except Golden HR (R74-001)
     }
     $loc = (string)($_SERVER['HTTP_X_LANG'] ?? $u['locale'] ?? 'en'); locale(locale_valid($loc) ? $loc : 'en');
     return $u;

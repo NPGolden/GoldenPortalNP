@@ -31,6 +31,8 @@ function tk_priority_pill(string $p): string {
 /** Vessel scope: customers only their own fleet. */
 function tk_scope(): array { return is_staff() ? ['1 = 1', []] : ['v.customer_id = ?', [(int)current_user()['customer_id']]]; }
 
+/** R97-328: the pages of the service tickets show only tickets without a department — IT tickets have their own page and rule (app/itk.php). */
+function tk_dept_sql(string $a = 't'): string { return function_exists('itk_has') && itk_has() ? " AND {$a}.dept = ''" : ''; }
 function tk_event(int $id, string $event, ?string $note = null): void {
     $u = current_user();
     q('INSERT INTO ticket_events (ticket_id, event, user_id, user_name, note, ip) VALUES (?,?,?,?,?,?)', [$id, $event, (int)($u['id'] ?? 0) ?: null, $u['full_name'] ?? null, $note, tk_ip()]);
@@ -42,7 +44,7 @@ function tk_load(int $id): ?array {
                      vs.abbr AS system_abbr, vs.name AS system_name, a.full_name AS assignee
               FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id LEFT JOIN customers c ON c.id = v.customer_id
               LEFT JOIN projects p ON p.id = t.project_id LEFT JOIN subprojects s ON s.id = t.subproject_id LEFT JOIN vessel_systems vs ON vs.id = t.system_id
-              LEFT JOIN customer_users a ON a.id = t.assigned_to WHERE t.id = ? AND {$scope}", $args);
+              LEFT JOIN customer_users a ON a.id = t.assigned_to WHERE t.id = ? AND {$scope}" . tk_dept_sql(), $args);
     if (!$t) return null;
     $vis = is_staff() ? '' : " AND visibility = 'external'";
     $t['comments'] = all("SELECT * FROM ticket_comments WHERE ticket_id = ?{$vis} ORDER BY id", [$id]);
@@ -54,7 +56,7 @@ function tk_load(int $id): ?array {
 }
 function tk_list(array $f = []): array {
     if (!tk_has()) return [];
-    [$scope, $args] = tk_scope(); $w = [$scope];
+    [$scope, $args] = tk_scope(); $w = [$scope . tk_dept_sql()];
     foreach (['vessel' => 't.vessel_id', 'project' => 't.project_id', 'assigned' => 't.assigned_to', 'customer' => 'v.customer_id'] as $k => $col) if (!empty($f[$k])) { $w[] = "{$col} = ?"; $args[] = (int)$f[$k]; }
     if (!empty($f['status'])) { if ($f['status'] === 'open_all') $w[] = "t.status IN ('open','in_progress','waiting_customer')"; elseif (in_array($f['status'], tk_statuses(), true)) { $w[] = 't.status = ?'; $args[] = $f['status']; } }
     if (!empty($f['priority']) && array_key_exists($f['priority'], tk_priorities())) { $w[] = 't.priority = ?'; $args[] = $f['priority']; }
@@ -79,7 +81,7 @@ function tk_attention(): array {
 /** $af: 'from' / 'to' (Y-m-d) limit the two activity tables (per staff, per customer) to tickets raised in the window; the KPIs stay global. */
 function tk_summary(array $af = []): array {
     [$scope, $args] = tk_scope();
-    $rows = all("SELECT t.*, v.name AS vessel, COALESCE(v.customer_id, t.customer_id) AS customer_id, c.name AS customer_name FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id LEFT JOIN customers c ON c.id = COALESCE(v.customer_id, t.customer_id) WHERE {$scope}", $args);   // the vessel's current owner, not the owner at the time the ticket was raised
+    $rows = all("SELECT t.*, v.name AS vessel, COALESCE(v.customer_id, t.customer_id) AS customer_id, c.name AS customer_name FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id LEFT JOIN customers c ON c.id = COALESCE(v.customer_id, t.customer_id) WHERE {$scope}" . tk_dept_sql(), $args);   // the vessel's current owner, not the owner at the time the ticket was raised
     $now = time(); $days = fn(string $a, string $b) => (strtotime($b) - strtotime($a)) / 86400;
     $S = ['open' => 0, 'aging' => ['d3' => 0, 'd7' => 0, 'd30' => 0, 'd30p' => 0], 'oldest' => null, 'unassigned' => 0, 'new7' => 0, 'waiting' => 0, 'resolved30' => 0,
           'res_avg' => null, 'res_median' => null, 'res_max' => null, 'first_avg' => null, 'staff' => [], 'customers' => [], 'by_status' => [], 'by_priority' => []];

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.297.1';
+const CP_VERSION = '1.298.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-328', 'version' => '1.298.0', 'date' => '2026-12-02', 'title' => 'Notifications only for pages a person may open; IT department role limited to its own scope; IT tickets of the personnel, separate from the service tickets; PMs read all tickets', 'db' => 'install/migrate_cp_r97_328_it_scope_tickets_notifications.sql', 'check' => 'r9at'],
         ['ref' => 'GAS-CP-R97-327', 'version' => '1.297.1', 'date' => '2026-12-02', 'title' => 'Night view — colours reviewed over the whole portal: drop-down lists, chosen entries, multi-select lists, light panels and dark text of the day palette', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-326', 'version' => '1.297.0', 'date' => '2026-12-02', 'title' => 'ISO 27001 incidents — attachments in the conversation of an incident: the team and the recipients attach files to their messages', 'db' => 'install/migrate_cp_r97_326_ism_incident_files.sql', 'check' => 'r9as'],
         ['ref' => 'GAS-CP-R97-325', 'version' => '1.296.0', 'date' => '2026-12-02', 'title' => 'ISO 27001 incidents — send an incident to users or to departments, the people answer within the incident; several owners of an incident', 'db' => 'install/migrate_cp_r97_325_ism_incident_send.sql', 'check' => 'r9ar'],
@@ -809,6 +810,7 @@ function cp_migration_state(): array {
         'r9aq' => $has("SELECT 1 FROM staff_roles WHERE LOWER(TRIM(name)) = 'coo'"),   // R97-323
         'r9ar' => $has("SHOW TABLES LIKE 'ism_inc_sends'") && $has("SHOW COLUMNS FROM ism_records LIKE 'owners'"),   // R97-325
         'r9as' => $has("SHOW TABLES LIKE 'ism_inc_files'"),   // R97-326
+        'r9at' => $has("SHOW COLUMNS FROM tickets LIKE 'dept'"),   // R97-328
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

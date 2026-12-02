@@ -41,7 +41,7 @@ $tkOpen = tk_has() ? tk_list(['status' => 'open_all']) : [];
 $tkUrgent = count(array_filter($tkOpen, fn($t) => $t['priority'] === 'urgent'));
 $tkSpark = [];
 if (tk_has()) { [$ts, $ta] = tk_scope(); for ($i = 7; $i >= 0; $i--) { $from = date('Y-m-d', strtotime($monday) - $i * 7 * 86400); $to = date('Y-m-d', strtotime($from) + 6 * 86400);
-    $tkSpark[] = (int) scalar("SELECT COUNT(*) FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$ts} AND t.created_at BETWEEN ? AND ?", array_merge($ta, [$from . ' 00:00:00', $to . ' 23:59:59'])); } }
+    $tkSpark[] = (int) scalar("SELECT COUNT(*) FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$ts}" . (function_exists('tk_dept_sql') ? tk_dept_sql() : '') . " AND t.created_at BETWEEN ? AND ?", array_merge($ta, [$from . ' 00:00:00', $to . ' 23:59:59'])); } }
 
 /* ---- offers / approvals / hours ---- */
 $ofOn = of_has() && of_visible();   // R31-006: staff without financial data never see offers

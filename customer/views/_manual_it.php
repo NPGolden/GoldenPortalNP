@@ -64,6 +64,18 @@ return [
       ]],
       ['tip' => 'Do not delete the e-mail or the file concerned and do not switch the device off unless you are told to.'],
     ]],
+    ['id' => 'ithelp', 'title' => 'IT support — tickets of the personnel and the IT department role (v1.298.0)', 'body' => [
+      'Every staff member opens a ticket for an IT matter under IT & Cybersecurity › IT support: what it is about, a category (computer, software, account, e-mail, network, phone, printer, other), the priority, a description and files. The ticket gets a number IT-year-serial and the IT department is notified at once. A security event is still reported under Report a security event.',
+      ['ul' => [
+        'The person sees the own tickets with search, filters and pages, reads the answers, answers back with files, and — when IT marks the ticket Resolved — presses «It works — close» or «Open again».',
+        'The IT department sees every IT ticket, takes it (Assigned to), sets the status (Open, In progress, Waiting for the person, Resolved, Closed), writes the solution, answers the person, and can write an internal note the person does not see.',
+        'Project managers, the management and the administrators read every IT ticket; only the IT department and the administrators work on them.',
+        'IT tickets are separate from the service tickets of vessels: they are never listed under Work › Tickets, and the IT department does not see the service tickets.',
+      ]],
+      'The IT department role. Settings › Golden A/S roles has the role «IT Department» with the scope «IT department — own pages, IT & Cybersecurity, IT tickets». An account with this role opens: the own pages of an employee (program, in / out, leave, equipment, job description, community), IT support, ISO 27001 and Marine cyber safety (when a member of the team), the IT register of the equipment of the personnel, Report a security event and Incidents sent to me. It opens nothing of Sales, Commercial, Projects, Inventory, Accounting or HR, and in the mobile apps only Golden Employee.',
+      ['tip' => 'A role limits a staff account only. An account of the type Administrator is never limited by a role: an IT colleague who must not see Sales and Commercial needs the account type Staff with the role IT Department.'],
+      'Notifications follow the same rule since v1.298.0: a person receives a notification only when the role may open the page it points to. Notifications already stored that a role may not open are removed once a day and whenever the scope of a role is changed.',
+    ]],
     ['id' => 'incsend', 'title' => 'Incidents sent to users or departments (v1.296.0)', 'body' => [
       'An incident can be sent from its record to the people who must act on it or know about it, and they answer within the incident — the whole exchange stays on the record (ISO/IEC 27001 A 5.24 – 5.28).',
       'For the ISMS team — on the incident record, card Send to users or departments:',

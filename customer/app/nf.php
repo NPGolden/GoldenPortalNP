@@ -98,6 +98,7 @@ function nf_sweep(int $every = 60, bool $force = false): int {
             nf_job('org-roles', function () { if (function_exists('co_tidy_other') && time() - (int) cp_setting('co_tidy_at', '0') >= 3600) { cp_setting_set('co_tidy_at', (string) time()); co_tidy_other(); } });   // R97-052: once an hour
             nf_job('newsletters', function () { if (function_exists('nl_sweep')) nl_sweep(); });                     // R97-039: one small batch per sweep
             nf_job('news_feeds', function () { if (function_exists('mi_sweep')) mi_sweep(); });                      // R97-027: one feed per sweep
+            nf_job('nf-scope', 'nf_scope_daily');   // R97-328: once a day
             nf_job('health_report', function () { if (function_exists('dh_maybe')) dh_maybe(); });                   // R97-045
             if (function_exists('perf_jobs_save')) perf_jobs_save((microtime(true) - $tS) * 1000, (string)($GLOBALS['nf_mode'] ?? 'page'));
             q('INSERT INTO nf_cursor (source, last_id, run_at) VALUES (?, 0, NOW()) ON DUPLICATE KEY UPDATE run_at = NOW()', ['_meta']);
@@ -173,6 +174,36 @@ function nf_url_clean(string $url): string { $u = $url; for ($i = 0; $i < 4; $i+
 function nf_told(int $uid, string $refKey, int $days = 60): bool { try { return (bool) scalar('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND ref_key = ? AND created_at > NOW() - INTERVAL ' . max(1, min(365, $days)) . ' DAY', [$uid, mb_substr($refKey, 0, 60)]); } catch (Throwable $e) { return false; } }
 /** R97-294: the people of $uids not yet told about $refKey. */
 function nf_untold(array $uids, string $refKey, int $days = 60): array { return array_values(array_filter(array_map('intval', $uids), fn($u) => $u > 0 && !nf_told($u, $refKey, $days))); }
+/* ---- R97-328: a notification reaches only a person who may open what it points to ---- */
+function nf_user_scope(int $uid): array { static $c = []; if (!isset($c[$uid])) { try { $r = one("SELECT cu.role, COALESCE(r.scope, '') AS scope FROM customer_users cu LEFT JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.id = ?", [$uid]); } catch (Throwable $e) { $r = null; } $c[$uid] = $r ?: ['role' => '', 'scope' => '']; } return $c[$uid]; }
+function nf_page_of(string $url): string { return preg_match('/[?&]p=([a-z0-9_]+)/', $url, $m) ? $m[1] : ''; }
+/** Work notices that a person with a limited role receives because the work is his own and he opens it in the apps
+ *  (a delivery note to receive, tools handed out, a service report, a ticket or task assigned, a timesheet). */
+const NF_APP_PAGES = ['delivery_note', 'project_tools', 'fsr', 'fsr_sn', 'isr', 'jo', 'ticket', 'timesheet', 'work', 'wf', 'tasks', 'request', 'permit_edit', 'inv_equipment_unit', 'equipment_view'];
+/** The rule, by the scope of the staff role of the receiver (customers and administrators are not limited by a role):
+ *  - IT department: only pages of its own scope (employee pages, IT & Cybersecurity, IT register, IT tickets);
+ *  - employee scope: the pages of its own scope and the work notices above; HR (planning) and assistant scopes: the pages of their own scope;
+ *  - full and owner scopes: everything their role opens (offers keep their own rule, of_users()). */
+function nf_may_open(int $uid, string $kind, string $url): bool {
+    $p = nf_user_scope($uid); if ($p['role'] !== 'staff') return true;
+    $page = nf_page_of($url); if ($page === '' || $page === 'dashboard') return true;   // the start page: general notices (a celebration of the day), nothing of a department
+    switch ($p['scope']) {
+        case 'it':        return in_array($page, EMP_PAGES, true) || in_array($page, IT_PAGES, true);
+        case 'employee':  return in_array($page, EMP_PAGES, true) || in_array($page, NF_APP_PAGES, true);
+        case 'hr':        return in_array($page, HR_PAGES, true);
+        case 'assistant': return in_array($page, PA_PAGES, true);
+        default:          return true;
+    }
+}
+function nf_scope_daily(): int { if (!function_exists('cp_setting') || cp_setting('nf_scope_day', '') === date('Y-m-d')) return 0; cp_setting_set('nf_scope_day', date('Y-m-d')); return nf_purge_forbidden(); }
+/** Stored notifications follow the rule too: run daily and whenever the scope of a role changes. Returns the number removed. */
+function nf_purge_forbidden(int $limit = 20000): int {
+    if (!nf_has()) return 0; $n = 0; $del = [];
+    try { $rows = all("SELECT n.id, n.user_id, n.kind, n.url FROM notifications n JOIN customer_users cu ON cu.id = n.user_id JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.role = 'staff' AND r.scope IN ('it','employee','hr','assistant') ORDER BY n.id DESC LIMIT " . (int)$limit); } catch (Throwable $e) { return 0; }
+    foreach ($rows as $r) if (!nf_may_open((int)$r['user_id'], (string)$r['kind'], (string)$r['url'])) $del[] = (int)$r['id'];
+    foreach (array_chunk($del, 500) as $ch) { q('DELETE FROM notifications WHERE id IN (' . implode(',', $ch) . ')'); $n += count($ch); }
+    return $n;
+}
 function nf_push(array $userIds, string $kind, string $refKey, string $title, ?string $body, string $url, ?int $actorId, ?string $actorName, ?string $at = null): int {
     $grp = NF_GROUP_OF[explode(':', $kind, 2)[0]] ?? 'work';
     $title = mb_substr(trim($title), 0, 200); $body = $body !== null ? (mb_substr(trim(preg_replace('/\s+/u', ' ', $body)), 0, 400) ?: null) : null;
@@ -181,6 +212,7 @@ function nf_push(array $userIds, string $kind, string $refKey, string $title, ?s
     foreach ($userIds as $uid) {
         $uid = (int)$uid;
         if (!$uid || ($actorId && $uid === (int)$actorId)) continue;
+        if (!nf_may_open($uid, $kind, $url)) continue;   // R97-328
         $ex = one('SELECT id, created_at, title, body FROM notifications WHERE user_id = ? AND read_at IS NULL AND ref_key = ? LIMIT 1', [$uid, $refKey]);
         if ($ex && !$actorId && $atNow && (string)$ex['title'] === $title && (string)($ex['body'] ?? '') === (string)($body ?? '')) continue;   // R97-294: a reminder of the portal itself, repeated word for word while the first is still unread, is not news — no new date, no second push to the phone
         if ($ex) { if (strtotime((string)$ex['created_at']) <= strtotime($at)) q('UPDATE notifications SET grp = ?, kind = ?, title = ?, body = ?, url = ?, actor_id = ?, actor_name = ?, created_at = ? WHERE id = ?', [$grp, $kind, $title, $body, $url, $actorId ?: null, $actorName, $at, $ex['id']]); }   // the newest event wins, whichever source is swept first
@@ -201,10 +233,11 @@ const NF_OF_SKIP  = ['edited'];
 
 function nf_ticket(int $id): ?array {
     static $c = [];
-    if (!array_key_exists($id, $c)) $c[$id] = one('SELECT t.id, t.ticket_no, t.title, t.customer_id, t.vessel_id, t.project_id, t.created_by, t.assigned_to, v.customer_id AS v_customer FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE t.id = ?', [$id]);
+    if (!array_key_exists($id, $c)) $c[$id] = one('SELECT t.id, t.ticket_no, t.title, t.customer_id, t.vessel_id, t.project_id, t.created_by, t.assigned_to, ' . (function_exists('itk_has') && itk_has() ? 't.dept' : "'' AS dept") . ', v.customer_id AS v_customer FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE t.id = ?', [$id]);
     return $c[$id];
 }
 function nf_ticket_people(array $t, bool $external): array {
+    if (($t['dept'] ?? '') === 'it') { $team = function_exists('itk_team_ids') ? itk_team_ids() : []; return array_values(array_unique(array_filter(array_merge($team ?: nf_admins(), [(int)$t['assigned_to']], $external ? [(int)$t['created_by']] : []))));  }   // R97-328: an IT ticket — the IT department (the administrators while no account has the IT role), the assignee and the person who opened it; never customers
     $extra = [(int)$t['assigned_to'], (int)$t['created_by']];
     if ($t['project_id']) return nf_people((int)$t['project_id'], $external, $extra);
     $ids = array_merge(nf_admins(), $extra);
@@ -216,7 +249,7 @@ function nf_src_ticket_events(array $rows): int {
     foreach ($rows as $r) {
         if (in_array($r['event'], NF_TK_SKIP, true)) continue;
         $t = nf_ticket((int)$r['ticket_id']); if (!$t) continue;
-        $n += nf_push(nf_ticket_people($t, true), 'tk:' . $r['event'], 'tk:' . $t['id'], $t['ticket_no'] . ' · ' . $t['title'], $r['note'], url('ticket', ['id' => $t['id']]), (int)$r['user_id'] ?: null, $r['user_name'], $r['created_at']);
+        $n += nf_push(nf_ticket_people($t, true), 'tk:' . $r['event'], 'tk:' . $t['id'], $t['ticket_no'] . ' · ' . $t['title'], $r['note'], ($t['dept'] ?? '') === 'it' ? url('it_help', ['id' => $t['id']]) : url('ticket', ['id' => $t['id']]), (int)$r['user_id'] ?: null, $r['user_name'], $r['created_at']);
     }
     return $n;
 }
@@ -225,7 +258,7 @@ function nf_src_ticket_comments(array $rows): int {
     foreach ($rows as $r) {
         if ($r['deleted_at']) continue;
         $t = nf_ticket((int)$r['ticket_id']); if (!$t) continue;
-        $n += nf_push(nf_ticket_people($t, $r['visibility'] === 'external'), 'tk:comment', 'tk:' . $t['id'], $t['ticket_no'] . ' · ' . $t['title'], $r['body'], url('ticket', ['id' => $t['id']]) . '#comments', (int)$r['user_id'] ?: null, $r['author'], $r['created_at']);
+        $n += nf_push(nf_ticket_people($t, $r['visibility'] === 'external'), 'tk:comment', 'tk:' . $t['id'], $t['ticket_no'] . ' · ' . $t['title'], $r['body'], ($t['dept'] ?? '') === 'it' ? url('it_help', ['id' => $t['id']]) . '#thread' : url('ticket', ['id' => $t['id']]) . '#comments', (int)$r['user_id'] ?: null, $r['author'], $r['created_at']);
     }
     return $n;
 }
