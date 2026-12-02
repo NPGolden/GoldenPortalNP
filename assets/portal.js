@@ -2,6 +2,26 @@
 (function () {
   'use strict';
 
+  /* R97-334: light / dark switch without loading the page again — what is typed in a form and the place on the page stay.
+     Without this script, or when the request fails, the form posts as before and comes back to the same address. */
+  document.querySelectorAll('form[data-theme-form]').forEach(function (f) {
+    f.addEventListener('submit', function (ev) {
+      if (!window.fetch || !window.FormData) return;
+      ev.preventDefault();
+      var inp = f.querySelector('input[name="theme"]'), btn = f.querySelector('button'), next = inp.value === 'dark' ? 'dark' : 'light', back = next === 'dark' ? 'light' : 'dark';
+      var paint = function (cur) {
+        document.documentElement.setAttribute('data-theme', cur);
+        var other = cur === 'dark' ? 'light' : 'dark', lbl = f.getAttribute('data-t-' + other) || '';
+        inp.value = other; btn.textContent = cur === 'dark' ? '\u2600' : '\u263E'; btn.title = lbl; btn.setAttribute('aria-label', lbl);
+      };
+      var data = new FormData(f);   /* before the switch: paint() turns the field to the other theme */
+      paint(next);
+      fetch(f.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+        .then(function (r) { if (r.status !== 204) throw new Error(r.status); })
+        .catch(function () { paint(back); });
+    });
+  });
+
   /* mobile nav */
   var t = document.getElementById('navtoggle');
   if (t) {

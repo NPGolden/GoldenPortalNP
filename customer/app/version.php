@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.300.2';
+const CP_VERSION = '1.301.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-334', 'version' => '1.301.0', 'date' => '2026-12-03', 'title' => 'Suppliers – Notes — confidential record per supplier for Purchasing only (encrypted notes, search, filters, Excel import); light / dark switch keeps the page (month of Planning, unsaved forms)', 'db' => 'install/migrate_cp_r97_334_supplier_notes.sql', 'check' => 'r9aw'],
         ['ref' => 'GAS-CP-R97-333', 'version' => '1.300.2', 'date' => '2026-12-03', 'title' => 'Branches — In use counts what belongs to each branch (records without a branch of their own belong to the default branch); project and account forms show the real branch selected', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-332', 'version' => '1.300.1', 'date' => '2026-12-02', 'title' => 'Budget pricing requests — the price research of the assistant no longer keeps the page waiting: answered at once, runs in the background, the page refreshes itself (firewall time limit)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-331', 'version' => '1.300.0', 'date' => '2026-12-02', 'title' => 'Budget pricing requests — price estimates by the assistant with web research: price, delivery time, seller and source per part line; procurement decides what to use', 'db' => 'install/migrate_cp_r97_331_sb_ai_price_estimates.sql', 'check' => 'r9av'],
@@ -818,6 +819,7 @@ function cp_migration_state(): array {
         'r9at' => $has("SHOW COLUMNS FROM tickets LIKE 'dept'"),   // R97-328
         'r9au' => $has("SHOW COLUMNS FROM acc_reports LIKE 'stage'"),   // R97-329
         'r9av' => $has("SHOW TABLES LIKE 'sb_part_est'"),   // R97-331
+        'r9aw' => $has("SHOW TABLES LIKE 'sup_notes'"),   // R97-334
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

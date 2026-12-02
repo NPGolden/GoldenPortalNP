@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Light / dark switch (v1.301.0): changing the theme no longer loads the page again, so unsaved text in a form is kept. The new page Suppliers – Notes belongs to Purchasing only and does not appear in the HR pages.',
       'Branches (v1.300.2): in Portal accounts the home branch of every staff account is shown selected (the head office when none was set). Nothing changes in the HR pages.',
       'Budget pricing requests (v1.300.1): the price research of the assistant now runs in the background. Nothing changes in the HR pages.',
       'Budget pricing requests (v1.300.0): procurement can ask the assistant for price estimates. Nothing changes in the HR pages.',

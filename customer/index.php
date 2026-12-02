@@ -85,7 +85,8 @@ require __DIR__ . '/app/ft.php';         // R97-190 recycle bin for uploaded fil
 require __DIR__ . '/app/wl.php';         // R97-194 wellness
 require __DIR__ . '/app/rem.php';   // R97-310 personal reminders
 require __DIR__ . '/app/eqs.php';   // R97-311 equipment: service agreements, visits, free manhours
-require __DIR__ . '/app/itk.php';   // R97-328 IT tickets of the personnel, IT department scope
+require __DIR__ . '/app/itk.php';
+require __DIR__ . '/app/supn.php';   // R97-334: Suppliers – Notes (Purchasing only)   // R97-328 IT tickets of the personnel, IT department scope
 require __DIR__ . '/app/isd.php';   // R97-325 ISO 27001 incidents sent to users / departments, answers within the incident, several owners
 require __DIR__ . '/app/hro.php';   // R97-321 HR: onboarding / leaving checklist across departments
 require __DIR__ . '/app/wl2.php';  // R97-293 wellness II: field staff, quiet hours, company information, questions
@@ -215,6 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (function_exists('hrs_handle_action') && hrs_handle_action($action)) exit;   // R97-063
         if (function_exists('spm_handle_action') && spm_handle_action($action)) exit;   // R97-076
         if (function_exists('itk_handle_action') && itk_handle_action($action)) exit;   // R97-328
+        if (function_exists('supn_handle_action') && supn_handle_action($action)) exit;   // R97-334
         if (function_exists('isd_handle_action') && isd_handle_action($action)) exit;   // R97-325
         if (function_exists('ism_handle_action') && ism_handle_action($action)) exit;   // R97-080
         if (function_exists('ws_handle_action') && ws_handle_action($action)) exit;   // R95-001
@@ -456,8 +458,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_login();
                 theme_set((string)($_POST['theme'] ?? 'light'));
                 $back = preg_replace('/[^a-z0-9_]/', '', (string)($_POST['back'] ?? $page));
-                $keep = [];
-                foreach (['id', 'project', 'vessel', 'tab', 'week', 'view'] as $k) if (isset($_GET[$k])) $keep[$k] = $_GET[$k];
+                if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch') { http_response_code(204); exit; }   // R97-334: switched by the page script — the page stays as it is
+                $keep = [];   // R97-334: every filter of the address is kept (month of Planning, tabs, pages), not a fixed list
+                foreach ($_GET as $k => $v) if (is_string($k) && is_scalar($v) && !in_array($k, ['p', '_r'], true) && preg_match('/^[A-Za-z0-9_]{1,24}$/', $k) && strlen((string)$v) <= 120) $keep[$k] = (string)$v;
                 redirect($back ?: 'dashboard', $keep + ['_r' => uniqid()]);
             }
             case 'pk_remove': { $pu = require_login(); pk_remove((int)$pu['id'], (int)($_POST['id'] ?? 0)); flash('good', t('pk.removed')); redirect('account', ['_r' => uniqid()], '#passkeys'); }   // R71-001
@@ -571,7 +574,7 @@ if ($page === 'hr_pdoc') { require_staff(); hr_pdoc_stream((int)($_GET['id'] ?? 
 if ($page === 'hra_doc') { require_staff(); hra_doc_stream((int)($_GET['id'] ?? 0)); }       // R67-001                                                   // R51-001: HR scope → Planning only
 flt_apply($page);                                                                               // R29-008: remembered list filters
 if ($page === 'vessel' && function_exists('vm_has') && vm_has() && ($mi = scalar('SELECT merged_into FROM vessels WHERE id = ?', [(int)($_GET['id'] ?? 0)]))) redirect('vessel', ['id' => vm_resolve((int)$mi)] + array_diff_key($_GET, ['p' => 1, 'id' => 1]));   // R30-001: a retired duplicate opens its master
-$views = ['it_help', /* R97-328 */ 'isms_inc', /* R97-325 */ 'hr_onboarding', /* R97-321 */ 'login','twofa','password_change','privacy','dashboard','vessels','projects','pipeline','report_fin','collections','statement','inventory','inventory_item','stock_reservations','po_delivery_check','inventory_import','assets_import','inv_equipment','inv_equipment_unit','inv_equipment_import','inv_equipment_holders','admin_app_check','reminders','eq_services','project_tools','suppliers','admin_procurement','requisitions','requisition','prq_items','bom','purchase_orders','purchase_order','delivery_notes','delivery_note','dn_forward','warehouse_stock','warehouse_ready','payables','payable','suppliers_import','documents','reports','cyber','support','account',
+$views = ['sup_notes', /* R97-334 */ 'it_help', /* R97-328 */ 'isms_inc', /* R97-325 */ 'hr_onboarding', /* R97-321 */ 'login','twofa','password_change','privacy','dashboard','vessels','projects','pipeline','report_fin','collections','statement','inventory','inventory_item','stock_reservations','po_delivery_check','inventory_import','assets_import','inv_equipment','inv_equipment_unit','inv_equipment_import','inv_equipment_holders','admin_app_check','reminders','eq_services','project_tools','suppliers','admin_procurement','requisitions','requisition','prq_items','bom','purchase_orders','purchase_order','delivery_notes','delivery_note','dn_forward','warehouse_stock','warehouse_ready','payables','payable','suppliers_import','documents','reports','cyber','support','account',
           'subproject','drawings','overlay','weekly','monthly','project_ms','report_sp','system_budgets','system_budget','system_budget_import','system_budget_bom','system_budget_convert','system_budget_feed','system_budget_checks','system_budget_proc','system_budgets_proc','companies_yards','sign_onsite',
           'project_new','subproject_new','project_edit','subproject_edit','vessel_new','vessel_edit','vessels_import','marine_intel','newsletters','newsletter','hr_newsletters','import',
           'admin_health','admin_numbering','admin_offer_classes','proformas','proforma','cashflow','report_cf','eng_requests','admin_engineering','admin_ai','admin_hr','hr_person','hr_messages','rcr_offer_review','hr_dashboard','hr_jds','hr_jd','my_jd','my_equipment','inout','admin_trash','file_remove','wellness','admin_push', 'my_approvals','hr_equipment','eq_prepare','process_flow','my_leave','hr_requests','isms','isms_rec','isms_report','mcs','qhse','qhse_lib','data_doubles','hr_tests','hr_test','hr_test_take','hr_test_result','hra','hra_flow','production','production_order','production_edit','admin_systems','admin_users','admin_roles','admin_log','settings','approvals','approval','timesheets','timesheet','timesheet_edit','manhours','report_ts','admin_disciplines','admin_about','tickets','permits','permit_edit','ticket','ticket_edit','vessel','report_vessel','offers','offer','offer_edit','weekly_vessel','report_weekly','fsr','fsr_edit','fsr_list','fsr_sn','isr','isr_edit','isr_list','jo','jo_edit','jo_list','joborders','contacts','contact','contact_edit','companies','admin_offer_statuses','notifications','admin_customers','manual','kb','kb_q','requests','request','hr_leaves','hr_training','hr_eval','hr_targets','community','license','tasks','task_edit','admin_task_kinds','admin_file_kinds','admin_calendars','admin_branches','planning','equipment','equipment_view','equipment_edit','fd_import','admin_issue_cats','admin_vessel_merge','rs','rs_edit','wf','vessel_decks','admin_email_templates','admin_rate_cards','admin_offer_texts','cost_control','work','myworks','workload','acc_register','acc_reports','acc_report','acc_vessel','dn_invoicing','fsr_ext','kpis','risks','admin_kpis','report_kpi','sales','report_sales','admin_sales', 'fc', 'fc_edit', 'utilization', 'contacts_json', 'organisations', 'rcr_dashboard', 'rcr_vacancy', 'rcr_event', 'rcr_application', 'rcr_sets', 'rcr_cv', 'rcr_settings', 'admin_website', 'web_inbox', 'web_stats', 'invoice_new'];

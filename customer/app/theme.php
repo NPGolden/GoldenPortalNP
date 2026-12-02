@@ -24,7 +24,9 @@ function theme_set(string $t): void {
 /** The ☾ / ☀ toggle in the top bar (a tiny POST form, so it works without JavaScript). */
 function theme_toggle_html(string $active): string {
     $cur = theme_current(); $next = $cur === 'dark' ? 'light' : 'dark';
-    return '<form method="post" action="' . url($active ?: 'dashboard') . '" class="themeform">' . csrf_field()
+    // R97-334: the form posts to the address being shown (month, filters, tab …), and the page script switches without loading the page again
+    $keep = []; foreach ($_GET as $k => $v) if (is_string($k) && is_scalar($v) && !in_array($k, ['p', '_r'], true) && preg_match('/^[A-Za-z0-9_]{1,24}$/', $k) && strlen((string)$v) <= 120) $keep[$k] = (string)$v;
+    return '<form method="post" action="' . e(url($active ?: 'dashboard', $keep)) . '" class="themeform" data-theme-form data-t-dark="' . tt('ui.switch_dark') . '" data-t-light="' . tt('ui.switch_light') . '">' . csrf_field()
          . '<input type="hidden" name="action" value="theme_save"><input type="hidden" name="theme" value="' . $next . '">'
          . '<button type="submit" class="themebtn" title="' . tt('ui.switch_' . $next) . '" aria-label="' . tt('ui.switch_' . $next) . '">' . ($cur === 'dark' ? '☀' : '☾') . '</button></form>';
 }
