@@ -725,6 +725,7 @@ function rcr_offer_answered(int $id, string $st, string $name, string $email, st
     $note = t($st === 'accepted' ? 'rc.of_dl_note_ok' : 'rc.of_dl_note_no', ['n' => $name, 'e' => $email, 'd' => $start]) . ($remark !== '' ? ' — ' . $remark : '');
     $n = q("UPDATE rc_offers SET status = ?, outcome_at = NOW(), outcome_note = ? WHERE id = ? AND status = 'sent'", [$st, mb_substr($note, 0, 300), $id])->rowCount(); if (!$n) return 0;
     q('INSERT INTO rc_log (application_id, vacancy_id, action, detail) VALUES (?,?,?,?)', [(int) $a['id'], $a['vacancy_id'] ? (int) $a['vacancy_id'] : null, 'offer_' . $st, mb_substr((string) $o['offer_no'] . ' — ' . $note . ($ip !== '' ? ' · IP ' . $ip : ''), 0, 500)]);   // no portal user: the candidate answered
+    if ($st === 'accepted' && function_exists('hro_from_offer')) hro_from_offer($id);   // R97-321: the onboarding checklist starts when the offer is accepted
     return $n;
 }
 /** The answer of the candidate, or the offer taken back: accepted · declined · withdrawn. A draft can only be discarded (withdrawn). */
@@ -733,5 +734,6 @@ function rcr_offer_outcome(int $id, string $st, string $note = ''): void {
     if (!($o['status'] === 'sent' || ($o['status'] === 'draft' && $st === 'withdrawn'))) throw new RuntimeException(t('rc.of_only_sent'));
     q('UPDATE rc_offers SET status = ?, outcome_at = NOW(), outcome_note = ? WHERE id = ?', [$st, mb_substr(trim($note), 0, 300) ?: null, $id]);
     rcr_log('offer_' . $st, ['application_id' => (int) $o['application_id'], 'vacancy_id' => (int) $o['app']['vacancy_id']], (string) $o['offer_no']);
+    if ($st === 'accepted' && function_exists('hro_from_offer')) hro_from_offer($id);   // R97-321
 }
 

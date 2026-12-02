@@ -89,6 +89,7 @@ function nf_sweep(int $every = 60, bool $force = false): int {
             nf_job('wellness', fn() => function_exists('wl2_sweep') ? wl2_sweep() : 0);   // R97-293: rest, travel, weather, leave nudge, mood follow-up
             nf_job('project-tools', fn() => function_exists('ptl_sweep') ? ptl_sweep() : 0);   // R97-291: tools not taken back at the end of the day, tools left on a finished project
             nf_job('eqp-cal', function () { if (!function_exists('eqp_cal_sweep') || (string) cp_setting('eqp_cal_day', '') === date('Y-m-d')) return 0; cp_setting_set('eqp_cal_day', date('Y-m-d')); return eqp_cal_sweep(); });   // R97-290: the holder of an instrument hears when its calibration is due
+            nf_job('hr-onboarding', fn() => function_exists('hro_sweep') ? hro_sweep() : 0);   // R97-321: checklist lines read again; lines past their date told once
             nf_job('eq-services', fn() => function_exists('eqs_sweep') ? eqs_sweep() : 0);   // R97-311: annual services that come due or are late, agreements that end
             nf_job('isms', fn() => function_exists('ism_sweep') ? ism_sweep() : 0);                                  // R97-080: due and review dates of the ISMS registers
             nf_job('kpi-cockpit', fn() => function_exists('kpi_cockpit_refresh') ? kpi_cockpit_refresh() : 0);       // R97-056: dashboard KPI block renewed here, not while a page is drawn

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Onboarding checklist (v1.294.0): as head of a discipline you receive the lines of your new colleagues (first-week plan and planning entry, introduction to the team) and, when somebody leaves, the handover of the work. They are under Onboarding checklist › My lines.',
       'Goods receipt (v1.293.0): the warehouse can now receive a line as another code when a different part arrives; the requisition of your project shows the code received, and the delivery note to the project carries that code.',
       'In / Out (v1.292.0): when you accept overtime you choose paid with payroll or time off, and for a day without a timesheet you can type the project code. You then receive an overtime timesheet of that person to approve, as any other timesheet; once approved it counts in the hours of the project.',
       'HR (v1.291.2): a fault in the leave entitlements was corrected; the balances of your people may change where HR returns them to the rules.',

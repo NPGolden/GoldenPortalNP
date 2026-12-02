@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.293.0';
+const CP_VERSION = '1.294.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-321', 'version' => '1.294.0', 'date' => '2026-12-02', 'title' => 'HR — onboarding and leaving checklist across departments: starts when the employment offer is accepted, lines for HR, IT, CEO, Warehouse, QHSE, head of department and the employee, portal ticks what it can read, clothing sizes on the offer acceptance', 'db' => 'install/migrate_cp_r97_321_hr_onboarding_checklist.sql', 'check' => 'r9ap'],
         ['ref' => 'GAS-CP-R97-320', 'version' => '1.293.0', 'date' => '2026-12-01', 'title' => 'Goods receipt — a line can be received as another code: an inventory code, or a code that came and is not yet in the inventory; stock, price, delivery note and requisition follow the code received', 'db' => 'install/migrate_cp_r97_320_receipt_replaced_code.sql', 'check' => 'r9ao'],
         ['ref' => 'GAS-CP-R97-319', 'version' => '1.292.0', 'date' => '2026-12-01', 'title' => 'In / Out — accepted overtime: way of settlement chosen by the approver (paid or time off), project with an overtime timesheet for the project manager, overtime register and settlement by HR and the General Manager, own overtime account for every employee', 'db' => 'install/migrate_cp_r97_319_io_overtime_settlement.sql', 'check' => 'r9an'],
         ['ref' => 'GAS-CP-R97-318', 'version' => '1.291.2', 'date' => '2026-12-01', 'title' => 'HR leave entitlements: saving the table no longer turns automatic entitlements into fixed ones; list of fixed entitlements with return to automatic in one step; carry-over on the employee card', 'db' => null, 'check' => null],
@@ -798,6 +799,7 @@ function cp_migration_state(): array {
         'r9am' => $has("SHOW TABLES LIKE 'eq_svc_plans'"),   // R97-311
         'r9an' => $has("SHOW COLUMNS FROM io_overtime LIKE 'settle'"),   // R97-319
         'r9ao' => $has("SHOW COLUMNS FROM po_receipt_lines LIKE 'sub_item_id'"),   // R97-320
+        'r9ap' => $has("SHOW TABLES LIKE 'hr_ob_runs'"),   // R97-321
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

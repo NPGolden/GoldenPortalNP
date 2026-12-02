@@ -59,7 +59,7 @@ function hr_employment_event_from_post(int $pid): int {
             if (!$open) throw new RuntimeException(t('hr.emp_not_open')); if ($date < $open['date_from']) throw new RuntimeException(t('pl.bad_dates'));
             $reason = in_array($_POST['reason'] ?? '', HR_END_REASONS, true) ? $_POST['reason'] : 'other';
             q('INSERT INTO hr_employments (person_id, kind, date_from, contract_type, part_time, reason, note, created_by) VALUES (?,?,?,?,?,?,?,?)', [$pid, 'end', $date, $open['contract_type'], (int)$open['part_time'], $reason, $note, $me]); $id = (int) db()->lastInsertId();
-            q('UPDATE hr_employments SET date_to = ?, reason = ? WHERE id = ?', [$date, $reason, (int)$open['id']]);
+            q('UPDATE hr_employments SET date_to = ?, reason = ? WHERE id = ?', [$date, $reason, (int)$open['id']]); $hroEnd = $date;   // R97-321: the leaving checklist starts below, once the end is written
             q('UPDATE hr_people SET left_date = ?, is_active = 0, contract_end = NULL WHERE id = ?', [$date, $pid]);
             if (!empty($p['user_id'])) q('UPDATE customer_users SET is_active = 0 WHERE id = ? AND role = ?', [(int)$p['user_id'], 'staff']);   // the portal account closes with the employment (administrators are never touched)
             hr_off_open($pid, $id);                                                                                      // R60-001: release-of-contract procedure
@@ -69,6 +69,7 @@ function hr_employment_event_from_post(int $pid): int {
         db()->commit();
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
     if (!empty($relLater)) { try { hr_leaver_release((int)$relLater); } catch (Throwable $e) { error_log('[hr_leaver] ' . $e->getMessage()); } }
+    if (!empty($hroEnd) && function_exists('hro_from_end')) hro_from_end($pid, (string)$hroEnd);   // R97-321
     return $id;
 }
 /** Delete a mistaken event (last one only, HR). */
