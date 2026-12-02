@@ -78,7 +78,7 @@ layout_head($title, 'projects');
       <div class="field"><label><?= tt('th.status') ?></label>
         <select name="status"><?php foreach ($statuses as $k => $l): ?><option value="<?= $k ?>"<?= $sel($k, $v['status'] ?? pm_default_status()) ?>><?= e($l) ?></option><?php endforeach; ?></select><?php if (of_quoted_has()): ?><p class="hint"><?= tt('pr.status_rule') ?></p><?php endif; ?></div>
       <div class="field"><label><?= tt('pr.category') ?></label><input name="category" maxlength="80" value="<?= e($v['category'] ?? '') ?>" placeholder="Newbuild / Refit / Service"></div>
-      <?php if (br_has() && br_multi()): ?><div class="field"><label><?= tt('br.one') ?></label><select name="branch_id"><?= br_options((int)($v['branch_id'] ?? 0) ?: null, t('br.default_opt', ['b' => br_default()['code']])) ?></select><p class="hint"><?= tt('br.project_hint') ?></p></div><?php endif; ?>
+      <?php if (br_has() && br_multi()): ?><div class="field"><label><?= tt('br.one') ?></label><select name="branch_id"><?= br_options(br_pick((int)($v['branch_id'] ?? 0) ?: null, empty($v['id']))) ?></select><p class="hint"><?= tt('br.project_hint') ?></p></div><?php endif; ?>
       <div class="field"><label><?= tt('pr.milestone') ?></label><input name="next_milestone" maxlength="120" value="<?= e($v['next_milestone'] ?? '') ?>"></div>
       <?php if (of_has()): ?><div class="field"><label><?= tt('pr.deadline') ?></label><input name="deadline" type="date" value="<?= e($v['deadline'] ?? '') ?>"></div><?php endif; ?>
     </div>

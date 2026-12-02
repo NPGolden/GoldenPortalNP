@@ -82,7 +82,7 @@ layout_head(t('br.title'), 'admin_branches');
 <div class="card">
   <h2><?= tt('br.how_title') ?></h2>
   <ol class="hint" style="margin:0 0 0 18px;line-height:1.7;">
-    <li><?= tt('br.how_1') ?></li><li><?= tt('br.how_2') ?></li><li><?= tt('br.how_3') ?></li><li><?= tt('br.how_4') ?></li>
+    <li><?= tt('br.how_1') ?></li><li><?= tt('br.how_2') ?></li><li><?= tt('br.how_3') ?></li><li><?= tt('br.how_4') ?></li><li><?= tt('br.how_5') ?></li>
   </ol>
 </div>
 <?php endif; ?>

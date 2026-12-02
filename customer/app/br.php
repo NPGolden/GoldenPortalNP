@@ -183,8 +183,18 @@ function br_options(?int $selected, ?string $firstLabel = null): string {
     foreach (br_all(true) as $b) $h .= '<option value="' . (int)$b['id'] . '"' . ((int)$b['id'] === (int)$selected ? ' selected' : '') . '>' . e($b['code'] . ' · ' . $b['name']) . '</option>';
     return $h;
 }
-/** Usage counts for the settings page. */
+/** Usage counts for the settings page (R97-333): what belongs to the branch — a project or a staff account without a branch of its own
+ *  belongs to the default branch, a sub-project follows its project unless it has its own. 'explicit' = records that name the branch (delete rule). */
 function br_usage(int $id): array {
-    if (!br_has()) return ['projects' => 0, 'subprojects' => 0, 'users' => 0];
-    return ['projects' => (int) scalar('SELECT COUNT(*) FROM projects WHERE branch_id = ?', [$id]), 'subprojects' => (int) scalar('SELECT COUNT(*) FROM subprojects WHERE branch_id = ?', [$id]), 'users' => (int) scalar('SELECT COUNT(*) FROM customer_users WHERE branch_id = ?', [$id])];
+    if (!br_has()) return ['projects' => 0, 'subprojects' => 0, 'users' => 0, 'explicit' => 0];
+    $d = (int) br_default()['id'];
+    return ['projects' => (int) scalar('SELECT COUNT(*) FROM projects WHERE COALESCE(branch_id, ?) = ?', [$d, $id]),
+            'subprojects' => (int) scalar('SELECT COUNT(*) FROM subprojects s JOIN projects p ON p.id = s.project_id WHERE COALESCE(s.branch_id, p.branch_id, ?) = ?', [$d, $id]),
+            'users' => (int) scalar("SELECT COUNT(*) FROM customer_users WHERE role <> 'customer' AND COALESCE(branch_id, ?) = ?", [$d, $id]),
+            'explicit' => (int) scalar('SELECT (SELECT COUNT(*) FROM projects WHERE branch_id = ?) + (SELECT COUNT(*) FROM subprojects WHERE branch_id = ?) + (SELECT COUNT(*) FROM customer_users WHERE branch_id = ?)', [$id, $id, $id])];
+}
+/** The branch a picker shows selected (R97-333): the stored one, else the home branch of the signed-in user ($own) or the default branch. */
+function br_pick(?int $stored, bool $own = false): int {
+    $all = br_all(); if ($stored && isset($all[$stored])) return $stored;
+    return (int) ($own ? br_user() : br_default())['id'];
 }

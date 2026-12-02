@@ -2629,6 +2629,7 @@ return [
 'br.how_2' => 'Weekly and monthly reports, vessel histories, timesheet statements, service and inspection reports and offers of a sub-project carry the identity and the document prefix of its branch; the archive tree does not change.',
 'br.how_3' => 'Staff accounts have a home branch (Portal accounts); with Branch scope ticked an account sees only its own branch\'s projects — administrators always see everything.',
 'br.how_4' => 'The Manhours report shows the hours by branch of the work and by home branch of the engineer; charge rates are the same for all branches (Settings › Disciplines).',
+'br.how_5' => 'The column In use counts what belongs to each branch: a project or a staff account without a branch of its own belongs to the default branch, and a sub-project follows its project. The project and account forms show that branch selected; a new project starts with the home branch of the person who creates it.',
 'mh.by_branch' => 'By branch',
 'mh.by_branch_hint' => 'Hours by the branch that runs the work; the second line shows the home branch of the engineers who worked them — intra-group work shows up where the two differ.',
 'mh.home_branch' => 'Home branch of the engineers',

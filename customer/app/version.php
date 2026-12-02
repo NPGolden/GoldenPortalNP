@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.300.1';
+const CP_VERSION = '1.300.2';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-333', 'version' => '1.300.2', 'date' => '2026-12-03', 'title' => 'Branches — In use counts what belongs to each branch (records without a branch of their own belong to the default branch); project and account forms show the real branch selected', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-332', 'version' => '1.300.1', 'date' => '2026-12-02', 'title' => 'Budget pricing requests — the price research of the assistant no longer keeps the page waiting: answered at once, runs in the background, the page refreshes itself (firewall time limit)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-331', 'version' => '1.300.0', 'date' => '2026-12-02', 'title' => 'Budget pricing requests — price estimates by the assistant with web research: price, delivery time, seller and source per part line; procurement decides what to use', 'db' => 'install/migrate_cp_r97_331_sb_ai_price_estimates.sql', 'check' => 'r9av'],
         ['ref' => 'GAS-CP-R97-330', 'version' => '1.299.1', 'date' => '2026-12-02', 'title' => 'IT department role — reads the register of the company equipment and gives units to people (Equipment to give); the role counts as the IT team for equipment', 'db' => null, 'check' => null],

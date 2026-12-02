@@ -2629,6 +2629,7 @@ return [
 'br.how_2' => 'Rapporti settimanali e mensili, storici nave, estratti dei fogli ore, rapporti di service e di ispezione e offerte di un sottoprogetto riportano l\'identità e il prefisso documenti della sua sede; l\'albero dell\'archivio non cambia.',
 'br.how_3' => 'Gli account del personale hanno una sede di appartenenza (Account del portale); con Ambito di sede selezionato l\'account vede solo i progetti della propria sede — gli amministratori vedono sempre tutto.',
 'br.how_4' => 'Il report Ore uomo mostra le ore per sede del lavoro e per sede di appartenenza del tecnico; le tariffe sono le stesse per tutte le sedi (Impostazioni › Discipline).',
+'br.how_5' => 'La colonna In uso conta ciò che appartiene a ogni filiale: un progetto o un account del personale senza una filiale propria appartiene alla filiale predefinita, e un sotto-progetto segue il suo progetto. I moduli di progetto e di account mostrano quella filiale selezionata; un nuovo progetto parte con la filiale di chi lo crea.',
 'mh.by_branch' => 'Per sede',
 'mh.by_branch_hint' => 'Ore per la sede che gestisce il lavoro; la seconda riga mostra la sede di appartenenza dei tecnici che le hanno lavorate — il lavoro infragruppo compare dove le due differiscono.',
 'mh.home_branch' => 'Sede di appartenenza dei tecnici',

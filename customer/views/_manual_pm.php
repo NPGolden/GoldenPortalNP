@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Branches (v1.300.2): the project form shows the real branch selected - the head office when nothing else was set - and a new project starts with your home branch. Sub-projects still follow the project unless set otherwise.',
       'Budget pricing requests (v1.300.1): the price research of the assistant now runs in the background, so the page no longer waits and is no longer cut by the firewall.',
       'System budgets (v1.300.0): procurement can now get price estimates from the assistant for the part lines you sent for pricing, which speeds up budget prices. A price that came from an estimate carries the remark AI estimate, not a quotation.',
       'IT department (v1.299.1): colleagues with the IT Department role can read the register of the company equipment and prepare IT equipment for a person. Nothing changes for projects.',
