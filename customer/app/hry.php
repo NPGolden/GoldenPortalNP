@@ -147,7 +147,7 @@ function hry_tick_from_post(): void {
 function hry_recipients(): array {
     try {
         $r = all("SELECT cu.id, cu.email, cu.full_name FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND r.scope = 'hr'");
-        if (!$r) $r = all("SELECT cu.id, cu.email, cu.full_name FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) = 'ceo')");
+        if (!$r) $r = all("SELECT cu.id, cu.email, cu.full_name FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo','coo'))");
         return $r;
     } catch (Throwable $e) { return []; }
 }

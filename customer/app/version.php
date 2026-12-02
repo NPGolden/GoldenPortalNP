@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.294.1';
+const CP_VERSION = '1.295.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-323', 'version' => '1.295.0', 'date' => '2026-12-02', 'title' => 'New staff role COO (Chief Operating Officer) — holds what the CEO role holds: HR and owner pages, approvals, management of accounts, exports, ISO top management; two-step sign-in required', 'db' => 'install/migrate_cp_r97_323_coo_role.sql', 'check' => 'r9aq'],
         ['ref' => 'GAS-CP-R97-322', 'version' => '1.294.1', 'date' => '2026-12-02', 'title' => 'Onboarding checklist — head of department lines follow the personal manager of the account when one is set, otherwise the manager of the discipline', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-321', 'version' => '1.294.0', 'date' => '2026-12-02', 'title' => 'HR — onboarding and leaving checklist across departments: starts when the employment offer is accepted, lines for HR, IT, CEO, Warehouse, QHSE, head of department and the employee, portal ticks what it can read, clothing sizes on the offer acceptance', 'db' => 'install/migrate_cp_r97_321_hr_onboarding_checklist.sql', 'check' => 'r9ap'],
         ['ref' => 'GAS-CP-R97-320', 'version' => '1.293.0', 'date' => '2026-12-01', 'title' => 'Goods receipt — a line can be received as another code: an inventory code, or a code that came and is not yet in the inventory; stock, price, delivery note and requisition follow the code received', 'db' => 'install/migrate_cp_r97_320_receipt_replaced_code.sql', 'check' => 'r9ao'],
@@ -801,6 +802,7 @@ function cp_migration_state(): array {
         'r9an' => $has("SHOW COLUMNS FROM io_overtime LIKE 'settle'"),   // R97-319
         'r9ao' => $has("SHOW COLUMNS FROM po_receipt_lines LIKE 'sub_item_id'"),   // R97-320
         'r9ap' => $has("SHOW TABLES LIKE 'hr_ob_runs'"),   // R97-321
+        'r9aq' => $has("SELECT 1 FROM staff_roles WHERE LOWER(TRIM(name)) = 'coo'"),   // R97-323
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

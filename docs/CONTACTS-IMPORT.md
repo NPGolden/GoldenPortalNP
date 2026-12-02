@@ -5470,3 +5470,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Narrower, not wider: one person per checklist holds the head of department lines. No new input.
 
+## §601 Staff role COO — holds what the CEO role holds (GAS-CP-R97-323, v1.295.0)
+
+**Asked.** Define a role of COO which will also have access to what the CEO has.
+
+**Change.** Migration `migrate_cp_r97_323_coo_role.sql` (key r9aq): role `COO` in `staff_roles`, with the settings of the CEO role; nobody is given the role. `app/auth.php`: `CP_CEO_ROLES = ['ceo', 'coo']`, used by `hr_owner()`; `sec_role_must_2fa()` includes the COO. The COO is named beside the CEO in `export_people_can()` (col), `hr_owner_ids()` (hr7), HR notices (hr2, hry), `jd_is_ceo()` and its approver list (jd), `nl_approver()` / `nl_appr_ids()` (nl), `rcr_offer_approver_ids()` (rcr), `web_mgmt_ids()` (web), `pp_managers()` (pipe), `ism_top()` (ism) and the PM-app manager test (pm). Rights that hang on the account and not on the role (warehouse, purchasing, administrator) stay per account.
+
+**Tests (bench, invented data).** Migration run twice: one COO role with the CEO settings. The same account as CEO and as COO: 19 tests of rights and receiver lists, no difference; as Project Manager the owner, HR, management, export, approval and top-management tests are refused. Role, checklist and dashboard pages rendered for the COO without warnings.
+
+**Security.** The role is as strong as the CEO role; it is assigned only by those who manage accounts, and two-step sign-in is required. Proposed: only the CEO may give or remove the CEO and COO roles; a notice to the CEO whenever one of the two roles is given.
+

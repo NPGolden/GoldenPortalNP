@@ -24,7 +24,7 @@ const ISM_EXT = ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'txt', 'csv
 function ism_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'ism_records'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function ism_team(): array { $v = json_decode((string) cp_setting('ism_team', '[]'), true); return is_array($v) ? array_values(array_unique(array_map('intval', $v))) : []; }
 /** R97-083: who may decide which positions have access — the CEO and the General Manager only (staff role names). */
-function ism_top(): bool { static $v = null; if ($v === null) $v = is_staff() && function_exists('cp_role_name') && in_array(cp_role_name(), ['ceo', 'general manager'], true); return $v; }
+function ism_top(): bool { static $v = null; if ($v === null) $v = is_staff() && function_exists('cp_role_name') && in_array(cp_role_name(), ['ceo', 'coo', 'general manager'], true); return $v; }
 function ism_manage(): bool { return is_staff() && (is_cp_admin() || mgmt_can()); }
 function ism_has_links(): bool { static $h = null; if ($h === null) { try { $h = ism_has() && (bool) scalar("SHOW COLUMNS FROM ism_records LIKE 'parent_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function ism_has_ext(): bool { static $h = null; if ($h === null) { try { $h = ism_has_links() && (bool) scalar("SHOW COLUMNS FROM ism_records LIKE 'supplier_id'"); } catch (Throwable $e) { $h = false; } } return $h; }

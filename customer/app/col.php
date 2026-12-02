@@ -24,7 +24,7 @@ function cp_role_name(): string { static $n = null; if ($n === null) { $u = curr
 function mgmt_can(): bool { static $v = null; if ($v === null) { $v = is_staff() && ((function_exists('hr_owner') && hr_owner()) || in_array(cp_role_name(), ['general manager', 'managing director'], true)); } return $v; }
 /** R97-047: lists of people and customers leave the portal only through the CEO, the General Manager and the developer (staff role names).
  *  Being an administrator is no longer enough. Every export — and every refused attempt — is written to storage/exports.log. */
-function export_people_can(): bool { static $v = null; if ($v === null) $v = is_staff() && in_array(cp_role_name(), ['ceo', 'general manager', 'developer'], true); return $v; }
+function export_people_can(): bool { static $v = null; if ($v === null) $v = is_staff() && in_array(cp_role_name(), ['ceo', 'coo', 'general manager', 'developer'], true); return $v; }
 function export_log(string $what, int $rows, bool $ok = true): void { $u = current_user(); @file_put_contents(dirname(__DIR__) . '/storage/exports.log', date('Y-m-d H:i:s') . "\t" . (int)($u['id'] ?? 0) . "\t" . str_replace(["\t", "\n"], ' ', (string)($u['full_name'] ?? '')) . "\t" . $what . "\t" . $rows . "\t" . ($ok ? 'ok' : 'refused') . "\n", FILE_APPEND | LOCK_EX); }
 function require_export_people(string $what): array { $u = require_login(); if (!export_people_can()) { export_log($what, 0, false); http_response_code(403); exit(t('ex.only_mgmt')); } return $u; }
 function require_mgmt(): array { $u = require_login(); if (!mgmt_can()) { http_response_code(403); exit(t('err.noaccess')); } return $u; }

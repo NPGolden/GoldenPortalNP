@@ -583,7 +583,7 @@ function rcr_offer(int $id): ?array { if (!rcr_offer_can()) return null; $o = on
  *      the approver is never the person who asked. An offer prepared by the CEO needs no second person. Saving the terms again takes the approval away. ---- */
 function rcr_offer_appr_has(): bool { static $h = null; if ($h === null) { try { $h = rcr_offer_has() && (bool) scalar("SHOW COLUMNS FROM rc_offers LIKE 'appr_status'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function rcr_offer_approver(): bool { return rcr_offer_appr_has() && is_staff() && function_exists('mgmt_can') && mgmt_can(); }
-function rcr_offer_approver_ids(): array { try { return array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role <> 'customer' AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo', 'general manager', 'managing director'))"), 'id')); } catch (Throwable $e) { return []; } }
+function rcr_offer_approver_ids(): array { try { return array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role <> 'customer' AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo', 'coo', 'general manager', 'managing director'))"), 'id')); } catch (Throwable $e) { return []; } }
 /** R97-248: an approval holds until the validity date of the offer; after it the terms are approved again (with a new validity). */
 function rcr_offer_valid_passed(array $o): bool { return !empty($o['valid_until']) && (string) $o['valid_until'] < date('Y-m-d'); }
 function rcr_offer_appr_expired(array $o): bool { return rcr_offer_appr_has() && ($o['appr_status'] ?? null) === 'approved' && rcr_offer_valid_passed($o); }

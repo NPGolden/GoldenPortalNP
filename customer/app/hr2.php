@@ -368,7 +368,7 @@ function hr_log_weekly(): string {
     if (!function_exists('nf_push') || !function_exists('hr4_has') || !hr4_has()) return 'hr-log off'; $wk = date('o-W'); if ((string) cp_setting('hr_log_week', '') === $wk) return 'hr-log -';
     cp_setting_set('hr_log_week', $wk); $n = ['entered_by_hr' => 0, 'corrected' => 0, 'cancelled' => 0]; foreach (hr_log_rows(7, false) as $r) $n[$r['field']]++;
     if (!array_sum($n)) return 'hr-log 0';
-    $to = []; try { $to = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo', 'general manager', 'managing director'))"), 'id')); } catch (Throwable $e) {}
+    $to = []; try { $to = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo', 'coo', 'general manager', 'managing director'))"), 'id')); } catch (Throwable $e) {}
     if ($to) nf_push($to, 'hrq:digest', 'hrq:digest:' . $wk, t('hr.nf_digest', ['e' => $n['entered_by_hr'], 'c' => $n['corrected'], 'x' => $n['cancelled']]), null, url('hr_requests', ['log' => 1]) . '#hr-log', null, null);
     return 'hr-log ' . array_sum($n) . ' to ' . count($to);
 }

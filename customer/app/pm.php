@@ -90,7 +90,7 @@ function pm_is_manager(?int $uid = null): bool {
     static $c = [];
     $uid = $uid ?? (int)(current_user()['id'] ?? 0); if (!$uid || !is_staff()) return false;
     if (!isset($c[$uid])) {
-        $c[$uid] = (bool) scalar("SELECT COUNT(*) FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.id = ? AND (LOWER(r.name) LIKE '%manager%' OR LOWER(r.name) IN ('ceo', 'owner'))", [$uid]);
+        $c[$uid] = (bool) scalar("SELECT COUNT(*) FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.id = ? AND (LOWER(r.name) LIKE '%manager%' OR LOWER(r.name) IN ('ceo', 'coo', 'owner'))", [$uid]);
         if (!$c[$uid]) try { $c[$uid] = (bool) scalar('SELECT COUNT(*) FROM disciplines WHERE manager_user_id = ?', [$uid]) || (bool) scalar('SELECT COUNT(*) FROM customer_users WHERE manager_user_id = ? AND is_active = 1', [$uid]); } catch (Throwable $e) {}
     }
     return $c[$uid];

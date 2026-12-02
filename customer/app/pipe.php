@@ -72,7 +72,7 @@ function pp_overdue_days(array $o): ?int { if (empty($o['next_action_at'])) retu
 /** Who is responsible for the follow-up: the next-action owner, else the offer's creator. */
 function pp_owner(array $o): ?int { return (int)($o['next_action_user_id'] ?? 0) ?: ((int)($o['created_by'] ?? 0) ?: null); }
 /** Sales managers (copied on overdue follow-ups): administrators who see money + the Owner / CEO roles. */
-function pp_managers(): array { try { return array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu LEFT JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (cu.role = 'admin' OR r.scope IN ('owner','full') OR LOWER(r.name) = 'ceo')"), 'id')); } catch (Throwable $e) { return []; } }
+function pp_managers(): array { try { return array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu LEFT JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (cu.role = 'admin' OR r.scope IN ('owner','full') OR LOWER(r.name) IN ('ceo','coo'))"), 'id')); } catch (Throwable $e) { return []; } }
 
 /* ------------------------------------------------------------------ pipeline read model */
 /** Open offers with vessel / customer / owner / signals / success %, days in stage, overdue follow-up. */

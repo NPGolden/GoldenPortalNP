@@ -17,7 +17,7 @@ function jd_me(): int { return (int)(current_user()['id'] ?? 0); }
 /** HR, administrators and Management write and maintain job descriptions. */
 function jd_manage(): bool { return jd_has() && is_staff() && ((function_exists('hr_can') && hr_can()) || is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())); }
 function jd_is_gm(): bool { return is_staff() && function_exists('cp_role_name') && in_array(cp_role_name(), ['general manager', 'managing director'], true); }
-function jd_is_ceo(): bool { return is_staff() && ((function_exists('cp_role_name') && cp_role_name() === 'ceo') || (function_exists('hr_owner') && hr_owner())); }
+function jd_is_ceo(): bool { return is_staff() && ((function_exists('cp_role_name') && in_array(cp_role_name(), ['ceo', 'coo'], true)) || (function_exists('hr_owner') && hr_owner())); }
 /** The accounts that hold an approval step of this job description (empty = nobody holds it: the step is skipped). */
 function jd_step_users(array $jd, string $step): array {
     static $c = [];
@@ -26,7 +26,7 @@ function jd_step_users(array $jd, string $step): array {
         try {
             $c[$step] = array_map('intval', array_column(all($step === 'gm'
                 ? "SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND LOWER(TRIM(r.name)) IN ('general manager','managing director')"
-                : "SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (LOWER(TRIM(r.name)) = 'ceo' OR r.scope = 'owner')"), 'id'));
+                : "SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (LOWER(TRIM(r.name)) IN ('ceo','coo') OR r.scope = 'owner')"), 'id'));
         } catch (Throwable $e) { $c[$step] = []; }
     }
     return $c[$step];

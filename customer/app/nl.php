@@ -123,8 +123,8 @@ function nl_editable(array $I): void { if ($I['status'] !== 'draft') throw new R
 /* ---- R97-051: approval by the CEO / General Manager before an issue is sent ---- */
 function nl_appr_has(): bool { static $h = null; if ($h === null) { try { $h = nl_has() && (bool) scalar("SHOW COLUMNS FROM nl_issues LIKE 'appr_state'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** Those who approve — and who need no approval themselves: Owner scope, CEO, General Manager. */
-function nl_approver(): bool { return is_staff() && ((function_exists('mgmt_can') && mgmt_can()) || (function_exists('cp_role_name') && cp_role_name() === 'ceo')); }
-function nl_appr_ids(): array { static $c = null; if ($c === null) { try { $c = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo','general manager','managing director'))"), 'id')); } catch (Throwable $e) { $c = []; } } return $c; }
+function nl_approver(): bool { return is_staff() && ((function_exists('mgmt_can') && mgmt_can()) || (function_exists('cp_role_name') && in_array(cp_role_name(), ['ceo', 'coo'], true))); }
+function nl_appr_ids(): array { static $c = null; if ($c === null) { try { $c = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role IN ('staff','admin') AND (r.scope = 'owner' OR LOWER(TRIM(r.name)) IN ('ceo','coo','general manager','managing director'))"), 'id')); } catch (Throwable $e) { $c = []; } } return $c; }
 /** The rule is on by default; it rests while no approver account exists, so sending can never be locked out. */
 function nl_appr_on(): bool { return nl_appr_has() && (string) cp_setting('nl_approval', '1') === '1' && nl_appr_ids(); }
 /** Fingerprint of what the readers get and who gets it: an approval is valid for exactly this. */
