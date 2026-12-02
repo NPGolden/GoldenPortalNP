@@ -720,3 +720,22 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
     var p = pageOf(a.href); if (p && p === pageOf(location.href)) note(p);
   });
 })();
+
+/* R97-331: Budget pricing requests — put an estimate of the assistant into the fields of its line. Nothing is saved until procurement saves the form. */
+(function () {
+  function use(btn, onlyEmpty) {
+    var id = btn.getAttribute('data-sbp-use'), f = function (n) { return document.querySelector('input[name="p[' + id + '][' + n + ']"]'); };
+    var c = f('unit_cost'); if (!c || c.readOnly) return false; if (onlyEmpty && c.value.trim() !== '' && parseFloat(c.value.replace(/\./g, '').replace(',', '.')) > 0) return false;
+    c.value = btn.getAttribute('data-price') || ''; var w = f('lead_weeks'), s = f('proc_supplier'), n = f('proc_note');
+    if (w && btn.getAttribute('data-weeks') && (!onlyEmpty || w.value.trim() === '')) w.value = btn.getAttribute('data-weeks');
+    if (s && btn.getAttribute('data-seller') && s.value.trim() === '') s.value = btn.getAttribute('data-seller');
+    if (n && n.value.indexOf(btn.getAttribute('data-note')) < 0) n.value = (btn.getAttribute('data-note') + (n.value.trim() !== '' ? ' · ' + n.value.trim() : '')).slice(0, 300);
+    c.style.borderColor = 'var(--green, #2E7D32)'; c.dispatchEvent(new Event('input', { bubbles: true })); return true;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-sbp-use]') : null; if (b) { e.preventDefault(); use(b, false); return; }
+    var a = e.target.closest ? e.target.closest('[data-sbp-use-all]') : null; if (!a) return; e.preventDefault(); var n = 0;
+    document.querySelectorAll('[data-sbp-use]').forEach(function (x) { if (use(x, true)) n++; });
+    a.textContent = a.textContent.replace(/\s*\(\d+\)$/, '') + ' (' + n + ')';
+  });
+})();

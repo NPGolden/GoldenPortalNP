@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'System budgets (v1.300.0): procurement can now get price estimates from the assistant for the part lines you sent for pricing, which speeds up budget prices. A price that came from an estimate carries the remark AI estimate, not a quotation.',
       'IT department (v1.299.1): colleagues with the IT Department role can read the register of the company equipment and prepare IT equipment for a person. Nothing changes for projects.',
       'Hours to invoice — your step (v1.299.0): on Commercial › Accounting, a report marked «With the PM» waits for you. For every line of a service report or timesheet choose Include, Excluded (write the reason) or Covered by offer, Save, then press Pass to Sales. After that Sales sets rates and discounts and issues it to accounting; if Sales returns it you are notified with their note.',
       'IT support and tickets (v1.298.0): the personnel open IT tickets under IT and Cybersecurity › IT support; as project manager you read all of them there, beside the service tickets under Work › Tickets. The IT department does not see the service tickets. Notifications arrive only for pages the role of the receiver may open.',
