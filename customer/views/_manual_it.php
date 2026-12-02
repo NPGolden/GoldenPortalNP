@@ -80,6 +80,7 @@ return [
         'Write Your answer and press Answer. The ISMS team is notified. Everybody the incident was sent to sees the conversation.',
       ]],
       'Several owners: on an incident, Further owners can be chosen beside the Owner. All owners are named in the Owner column, are found by the owner filter and receive the due-date reminders. An owner who is not of the ISMS team receives the incident under Incidents sent to me.',
+      'Attachments (v1.297.0): every message of the conversation — the message of the team when sending, its answers, and the answer of a recipient — can carry up to 5 files of 25 MB each (PDF, Office, images, e-mail, zip). Choose them under Attachments before pressing Send or Answer. The files are listed under the message; they can be downloaded by the ISMS team and by the people the incident was sent to, and by nobody else. If one file is of a type that is not allowed or is too large, nothing is sent and the message names the file.',
       ['tip' => 'A closed incident takes no more messages. Every send is written in the History of the incident with the names.'],
     ]],
     ['id' => 'isms', 'title' => 'ISO 27001 — the overview and the registers', 'body' => [

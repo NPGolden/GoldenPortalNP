@@ -5500,3 +5500,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Only the ISMS team sends. A recipient sees the listed facts and the conversation — not the analysis, the files or other incidents; the record page keeps its access rule. Sending to a department widens who knows about an incident: the card states that a department is every active staff account, and each send is written in the history with the names. Messages are stored as text and escaped on output; 4 000 characters at most. Proposed: an optional tick «answers only to the team» for incidents where recipients should not read each other; e-mail copy of a sent incident for people who do not open the portal daily.
 
+## §604 ISO 27001 incidents — attachments in the conversation (GAS-CP-R97-326, v1.297.0)
+
+**Asked.** In the incidents people must be able to send attachments.
+
+**Change.** Migration `migrate_cp_r97_326_ism_incident_files.sql` (key r9as): `ism_inc_files` (record, message, stored name, original name, size, SHA-256, who). `app/isd.php`: `isd_uploads_check()` runs before the message is written (count, upload state, size up to `ISM_MAX_FILE`, extension in `ISM_EXT`), `isd_files_store()` saves under `storage/isms/inc` with a random name, `isd_files()`, `isd_file_send()` (?p=isms_inc&file=). File field `files[]` on the send form, the answer of the team and the answer of a recipient; the files are listed under their message.
+
+**Tests (bench, real uploads through a web server, invented files).** Answer of a recipient with two files: stored and listed. A PHP file beside a PDF: refused, no message and no file written. Six files: refused. Send by the team with a file; answer without file. Download: recipient 200, team 200, a staff account the incident was not sent to 404, unknown id 404; sent as attachment with nosniff. Pages rendered without warnings.
+
+**Security.** Same allowed types and size as the files of the registers; stored outside the web paths under a random name, never executed, always sent as a download with nosniff; the original name is cleaned. Download checks the incident, not only the file number. An attachment is visible to every recipient of the incident, as the conversation is. Proposed: virus scan of uploads on the server if the hosting offers one; a monthly figure of storage used by the ISMS in System health.
+

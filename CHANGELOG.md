@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.296.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.297.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.297.0 | GAS-CP-R97-326 | 2026-12-02 | ISO 27001 incidents — attachments in the conversation of an incident: the team and the recipients attach files to their messages | `install/migrate_cp_r97_326_ism_incident_files.sql` |
 | 1.296.0 | GAS-CP-R97-325 | 2026-12-02 | ISO 27001 incidents — send an incident to users or to departments, the people answer within the incident; several owners of an incident | `install/migrate_cp_r97_325_ism_incident_send.sql` |
 | 1.295.1 | GAS-CP-R97-324 | 2026-12-02 | Equipment of the personnel — lists by page with filters: register by person and discipline, what waits, standard packages by discipline, category and text | — |
 | 1.295.0 | GAS-CP-R97-323 | 2026-12-02 | New staff role COO (Chief Operating Officer) — holds what the CEO role holds: HR and owner pages, approvals, management of accounts, exports, ISO top management; two-step sign-in required | `install/migrate_cp_r97_323_coo_role.sql` |

@@ -3,6 +3,7 @@
  *  ?p=isms_inc[&id=][&st=open|closed|all][&q=] */
 require __DIR__ . '/_layout.php';
 $u = require_staff(); $on = function_exists('isd_has') && isd_has(); $id = (int)($_GET['id'] ?? 0);
+if ($on && !empty($_GET['file'])) { isd_file_send((int)$_GET['file']); exit; }   // R97-326: a file of the conversation
 if ($on && $id && function_exists('ism_can') && ism_can() && !isd_is_recipient($id)) redirect('isms_rec', ['id' => $id], '#isd');   // the ISMS team works on the record itself
 $r = $on && $id ? isd_rec($id) : null; if ($r && !isd_is_recipient($id)) $r = null;
 if ($id && !$r) { http_response_code(404); layout_head(t('isd.nav'), 'isms_inc'); echo '<h1>' . tt('err.notfound') . '</h1><p><a href="' . url('isms_inc') . '">' . tt('isd.nav') . '</a></p>'; layout_foot(); return; }
@@ -24,8 +25,9 @@ if ($r): isd_mark_read($id); $d = ism_data($r); $msgs = isd_thread($id); $self =
   <h2>💬 <?= tt('isd.thread') ?> <span class="count"><?= count($msgs) ?></span></h2>
   <?php if (!$msgs): ?><p class="hint"><?= tt('isd.thread_none') ?></p><?php else: $isdThread = $msgs; include __DIR__ . '/_isd_thread.php'; endif; ?>
   <?php if (isd_open($r)): ?>
-  <form method="post" action="<?= $self ?>#isd" data-lock style="margin-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="isd_reply"><input type="hidden" name="id" value="<?= $id ?>">
+  <form method="post" action="<?= $self ?>#isd" data-lock enctype="multipart/form-data" style="margin-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="isd_reply"><input type="hidden" name="id" value="<?= $id ?>">
     <div class="field"><label><?= tt('isd.reply_lbl') ?></label><textarea name="body" rows="4" maxlength="4000" required placeholder="<?= tt('isd.reply_ph') ?>"></textarea></div>
+    <?php if (isd_files_has()): ?><div class="field"><label><?= tt('isd.attach') ?></label><input type="file" name="files[]" multiple><span class="hint"><?= e(t('isd.attach_hint', ['n' => ISD_MAX_FILES, 'mb' => (int) round(ISM_MAX_FILE / 1048576)])) ?></span></div><?php endif; ?>
     <div class="btn-row"><button class="btn" type="submit">↩ <?= tt('isd.reply_btn') ?></button><span class="hint"><?= tt('isd.reply_hint') ?></span></div>
   </form>
   <?php else: ?><p class="hint"><?= tt('isd.e_closed') ?></p><?php endif; ?>

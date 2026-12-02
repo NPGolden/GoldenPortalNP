@@ -29,6 +29,7 @@ function isd_send_from_post(): int {
     $rid = (int)($_POST['id'] ?? 0); $r = isd_rec($rid); if (!$r) throw new RuntimeException(t('err.notfound'));
     if (!isd_open($r)) throw new RuntimeException(t('isd.e_closed'));
     $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 4000); if ($note === '') throw new RuntimeException(t('isd.e_note'));
+    $ups = isd_uploads_check();   // R97-326
     $staff = []; foreach (isd_staff() as $s) $staff[(int)$s['id']] = $s;
     $to = []; $names = [];
     foreach (array_unique(array_map('intval', (array)($_POST['discs'] ?? []))) as $d) { $dn = ''; foreach ($staff as $s) if ($d && (int)$s['discipline_id'] === $d) { $to[(int)$s['id']] = $d; $dn = (string)$s['discipline']; } if ($dn !== '') $names[] = $dn; }
@@ -38,7 +39,7 @@ function isd_send_from_post(): int {
     $new = 0; $have = array_map('intval', array_column(isd_sends($rid), 'user_id'));
     foreach ($to as $u => $d) { if (in_array($u, $have, true)) { q('UPDATE ism_inc_sends SET read_at = NULL WHERE record_id = ? AND user_id = ?', [$rid, $u]); continue; } q('INSERT INTO ism_inc_sends (record_id, user_id, discipline_id, sent_by, sent_name) VALUES (?,?,?,?,?)', [$rid, $u, $d ?: null, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120)]); $new++; }
     $toText = mb_substr(implode(', ', array_unique($names)), 0, 600);
-    q("INSERT INTO ism_inc_msgs (record_id, user_id, user_name, kind, to_text, body) VALUES (?,?,?, 'send', ?, ?)", [$rid, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120), $toText, $note]); $mid = (int) db()->lastInsertId();
+    q("INSERT INTO ism_inc_msgs (record_id, user_id, user_name, kind, to_text, body) VALUES (?,?,?, 'send', ?, ?)", [$rid, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120), $toText, $note]); $mid = (int) db()->lastInsertId(); if ($ups) isd_files_store($rid, $mid, $ups);
     if (function_exists('ism_event')) ism_event($rid, 'sent', $toText);
     if (function_exists('nf_push')) { try { nf_push(array_keys($to), 'ism:incsend', 'isminc:' . $rid . ':' . $mid, t('isd.nf_sent', ['c' => (string)$r['code'], 't' => mb_substr((string)$r['title'], 0, 90)]), $note, url('isms_inc', ['id' => $rid]), (int)$me['id'], (string)$me['full_name']); } catch (Throwable $e) {} }
     return $new;
@@ -52,8 +53,9 @@ function isd_reply_from_post(): int {
     if (!$team && !$rec) throw new RuntimeException(t('err.noaccess'));
     if (!isd_open($r)) throw new RuntimeException(t('isd.e_closed'));
     $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 4000); if ($body === '') throw new RuntimeException(t('isd.e_body'));
+    $ups = isd_uploads_check();   // R97-326
     $me = current_user();
-    q("INSERT INTO ism_inc_msgs (record_id, user_id, user_name, kind, body) VALUES (?,?,?, 'reply', ?)", [$rid, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120), $body]); $mid = (int) db()->lastInsertId();
+    q("INSERT INTO ism_inc_msgs (record_id, user_id, user_name, kind, body) VALUES (?,?,?, 'reply', ?)", [$rid, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120), $body]); $mid = (int) db()->lastInsertId(); if ($ups) isd_files_store($rid, $mid, $ups);
     $sent = isd_sends($rid);
     if ($team && !$rec) { $to = array_map('intval', array_column($sent, 'user_id')); q('UPDATE ism_inc_sends SET read_at = NULL WHERE record_id = ?', [$rid]); }   // the team answers: every person of the incident is told
     else { $to = array_merge(isd_team_ids(), array_map('intval', array_column($sent, 'sent_by'))); if (function_exists('ism_event')) ism_event($rid, 'reply', mb_substr($body, 0, 200)); }   // a person answers: the team and whoever sent it
@@ -103,4 +105,40 @@ function isd_owners_from_post(int $rid): void {
     if (!$new || !isd_has()) return; $me = current_user(); $have = array_map('intval', array_column(isd_sends($rid), 'user_id'));
     foreach ($new as $u) if (!in_array($u, $have, true)) q('INSERT INTO ism_inc_sends (record_id, user_id, discipline_id, sent_by, sent_name) VALUES (?,?,NULL,?,?)', [$rid, $u, (int)$me['id'], mb_substr((string)$me['full_name'], 0, 120)]);
     if (function_exists('nf_push')) { try { nf_push($new, 'ism:incowner', 'isminc:' . $rid . ':own:' . implode('-', $new), t('isd.nf_owner', ['c' => (string)$r['code'], 't' => mb_substr((string)$r['title'], 0, 90)]), null, url('isms_inc', ['id' => $rid]), (int)$me['id'], (string)$me['full_name']); } catch (Throwable $e) {} }
+}
+
+/* ------------------------------------------------------------------ files attached to a message (R97-326) */
+const ISD_MAX_FILES = 5;   // per message
+function isd_files_has(): bool { static $h = null; if ($h === null) { try { $h = isd_has() && (bool) scalar("SHOW TABLES LIKE 'ism_inc_files'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function isd_files_dir(): string { $d = ism_dir() . '/inc'; if (!is_dir($d)) @mkdir($d, 0750, true); return $d; }
+/** The uploads of the form field files[] as a list of [name, tmp_name, size, error], empty slots dropped. */
+function isd_uploads(): array {
+    $f = $_FILES['files'] ?? null; if (!is_array($f) || !isset($f['name'])) return []; $o = [];
+    foreach ((array)$f['name'] as $i => $n) { if ((int)(((array)$f['error'])[$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue; $o[] = ['name' => (string)$n, 'tmp_name' => (string)(((array)$f['tmp_name'])[$i] ?? ''), 'size' => (int)(((array)$f['size'])[$i] ?? 0), 'error' => (int)(((array)$f['error'])[$i] ?? 1)]; }
+    return $o;
+}
+/** Checked BEFORE the message is written, so that a refused file never leaves a message without its attachment. */
+function isd_uploads_check(): array {
+    $ups = isd_uploads(); if (!$ups) return []; if (!isd_files_has()) throw new RuntimeException(t('ism.e_file'));
+    if (count($ups) > ISD_MAX_FILES) throw new RuntimeException(t('isd.e_files_n', ['n' => ISD_MAX_FILES]));
+    foreach ($ups as $up) { $ext = strtolower(pathinfo($up['name'], PATHINFO_EXTENSION)); if ($up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($up['tmp_name']) || $up['size'] <= 0 || $up['size'] > ISM_MAX_FILE || !in_array($ext, ISM_EXT, true)) throw new RuntimeException(t('isd.e_file', ['f' => mb_substr(basename($up['name']), 0, 80)])); }
+    return $ups;
+}
+function isd_files_store(int $rid, int $mid, array $ups): int {
+    $u = current_user(); $n = 0;
+    foreach ($ups as $up) { $ext = strtolower(pathinfo($up['name'], PATHINFO_EXTENSION)); $stored = bin2hex(random_bytes(16)) . '.' . $ext; $path = isd_files_dir() . '/' . $stored; if (!@move_uploaded_file($up['tmp_name'], $path)) continue;
+        $name = mb_substr((string) preg_replace('/[^\p{L}\p{N} ._()\-]+/u', '_', basename($up['name'])), 0, 190);
+        q('INSERT INTO ism_inc_files (record_id, msg_id, stored_name, original_name, size_bytes, sha256, uploaded_by, uploaded_name) VALUES (?,?,?,?,?,?,?,?)', [$rid, $mid, $stored, $name, $up['size'], (string) hash_file('sha256', $path), (int)($u['id'] ?? 0) ?: null, mb_substr((string)($u['full_name'] ?? ''), 0, 120)]); $n++; }
+    if ($n && function_exists('ism_event')) ism_event($rid, 'file', t('isd.files_n', ['n' => $n]));
+    return $n;
+}
+/** Files of the conversation of an incident, grouped by message id. */
+function isd_files(int $rid): array { $o = []; if (isd_files_has()) foreach (all('SELECT id, msg_id, original_name, size_bytes FROM ism_inc_files WHERE record_id = ? ORDER BY id', [$rid]) as $f) $o[(int)$f['msg_id']][] = $f; return $o; }
+/** Download: for the ISMS team and for the people the incident was sent to — nobody else. */
+function isd_file_send(int $fid): void {
+    $f = isd_files_has() && is_staff() ? one('SELECT * FROM ism_inc_files WHERE id = ?', [$fid]) : null;
+    if (!$f || !isd_rec((int)$f['record_id']) || !((function_exists('ism_can') && ism_can()) || isd_is_recipient((int)$f['record_id']))) { http_response_code(404); exit; }
+    $p = isd_files_dir() . '/' . basename((string)$f['stored_name']); if (!is_file($p)) { http_response_code(404); exit; }
+    while (ob_get_level()) ob_end_clean();
+    header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="' . str_replace(['"', "\r", "\n"], '', (string)$f['original_name']) . '"'); header('Content-Length: ' . filesize($p)); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, no-store'); readfile($p); exit;
 }
