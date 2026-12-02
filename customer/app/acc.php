@@ -26,6 +26,40 @@ function acc_can_prepare(?int $pid = null): bool {
     if ($pid) { $u = current_user(); return (int) scalar('SELECT pm_user_id FROM projects WHERE id = ?', [$pid]) === (int)$u['id']; }
     return (bool) scalar("SELECT COUNT(*) FROM projects WHERE pm_user_id = ? AND status <> 'completed'", [(int)current_user()['id']]);
 }
+/* ---- R97-329: two steps before accounting — the PM decides what is charged, Sales prices and issues ---- */
+function acc_stage_has(): bool { static $h = null; if ($h === null) { try { $h = acc_has() && (bool) scalar("SHOW COLUMNS FROM acc_reports LIKE 'stage'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** Sales step: administrators and the accounts ticked "May prepare accounting reports". */
+function acc_is_sales(): bool { return acc_has() && is_staff() && !(function_exists('fin_blocked') && fin_blocked()) && (is_cp_admin() || acc_user_flag('can_accounting')); }
+/** The project managers of a report: the PM of its project, or of the projects of its lines when the report covers a vessel. */
+function acc_pm_ids(array $R): array {
+    $ids = []; if (!empty($R['project_id'])) $ids[] = (int) scalar('SELECT pm_user_id FROM projects WHERE id = ?', [(int)$R['project_id']]);
+    else foreach (all('SELECT DISTINCT p.pm_user_id FROM acc_lines a JOIN projects p ON p.id = a.project_id WHERE a.report_id = ?', [(int)$R['id']]) as $x) $ids[] = (int)$x['pm_user_id'];
+    return array_values(array_unique(array_filter($ids)));
+}
+/** PM step: the PM(s) of the report and the administrators; when no project of the report has a PM, the Sales accounts — otherwise nobody could decide. */
+function acc_is_pm_of(array $R): bool {
+    if (!acc_has() || !is_staff() || (function_exists('fin_blocked') && fin_blocked())) return false; if (is_cp_admin()) return true;
+    $pm = acc_pm_ids($R); return $pm ? in_array((int)current_user()['id'], $pm, true) : acc_user_flag('can_accounting');
+}
+function acc_sales_ids(): array { try { return array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') AND can_accounting = 1"), 'id')); } catch (Throwable $e) { return []; } }
+function acc_stage_pill(array $R): string { return $R['status'] === 'draft' && acc_stage_has() ? pill(($R['stage'] ?? 'pm') === 'sales' ? 'navy' : 'gold', t('acc.stage_' . (($R['stage'] ?? 'pm') === 'sales' ? 'sales' : 'pm'))) : ''; }
+/** The PM has decided: the report passes to Sales. */
+function acc_pass_to_sales(int $id): void {
+    $R = acc_load($id); if (!$R || !acc_stage_has() || $R['status'] !== 'draft' || $R['stage'] !== 'pm' || !acc_is_pm_of($R)) throw new RuntimeException(t('err.noaccess'));
+    if (!$R['lines']) throw new RuntimeException(t('acc.nothing_to_issue'));
+    foreach ($R['lines'] as $l) { if ($l['state'] === 'covered' && !$l['offer_id']) throw new RuntimeException(t('acc.need_offer')); if ($l['state'] === 'excluded' && trim((string)$l['exclude_reason']) === '') throw new RuntimeException(t('acc.e_why', ['n' => $l['user_name'] . ' ' . fmt_date($l['work_date'])])); }
+    $u = current_user(); q("UPDATE acc_reports SET stage = 'sales', pm_done_at = NOW(), pm_done_by = ?, pm_done_name = ?, stage_note = NULL WHERE id = ?", [(int)$u['id'], (string)$u['full_name'], $id]);
+    acc_event($id, 'to_sales'); $to = acc_sales_ids();
+    if ($to && function_exists('nf_push')) { try { nf_push($to, 'acc:to_sales', 'acc:' . $id, t('acc.nf_to_sales', ['r' => trim(($R['vessel'] ?: '') . ' ' . ($R['project_code'] ?: ''))]), null, url('acc_report', ['id' => $id]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {} }
+}
+/** Sales returns the report to the PM with a note. */
+function acc_back_to_pm(int $id, string $note): void {
+    $R = acc_load($id); if (!$R || !acc_stage_has() || !in_array($R['status'], ['draft', 'returned'], true) || $R['stage'] !== 'sales' || !acc_is_sales()) throw new RuntimeException(t('err.noaccess'));
+    $note = mb_substr(trim($note), 0, 1000); if ($note === '') throw new RuntimeException(t('acc.need_note'));
+    q("UPDATE acc_reports SET stage = 'pm', stage_note = ?" . ($R['status'] === 'returned' ? ", status = 'draft'" : '') . ' WHERE id = ?', [$note, $id]);
+    acc_event($id, 'to_pm', $note); $u = current_user(); $to = acc_pm_ids($R);
+    if ($to && function_exists('nf_push')) { try { nf_push($to, 'acc:to_pm', 'acc:' . $id, t('acc.nf_to_pm', ['r' => trim(($R['vessel'] ?: '') . ' ' . ($R['project_code'] ?: ''))]), $note, url('acc_report', ['id' => $id]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {} }
+}
 /** Answers as accounting (invoiced / returned): administrators and accounts ticked "Accounting". */
 /** R76-004: lines covered by an offer (lump sum already in the budget) — settled against the offer, never invoiced per hour. */
 function acc_cov_has(): bool { static $h = null; if ($h === null) { try { $h = acc_has() && (bool) scalar("SHOW COLUMNS FROM acc_lines LIKE 'offer_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
@@ -42,7 +76,7 @@ function acc_offers_for(array $R): array {
 function acc_offer_covered(int $oid): array { return acc_cov_has() ? (one("SELECT COUNT(*) n, COALESCE(SUM(hours),0) h, COUNT(DISTINCT report_id) r FROM acc_lines WHERE offer_id = ? AND state = 'covered'", [$oid]) ?: ['n' => 0, 'h' => 0, 'r' => 0]) : ['n' => 0, 'h' => 0, 'r' => 0]; }
 /** Every line of a draft report → covered by the offer; then the report can be closed without accounting. */
 function acc_cover_all(int $id, int $oid): int {
-    $R = acc_load($id); if (!$R || !$R['can_edit']) throw new RuntimeException(t('err.noaccess'));
+    $R = acc_load($id); if (!$R || empty($R['can_pm'])) throw new RuntimeException(t('err.noaccess'));   // R97-329: a decision of the PM
     if (!$oid || !in_array($oid, array_map(fn($o) => (int)$o['id'], acc_offers_for($R)), true)) throw new RuntimeException(t('acc.need_offer'));
     q('UPDATE acc_reports SET offer_id = ? WHERE id = ?', [$oid, $id]);
     q("UPDATE acc_lines SET state = 'covered', offer_id = ?, discount_pct = 0, discount_reason = NULL, value = 0 WHERE report_id = ? AND state IN ('draft','excluded','covered')", [$oid, $id]);
@@ -52,6 +86,7 @@ function acc_cover_all(int $id, int $oid): int {
 /** Close a draft without accounting: allowed only when no line is left to invoice (all excluded or covered by an offer). */
 function acc_close(int $id): void {
     $R = acc_load($id); if (!$R || !in_array($R['status'], ['draft', 'returned'], true) || !acc_can_prepare((int)$R['project_id'] ?: null)) throw new RuntimeException(t('err.noaccess'));
+    if (acc_stage_has()) { if ($R['stage'] !== 'sales') throw new RuntimeException(t('acc.e_stage_pm')); if (!acc_is_sales()) throw new RuntimeException(t('acc.e_sales_only')); }   // R97-329
     if (!$R['lines']) throw new RuntimeException(t('acc.no_lines'));
     foreach ($R['lines'] as $l) { if (!in_array($l['state'], ['excluded', 'covered'], true)) throw new RuntimeException(t('acc.close_not_empty')); if ($l['state'] === 'covered' && !$l['offer_id']) throw new RuntimeException(t('acc.need_offer')); }
     $u = current_user();
@@ -253,7 +288,8 @@ function acc_load(int $id): ?array {
                        FROM acc_lines a' . (acc_cov_has() ? ' LEFT JOIN offers o ON o.id = a.offer_id' : '') . ' LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN subprojects s ON s.id = a.subproject_id LEFT JOIN disciplines d ON d.id = a.discipline_id LEFT JOIN rate_items i ON i.id = a.rate_item_id
                        WHERE a.report_id = ? ORDER BY p.project_code, s.sort_order, s.code, d.sort_order, a.work_date, a.user_name, FIELD(a.hour_type,"normal","overtime","holiday","travel")', [$id]);
     $R['events'] = all('SELECT * FROM acc_events WHERE report_id = ? ORDER BY id', [$id]);
-    $R['can_edit'] = $R['status'] === 'draft' && acc_can_prepare((int)$R['project_id'] ?: null);
+    if (acc_stage_has()) { $R['stage'] = ($R['stage'] ?? 'pm') === 'sales' ? 'sales' : 'pm'; $R['can_pm'] = $R['status'] === 'draft' && $R['stage'] === 'pm' && acc_is_pm_of($R); $R['can_sales'] = $R['status'] === 'draft' && $R['stage'] === 'sales' && acc_is_sales(); $R['can_edit'] = $R['can_pm'] || $R['can_sales']; }   // R97-329
+    else { $R['stage'] = 'sales'; $R['can_edit'] = $R['status'] === 'draft' && acc_can_prepare((int)$R['project_id'] ?: null); $R['can_pm'] = $R['can_sales'] = $R['can_edit']; }
     return $R;
 }
 /** Create a draft report for a scope and period: every open line in scope joins it and is priced. */
@@ -331,16 +367,19 @@ function acc_recalc(int $id): void {
 /** The PM's review: include / exclude, discounts, zone and rate overrides per line; header discount, zone, note on the report. */
 function acc_lines_save_from_post(int $id): void {
     $R = acc_load($id); if (!$R || !$R['can_edit']) throw new RuntimeException(t('err.noaccess'));
+    $asPm = !empty($R['can_pm']); $asSales = !empty($R['can_sales']);   // R97-329: the PM decides charge / not charge / covered; Sales sets rates, zones per line and discounts
     $zone = ($_POST['zone'] ?? $R['zone']) === 'overseas' ? 'overseas' : 'local';
-    $hd = max(0.0, min(100.0, (float) str_replace(',', '.', (string)($_POST['header_discount_pct'] ?? '0'))));
+    $hd = $asSales ? max(0.0, min(100.0, (float) str_replace(',', '.', (string)($_POST['header_discount_pct'] ?? '0')))) : (float)$R['header_discount_pct'];
     $zoneChanged = $zone !== $R['zone'];
     q('UPDATE acc_reports SET zone = ?, header_discount_pct = ?, note = ?, period_start = ?, period_end = ? WHERE id = ?',
       [$zone, $hd, mb_substr(trim((string)($_POST['note'] ?? '')), 0, 1000) ?: null,
        preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['from'] ?? '')) ? $_POST['from'] : $R['period_start'], preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['to'] ?? '')) ? $_POST['to'] : $R['period_end'], $id]);
-    $cov = acc_cov_has(); $oid = $cov ? ((int)($_POST['offer_id'] ?? 0) ?: null) : null; if ($cov) { if ($oid && !in_array($oid, array_map(fn($o) => (int)$o['id'], acc_offers_for($R)), true)) $oid = null; q('UPDATE acc_reports SET offer_id = ? WHERE id = ?', [$oid, $id]); }   // R76-004
+    $cov = acc_cov_has(); $oid = $cov ? ($asPm ? ((int)($_POST['offer_id'] ?? 0) ?: null) : ((int)$R['offer_id'] ?: null)) : null; if ($cov && $asPm) { if ($oid && !in_array($oid, array_map(fn($o) => (int)$o['id'], acc_offers_for($R)), true)) $oid = null; q('UPDATE acc_reports SET offer_id = ? WHERE id = ?', [$oid, $id]); }   // R76-004
     $inc = (array)($_POST['inc'] ?? []); $disc = (array)($_POST['disc'] ?? []); $why = (array)($_POST['why'] ?? []); $lz = (array)($_POST['lz'] ?? []); $ri = (array)($_POST['ri'] ?? []);
     foreach ($R['lines'] as $l) {
         $lid = (int)$l['id']; if (!array_key_exists($lid, $inc) && !array_key_exists($lid, $disc)) continue;
+        if (!$asPm) { if (in_array($l['state'], ['excluded', 'covered'], true)) continue; $inc[$lid] = '1'; }   // Sales: what is charged stays as the PM decided
+        if (!$asSales) { $disc[$lid] = (string)$l['discount_pct']; $ri[$lid] = (int)$l['rate_item_id']; $lz[$lid] = (string)$l['zone']; if ((string)($inc[$lid] ?? '1') === '1') $why[$lid] = $l['state'] === 'draft' ? (string)$l['discount_reason'] : ''; }   // the PM: rates and discounts stay as they are
         $include = (string)($inc[$lid] ?? '1') !== '0';
         if ($cov && (string)($inc[$lid] ?? '1') === '2') { if (!$oid) throw new RuntimeException(t('acc.need_offer')); q("UPDATE acc_lines SET state = 'covered', offer_id = ?, discount_pct = 0, discount_reason = NULL, exclude_reason = ?, value = 0 WHERE id = ? AND report_id = ?", [$oid, mb_substr(trim((string)($why[$lid] ?? '')), 0, 255) ?: null, $lid, $id]); continue; }   // R76-004
         $d = max(0.0, min(100.0, (float) str_replace(',', '.', (string)($disc[$lid] ?? '0'))));
@@ -357,7 +396,7 @@ function acc_lines_save_from_post(int $id): void {
 }
 /** Put a line back (excluded → draft) or release it from a draft report (→ open). */
 function acc_line_release(int $id, int $lid): void {
-    $R = acc_load($id); if (!$R || !$R['can_edit']) throw new RuntimeException(t('err.noaccess'));
+    $R = acc_load($id); if (!$R || empty($R['can_pm'])) throw new RuntimeException(t('err.noaccess'));
     q("UPDATE acc_lines SET state = 'open', report_id = NULL, discount_pct = 0, discount_reason = NULL, exclude_reason = NULL, value = NULL WHERE id = ? AND report_id = ? AND state IN ('draft','excluded','covered')", [$lid, $id]); if (acc_cov_has()) q('UPDATE acc_lines SET offer_id = NULL WHERE id = ? AND report_id = ?', [$lid, $id]);
     acc_recalc($id);
 }
@@ -383,6 +422,7 @@ function acc_budget_rows(array $R): array {
 function acc_issue(int $id): array {
     $R = acc_load($id); if (!$R || !acc_can_prepare((int)$R['project_id'] ?: null)) throw new RuntimeException(t('err.noaccess'));
     if (!in_array($R['status'], ['draft', 'returned'], true)) throw new RuntimeException(t('acc.not_draft'));
+    if (acc_stage_has()) { if ($R['stage'] !== 'sales') throw new RuntimeException(t('acc.e_stage_pm')); if (!acc_is_sales()) throw new RuntimeException(t('acc.e_sales_only')); }   // R97-329
     $inc = array_values(array_filter($R['lines'], fn($l) => !in_array($l['state'], ['excluded', 'covered'], true)));
     if (!$inc) throw new RuntimeException(t($R['lines'] ? 'acc.nothing_to_issue2' : 'acc.nothing_to_issue'));
     foreach ($R['lines'] as $l) if ($l['state'] === 'covered' && !$l['offer_id']) throw new RuntimeException(t('acc.need_offer'));
@@ -546,7 +586,7 @@ function acc_answer_from_post(int $id): void {
     } elseif ($kind === 'returned') {
         if ($note === null) throw new RuntimeException(t('acc.need_note'));
         q("UPDATE acc_lines SET state = 'draft' WHERE report_id = ? AND state = 'reported'", [$id]);    // back to the PM, same report, next revision
-        q("UPDATE acc_reports SET status = 'returned', answered_at = NOW(), answered_by = ?, answered_name = ?, answer_note = ? WHERE id = ?", [(int)$u['id'], (string)$u['full_name'], $note, $id]);
+        q("UPDATE acc_reports SET status = 'returned', " . (acc_stage_has() ? "stage = 'sales', " : '') . "answered_at = NOW(), answered_by = ?, answered_name = ?, answer_note = ? WHERE id = ?", [(int)$u['id'], (string)$u['full_name'], $note, $id]);
         acc_event($id, 'returned', $note);
     } else throw new RuntimeException(t('err.notfound'));
     acc_cascade_docs($id);

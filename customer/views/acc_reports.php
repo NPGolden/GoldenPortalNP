@@ -69,7 +69,7 @@ layout_head(t('acc.title'), 'acc_reports');
       <td class="hint"><?= $r['period_start'] ? e(fmt_date($r['period_start'])) : '…' ?> – <?= $r['period_end'] ? e(fmt_date($r['period_end'])) : '…' ?></td>
       <td class="num"><?= e(acc_h((float)$r['total_hours'])) ?> <span class="hint">(<?= (int)$r['n_lines'] ?>)</span></td>
       <td class="num"><?= fin_visible() ? e(acc_m((float)$r['total_net'], $r['currency'])) : fin_masked() ?></td>
-      <td><?= acc_status_pill($r['status']) ?></td>
+      <td><?= acc_status_pill($r['status']) ?><?= function_exists('acc_stage_pill') ? ' ' . acc_stage_pill($r) : '' ?></td>
       <td class="hint"><?= e($r['invoice_ref'] ?: '—') ?><?= $r['invoice_date'] ? '<br>' . e(fmt_date($r['invoice_date'])) : '' ?></td>
       <td class="hint"><?= e($r['created_name'] ?: '') ?><br><?= e(fmt_date(substr((string)$r['created_at'], 0, 10))) ?></td>
       <td class="ob-act"><a class="btn btn--ghost btn--sm" href="<?= url('acc_report', ['id' => $r['id']]) ?>"><?= tt('fsr.open') ?></a></td></tr>

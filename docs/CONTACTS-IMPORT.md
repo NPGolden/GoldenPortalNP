@@ -5534,3 +5534,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** This closes an information leak (titles and first lines of offers, contacts and accounting in notifications) for limited roles and gives IT a least-privilege role. Limits: an Administrator account is not limited by any role — the account type must be Staff; full-scope staff still receive what their role opens. Proposed: a report in Settings of all Administrator accounts with their role, for review by the CEO; split of the full scope by department (Sales, Technical, Accounts) so that full-scope staff see only their department.
 
+## §607 Hours of service reports and timesheets — the PM decides, then Sales (GAS-CP-R97-329, v1.299.0)
+
+**Asked.** For service reports and timesheets, the first stage — choosing to charge or not charge the manhours — must be done by the PMs, and then the process passes to Sales.
+
+**Before.** One preparation step: an administrator, an account ticked «May prepare accounting reports» or the PM could include / exclude lines, set rates and discounts and issue to accounting.
+
+**Change.** Migration `migrate_cp_r97_329_acc_pm_then_sales.sql` (key r9au): `acc_reports.stage` (pm / sales), `pm_done_at`, `pm_done_by`, `pm_done_name`, `stage_note`; reports already in preparation are set to the Sales step. `app/acc.php`: `acc_is_pm_of()` (PM of the project, or of the projects of the lines for a vessel report; administrators; the Sales accounts only when no PM exists), `acc_is_sales()`, `acc_pass_to_sales()` (every excluded line needs its reason, every covered line its offer), `acc_back_to_pm()` (note required); `acc_load()` gives `can_pm` / `can_sales`; `acc_lines_save_from_post()` applies charge decisions only at the PM step and rates, line zones and discounts only at the Sales step; release and cover-all are PM decisions; `acc_issue()` and `acc_close()` need the Sales step and a Sales account; a report returned by accounting returns to the Sales step. Actions `acc_pass`, `acc_back`. Page: step banner, Pass to Sales, Return to the PM; fields shown by step. Notifications `acc:to_sales`, `acc:to_pm`.
+
+**Tests (bench, invented hours).** Created by Sales: starts with the PM. Sales and an engineer cannot save; Sales cannot issue at the PM step. PM excludes lines; a discount and a header discount sent by the PM are ignored; pass refused while a line has no reason; passed after the reason. After passing the PM cannot save, release or issue. Sales sets a discount and a header discount; its attempt to charge excluded lines is ignored. Return without note refused; with note the PM is notified and can decide again, the discount of Sales is kept. Sales issues: number, PDF and Excel, lines reported. Page rendered for PM and Sales at both steps: only the fields of the step.
+
+**Security.** Separation of duties: who decides what is charged cannot price or issue, and the reverse; each step records who and when. No new data shown. Proposed: a monthly list of lines not charged, by reason and PM, for management review.
+
