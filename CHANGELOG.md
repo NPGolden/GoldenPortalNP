@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.299.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.299.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.299.1 | GAS-CP-R97-330 | 2026-12-02 | IT department role — reads the register of the company equipment and gives units to people (Equipment to give); the role counts as the IT team for equipment | — |
 | 1.299.0 | GAS-CP-R97-329 | 2026-12-02 | Hours of service reports and timesheets — the PM decides what is charged, then the accounting report passes to Sales, who price and issue it to accounting | `install/migrate_cp_r97_329_acc_pm_then_sales.sql` |
 | 1.298.0 | GAS-CP-R97-328 | 2026-12-02 | Notifications only for pages a person may open; IT department role limited to its own scope; IT tickets of the personnel, separate from the service tickets; PMs read all tickets | `install/migrate_cp_r97_328_it_scope_tickets_notifications.sql` |
 | 1.297.1 | GAS-CP-R97-327 | 2026-12-02 | Night view — colours reviewed over the whole portal: drop-down lists, chosen entries, multi-select lists, light panels and dark text of the day palette | — |

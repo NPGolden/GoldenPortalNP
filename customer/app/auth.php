@@ -133,8 +133,8 @@ function it_only(): bool {
     if (!$u || !is_staff() || is_cp_admin() || empty($u['staff_role_id'])) return $v = false;
     try { return $v = (string) scalar('SELECT scope FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']]) === 'it'; } catch (Throwable $e) { return $v = false; }
 }
-const IT_PAGES = ['isms', 'isms_rec', 'mcs', 'hr_equipment', 'eq_prepare'];   // on top of EMP_PAGES; every page keeps its own rule (ISMS team, IT register)
-const IT_ACTIONS = ['ism_save', 'ism_delete', 'ism_file_add', 'ism_file_del', 'ism_import', 'ism_eq_add', 'ism_tr_attend', 'ism_tr_create', 'ism_tr_link', 'isd_send', 'hre_add', 'hre_del'];   // on top of EMP_ACTIONS
+const IT_PAGES = ['isms', 'isms_rec', 'mcs', 'hr_equipment', 'eq_prepare', 'inv_equipment', 'inv_equipment_unit'];   // R97-330: + the register of the company equipment, to give units to people   // on top of EMP_PAGES; every page keeps its own rule (ISMS team, IT register)
+const IT_ACTIONS = ['ism_save', 'ism_delete', 'ism_file_add', 'ism_file_del', 'ism_import', 'ism_eq_add', 'ism_tr_attend', 'ism_tr_create', 'ism_tr_link', 'isd_send', 'hre_add', 'hre_del', 'eqp_give', 'eqp_give_many', 'eqp_save', 'eqp_take_back'];   // on top of EMP_ACTIONS
 function pa_only(): bool {
     static $v = null; if ($v !== null) return $v; $u = current_user();
     if (!$u || !is_staff() || is_cp_admin() || empty($u['staff_role_id'])) return $v = false;

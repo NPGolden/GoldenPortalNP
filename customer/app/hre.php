@@ -25,7 +25,7 @@ function hre_can(): bool { return hre_has() && is_staff() && ((function_exists('
  *  Preparing is not issuing: the lines wait as drafts and HR puts them on the issue list. */
 /** R97-289: the IT & Cybersecurity team reads the register of the equipment it looks after (computers, telephones, keys and cards) — read only. */
 const HRE_IT_CATS = ['it', 'phone', 'access'];
-function hre_it_member(): bool { static $v = null; if ($v === null) { try { $v = hre_has() && is_staff() && function_exists('ism_team') && (in_array(hre_me(), ism_team(), true) || (function_exists('ism_by_position') && ism_by_position())); } catch (Throwable $e) { $v = false; } } return $v; }
+function hre_it_member(): bool { static $v = null; if ($v === null) { try { $v = hre_has() && is_staff() && ((function_exists('it_only') && it_only()) /* R97-330: an account with the IT department role */ || (function_exists('ism_team') && (in_array(hre_me(), ism_team(), true) || (function_exists('ism_by_position') && ism_by_position())))); } catch (Throwable $e) { $v = false; } } return $v; }
 function hre_reg_can(): bool { return hre_can() || hre_it_member(); }
 function hre_prep_cats(): array {
     static $c = null; if ($c !== null) return $c; $c = []; if (!hre_has() || !is_staff()) return $c; if (hre_can()) return $c = HRE_CATS;

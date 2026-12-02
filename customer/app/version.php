@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.299.0';
+const CP_VERSION = '1.299.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-330', 'version' => '1.299.1', 'date' => '2026-12-02', 'title' => 'IT department role — reads the register of the company equipment and gives units to people (Equipment to give); the role counts as the IT team for equipment', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-329', 'version' => '1.299.0', 'date' => '2026-12-02', 'title' => 'Hours of service reports and timesheets — the PM decides what is charged, then the accounting report passes to Sales, who price and issue it to accounting', 'db' => 'install/migrate_cp_r97_329_acc_pm_then_sales.sql', 'check' => 'r9au'],
         ['ref' => 'GAS-CP-R97-328', 'version' => '1.298.0', 'date' => '2026-12-02', 'title' => 'Notifications only for pages a person may open; IT department role limited to its own scope; IT tickets of the personnel, separate from the service tickets; PMs read all tickets', 'db' => 'install/migrate_cp_r97_328_it_scope_tickets_notifications.sql', 'check' => 'r9at'],
         ['ref' => 'GAS-CP-R97-327', 'version' => '1.297.1', 'date' => '2026-12-02', 'title' => 'Night view — colours reviewed over the whole portal: drop-down lists, chosen entries, multi-select lists, light panels and dark text of the day palette', 'db' => null, 'check' => null],

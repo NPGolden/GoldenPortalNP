@@ -5546,3 +5546,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Separation of duties: who decides what is charged cannot price or issue, and the reverse; each step records who and when. No new data shown. Proposed: a monthly list of lines not charged, by reason and PM, for management review.
 
+## §608 IT department role — company equipment to give to people (GAS-CP-R97-330, v1.299.1)
+
+**Asked.** Does IT see the company assets to assign them to users?
+
+**Found.** The IT team (ISO 27001 team) reads the register of the company equipment and gives units since R97-289 / R97-290. The IT department scope of R97-328 listed the IT register of the personnel and Equipment to give, but not the register of the company equipment — and both rights hung on membership of the ISO 27001 team, not on the role.
+
+**Change.** `app/auth.php`: `IT_PAGES` + `inv_equipment`, `inv_equipment_unit`; `IT_ACTIONS` + `eqp_give`, `eqp_give_many`, `eqp_save`, `eqp_take_back` (each keeps its own rule). `app/hre.php`: `hre_it_member()` is true for an account with the IT scope. Menu of the IT role: Company equipment, Equipment to give. No database step.
+
+**Tests (bench, invented data).** IT account: register view yes, details yes, stock no, give yes, categories it / phone / access, free assets of the warehouse offered; Inventory and Purchase orders refused. Employee account: none of these. Pages rendered for the IT account: register without the new-unit form and without values, Equipment to give, IT register.
+
+**Security.** The role reads serial numbers and holders of all company equipment — the same as the IT team before — and no prices; taking a unit back into stock stays with the warehouse. No proposals beyond those of R97-328.
+
