@@ -574,10 +574,10 @@ function po_receipt_reverse_x(int $oid, int $rid, string $reason, bool $purge = 
     $reason = mb_substr(trim($reason), 0, 200); if (mb_strlen($reason) < 3) throw new RuntimeException(t('prq.need_reason'));
     if ($b = po_receipt_reverse_block($o, $r, $purge)) throw new RuntimeException($b);
     $wh = (int)$r['warehouse_id']; $n = 0;
-    foreach (all('SELECT rl.*, l.item_id, l.pr_line_id, l.seq, l.qty AS l_qty, l.qty_received AS l_recv, l.qty_accepted AS l_acc, l.qty_rejected AS l_rej, l.status AS l_status, i.code FROM po_receipt_lines rl JOIN po_lines l ON l.id = rl.po_line_id LEFT JOIN inv_items i ON i.id = l.item_id WHERE rl.receipt_id = ? ORDER BY l.seq FOR UPDATE', [$rid]) as $x) {
+    foreach (all('SELECT rl.*, ' . po_rl_item_sql() . ' AS item_id, l.pr_line_id, l.seq, l.qty AS l_qty, l.qty_received AS l_recv, l.qty_accepted AS l_acc, l.qty_rejected AS l_rej, l.status AS l_status, i.code FROM po_receipt_lines rl JOIN po_lines l ON l.id = rl.po_line_id LEFT JOIN inv_items i ON i.id = ' . po_rl_item_sql() . ' WHERE rl.receipt_id = ? ORDER BY l.seq FOR UPDATE', [$rid]) as $x) {   /* R97-320: the code that was booked leaves the stock */
         $qr = (float)$x['qty_received']; $qa = (float)$x['qty_accepted']; $qj = (float)$x['qty_rejected']; $n++;
         if ($qa > 0.0005 && $x['item_id']) {
-            if ($x['pr_line_id'] && function_exists('prq_rsv_of')) { $pl = one('SELECT * FROM pr_lines WHERE id = ? FOR UPDATE', [(int)$x['pr_line_id']]); $held = $pl ? (float)(prq_rsv_of($pl)[$wh] ?? 0) : 0.0; if ($held > 0.0005) prq_rsv_take($pl, min($qa, $held), $wh, true); }
+            if ($x['pr_line_id'] && function_exists('prq_rsv_of')) { $pl = one('SELECT * FROM pr_lines WHERE id = ? FOR UPDATE', [(int)$x['pr_line_id']]); $held = $pl && (int)$pl['item_id'] === (int)$x['item_id'] ? (float)(prq_rsv_of($pl)[$wh] ?? 0) : 0.0; if ($held > 0.0005) prq_rsv_take($pl, min($qa, $held), $wh, true); }
             try { stk_move((int)$x['item_id'], $wh, 'out', $qa, ['ref_kind' => 'po', 'ref_id' => $oid, 'project_id' => $o['project_id'] ? (int)$o['project_id'] : null, 'subproject_id' => $o['subproject_id'] ? (int)$o['subproject_id'] : null, 'reason' => 'receipt_rev', 'note' => mb_substr('↩ ' . $r['receipt_no'] . ' · ' . $reason, 0, 250)]); if (function_exists('sn_undo_ref')) sn_undo_ref((int)$x['item_id'], (string)$r['receipt_no'], '↩ ' . $r['receipt_no']); }
             catch (RuntimeException $e) { throw new RuntimeException(t('po.rev_stock', ['n' => (int)$x['seq'], 'c' => (string)($x['code'] ?? ''), 'm' => $e->getMessage()])); }
             $pr = one("SELECT id FROM inv_prices WHERE item_id = ? AND po_line_id = ? AND source = 'receipt' AND ABS(COALESCE(qty,0) - ?) < 0.0005 ORDER BY id DESC LIMIT 1", [(int)$x['item_id'], (int)$x['po_line_id'], $qa]);
@@ -603,9 +603,31 @@ function po_receipt_reverse_x(int $oid, int $rid, string $reason, bool $purge = 
 }
 
 function po_receipts(int $oid): array { return all('SELECT r.*, (SELECT COUNT(*) FROM po_receipt_lines l WHERE l.receipt_id = r.id) AS n_lines, (SELECT COUNT(*) FROM po_receipt_lines l WHERE l.receipt_id = r.id AND l.ncr_status = \'open\') AS n_ncr FROM po_receipts r WHERE r.order_id = ? ORDER BY r.id DESC', [$oid]); }
-function po_receipt_lines(int $rid): array { return all('SELECT rl.*, l.seq, l.description, l.unit, l.item_id, i.code AS item_code FROM po_receipt_lines rl JOIN po_lines l ON l.id = rl.po_line_id LEFT JOIN inv_items i ON i.id = l.item_id WHERE rl.receipt_id = ? ORDER BY l.seq', [$rid]); }
+function po_receipt_lines(int $rid): array { return all('SELECT rl.*, l.seq, l.description, l.unit, l.item_id, i.code AS item_code' . (po_sub_has() ? ', si.code AS sub_code, si.description AS sub_desc' : '') . ' FROM po_receipt_lines rl JOIN po_lines l ON l.id = rl.po_line_id LEFT JOIN inv_items i ON i.id = l.item_id' . (po_sub_has() ? ' LEFT JOIN inv_items si ON si.id = rl.sub_item_id' : '') . ' WHERE rl.receipt_id = ? ORDER BY l.seq', [$rid]); }
 function po_ncr_open(int $oid): array { return all('SELECT rl.*, r.receipt_no, r.received_at, l.seq, l.description, l.unit, i.code AS item_code FROM po_receipt_lines rl JOIN po_receipts r ON r.id = rl.receipt_id JOIN po_lines l ON l.id = rl.po_line_id LEFT JOIN inv_items i ON i.id = l.item_id WHERE r.order_id = ? AND rl.ncr_status = \'open\' ORDER BY r.id, l.seq', [$oid]); }
 /** Receipt per line: received / accepted / rejected (+ reason and action). Accepted goods go into stock at the PO price (price record), reserved for the requisition they were bought for; the PO and its lines move to partial / received. */
+/* ---- R97-320: a line received as another code than the one ordered ---- */
+function po_sub_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM po_receipt_lines LIKE 'sub_item_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** SQL of the item a receipt line was booked on (aliases rl = receipt line, l = order line). */
+function po_rl_item_sql(): string { return po_sub_has() ? 'COALESCE(rl.sub_item_id, l.item_id)' : 'l.item_id'; }
+/**
+ * The item a typed code stands for at a receipt: an inventory code (else a single item with that factory code or barcode);
+ * unknown code + description = a new inventory item is made by the receiver. Returns the item row, or throws.
+ */
+function po_sub_resolve(string $code, string $desc, array $l, array $o): array {
+    $code = mb_substr(trim($code), 0, 60); $n = (int)$l['seq'];
+    $it = stk_item_by_code($code);
+    if (!$it) { $m = all("SELECT id FROM inv_items WHERE factory_code = ? OR barcode = ? LIMIT 2", [$code, $code]); if (count($m) === 1) $it = stk_item((int)$m[0]['id']); }
+    if (!$it) {
+        $desc = mb_substr(trim($desc), 0, 255); if ($desc === '') throw new RuntimeException(t('po.sub_e_unknown', ['n' => $n, 'c' => $code]));
+        if (!preg_match(STK_CODE_RE, $code)) throw new RuntimeException(t('stk.bad_code'));
+        $u = current_user();
+        q("INSERT INTO inv_items (code, description, unit, status, currency, preferred_supplier_id, created_by) VALUES (?,?,?,'active','EUR',?,?)", [$code, $desc, stk_unit_norm((string)($l['unit'] ?: 'pcs')), (int)$o['supplier_id'] ?: null, (int)($u['id'] ?? 0) ?: null]);
+        $it = stk_item((int) db()->lastInsertId()); $it['_new'] = true;
+    }
+    if (($it['status'] ?? '') === 'blocked') throw new RuntimeException(t('po.sub_e_blocked', ['n' => $n, 'c' => (string)$it['code']]));
+    return $it;
+}
 function po_split_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM po_receipt_lines LIKE 'dest_qty'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function po_receive_from_post(): int { return stk_tx(fn() => po_receive_from_post_x()); }
 function po_receive_from_post_x(): int {
@@ -620,26 +642,34 @@ function po_receive_from_post_x(): int {
         $dest = function_exists('dn_has') && dn_has() && ($_POST['dest'][$lid] ?? 'stock') === 'project' && $o['project_id'] ? 'project' : 'stock';   // R88-001: per line, to stock or straight to the project on a delivery note
         // R97-145: of the accepted quantity, how much goes to the project now — blank = all of it; the rest stays in the warehouse as free stock
         $qp = $dest === 'project' ? $qa : 0.0; $pqRaw = trim((string)($_POST['pq'][$lid] ?? '')); if ($dest === 'project' && $pqRaw !== '') { $pq = (float) str_replace(',', '.', $pqRaw); if ($pq < 0 || $pq > $qa + 0.0005) throw new RuntimeException(t('dn.dest_qty_bad', ['n' => (int)$l['seq'], 'q' => stk_qty($qa)])); $qp = min($qa, $pq); if ($qp <= 0.0005) { $qp = 0.0; $dest = 'stock'; } }
-        $todo[] = [$l, $qr, $qa, $qrej, $reason ?: null, $action, mb_substr(trim((string)($_POST['loc'][$lid] ?? '')), 0, 40) ?: null, $dest, $qp]; }
+        $sub = null; $subCode = trim((string)($_POST['sub'][$lid] ?? ''));   // R97-320: received as another code
+        if ($subCode !== '' && po_sub_has()) { $si = po_sub_resolve($subCode, (string)($_POST['subd'][$lid] ?? ''), $l, $o); if ((int)$si['id'] !== (int)$l['item_id']) $sub = $si; }
+        $todo[] = [$l, $qr, $qa, $qrej, $reason ?: null, $action, mb_substr(trim((string)($_POST['loc'][$lid] ?? '')), 0, 40) ?: null, $dest, $qp, $sub]; }
     if (!$todo) throw new RuntimeException(t('po.need_receipt_qty'));
     $n = max((int) scalar('SELECT COUNT(*) + 1 FROM po_receipts WHERE order_id = ?', [$oid]), (int) scalar("SELECT COUNT(*) + 1 FROM po_events WHERE order_id = ? AND event = 'receive'", [$oid])); $no = $o['po_no'] . '-GR' . $n;   // R97-223: the number of a reversed receipt is not used again
     $fileId = null; if (!empty($_FILES['file']['tmp_name']) && $o['project_id']) $fileId = cp_store_file($_FILES['file'], (int)$o['project_id'], $o['subproject_id'] ? (int)$o['subproject_id'] : null, 'file', 'internal', $no . ($dn ? ' · ' . $dn : ''));
     q('INSERT INTO po_receipts (order_id, receipt_no, received_at, delivery_note, warehouse_id, note, file_id, user_id, user_name) VALUES (?,?,?,?,?,?,?,?,?)', [$oid, $no, $date, $dn, $wh, $note, $fileId, (int)$u['id'], $u['full_name']]); $rid = (int) db()->lastInsertId();
     $ncr = 0; $dnL = []; $dnHas = function_exists('dn_has') && dn_has();
     $splitCol = $dnHas && po_split_has();
-    foreach ($todo as [$l, $qr, $qa, $qrej, $reason, $action, $loc, $dest, $qp]) { $split = $dest === 'project' && $qp < $qa - 0.0005;
-        q('INSERT INTO po_receipt_lines (receipt_id, po_line_id, qty_received, qty_accepted, qty_rejected, ncr_reason, ncr_action, ncr_status, location' . ($dnHas ? ', dest' : '') . ') VALUES (?,?,?,?,?,?,?,?,?' . ($dnHas ? ',?' : '') . ')', array_merge([$rid, (int)$l['id'], $qr, $qa, $qrej, $reason, $qrej > 0 ? $action : 'none', $qrej > 0 ? 'open' : 'none', $loc], $dnHas ? [$dest] : [])); $rlId = (int) db()->lastInsertId(); if ($qrej > 0) $ncr++; if ($splitCol && $dest === 'project') q('UPDATE po_receipt_lines SET dest_qty = ? WHERE id = ?', [$qp, $rlId]);
+    foreach ($todo as [$l, $qr, $qa, $qrej, $reason, $action, $loc, $dest, $qp, $sub]) { $split = $dest === 'project' && $qp < $qa - 0.0005;
+        $ordItem = (int)$l['item_id']; $ordCode = $ordItem ? (string)(stk_item($ordItem)['code'] ?? '') : ''; $prSwitched = true;
+        if ($sub) { $l['item_id'] = (int)$sub['id']; $subNote = mb_substr(($ordCode !== '' ? $ordCode : '—') . ' → ' . $sub['code'], 0, 200);   // from here on the line is booked on the code that came
+            if ($l['pr_line_id']) { $pl0 = one('SELECT id, request_id, item_id, qty_reserved, qty_issued FROM pr_lines WHERE id = ? FOR UPDATE', [(int)$l['pr_line_id']]);
+                if ($pl0 && (int)$pl0['item_id'] !== (int)$sub['id']) { if ((float)$pl0['qty_reserved'] <= 0.0005 && (float)$pl0['qty_issued'] <= 0.0005) q('UPDATE pr_lines SET item_id = ?, description = ? WHERE id = ?', [(int)$sub['id'], mb_substr((string)$sub['description'], 0, 255), (int)$pl0['id']]); else $prSwitched = false;   // the requisition already holds or took the ordered code: the other code stays free stock
+                    if (function_exists('prq_event')) { try { prq_event((int)$pl0['request_id'], 'line_sub', $no . ' · ' . $subNote . ($prSwitched ? '' : ' · ' . t('po.sub_free'))); } catch (Throwable $e) {} } } }
+            po_event($oid, 'receive_sub', '#' . (int)$l['seq'] . ' · ' . $subNote . (!empty($sub['_new']) ? ' · ' . t('po.sub_new_item') : '')); }
+        q('INSERT INTO po_receipt_lines (receipt_id, po_line_id, qty_received, qty_accepted, qty_rejected, ncr_reason, ncr_action, ncr_status, location' . ($dnHas ? ', dest' : '') . ') VALUES (?,?,?,?,?,?,?,?,?' . ($dnHas ? ',?' : '') . ')', array_merge([$rid, (int)$l['id'], $qr, $qa, $qrej, $reason, $qrej > 0 ? $action : 'none', $qrej > 0 ? 'open' : 'none', $loc], $dnHas ? [$dest] : [])); $rlId = (int) db()->lastInsertId(); if ($qrej > 0) $ncr++; if ($splitCol && $dest === 'project') q('UPDATE po_receipt_lines SET dest_qty = ? WHERE id = ?', [$qp, $rlId]); if ($sub) q('UPDATE po_receipt_lines SET sub_item_id = ?, sub_note = ? WHERE id = ?', [(int)$sub['id'], $subNote, $rlId]);
         $recvTot = (float)$l['qty_received'] + $qr; $accTot = (float)$l['qty_accepted'] + $qa; $st = $accTot >= (float)$l['qty'] - 0.0005 ? 'received' : 'partial';
         q('UPDATE po_lines SET qty_received = ?, qty_accepted = ?, qty_rejected = qty_rejected + ?, status = ? WHERE id = ?', [$recvTot, $accTot, $qrej, $st, (int)$l['id']]);
         if ($qa > 0 && $l['item_id'] && function_exists('swl_from_receipt') && swl_from_receipt($l, $qa, $o, $rid)) {   // R88-001: software — a licence record instead of stock
             if ($l['pr_line_id']) q("UPDATE pr_lines SET qty_received = qty_received + ?, status = IF(status IN ('to_buy','ordered'), 'received', status) WHERE id = ?", [$qa, (int)$l['pr_line_id']]);
         } elseif ($qa > 0 && $l['item_id']) {
-            if ($dest === 'project') $dnL[] = ['rl_id' => $rlId, 'item_id' => (int)$l['item_id'], 'description' => $l['description'], 'unit' => $l['unit'], 'qty' => $qp, 'po_line_id' => (int)$l['id'], 'pr_line_id' => $l['pr_line_id'] ? (int)$l['pr_line_id'] : null];
+            if ($dest === 'project') $dnL[] = ['rl_id' => $rlId, 'item_id' => (int)$l['item_id'], 'description' => $sub ? (string)$sub['description'] : $l['description'], 'unit' => $l['unit'], 'qty' => $qp, 'po_line_id' => (int)$l['id'], 'pr_line_id' => $l['pr_line_id'] ? (int)$l['pr_line_id'] : null];
             $price = $l['unit_price'] !== null ? round((float)$l['unit_price'] * (1 - (float)$l['discount_pct'] / 100), 4) : null;
             $snMid = stk_move((int)$l['item_id'], $wh, 'in', $qa, ['unit_price' => $price, 'project_id' => $o['project_id'] ? (int)$o['project_id'] : null, 'subproject_id' => $o['subproject_id'] ? (int)$o['subproject_id'] : null, 'ref_kind' => 'po', 'ref_id' => $oid, 'reason' => 'receipt', 'note' => $no . ($dn ? ' · ' . $dn : ''), 'location' => $loc]);
             if (function_exists('sn_tracked') && sn_tracked((int)$l['item_id'])) { $snTxt = trim((string)($_POST['sn'][(int)$l['id']] ?? '')); if ($snTxt !== '') sn_attach($snMid, $snTxt, ['ref' => $no . ($dn ? ' · ' . $dn : ''), 'exact' => true]); elseif (isset($_POST['sn_form'])) throw new RuntimeException(t('sn.need_exact', ['n' => 0, 'q' => stk_qty($qa), 'c' => (string)(stk_item((int)$l['item_id'])['code'] ?? '')])); }   // R97-252: the serial numbers that came with the goods
             if ($price !== null && $price > 0) stk_price_add((int)$l['item_id'], $price, ['priced_at' => $date, 'supplier_id' => (int)$o['supplier_id'], 'po_line_id' => (int)$l['id'], 'currency' => $o['currency'], 'qty' => $qa, 'source' => 'receipt', 'note' => $o['po_no']]);
-            $qres = $split ? $qp : $qa;   // R97-145: on a split only the project part is kept for the requisition — the stock part is free
+            $qres = $split ? $qp : $qa; if ($sub && !$prSwitched) $qres = 0.0;   // R97-145: on a split only the project part is kept for the requisition — the stock part is free
             if ($l['pr_line_id']) {   // R97-215: kept for the requisition only up to what the line still needs — goods received above the need are free stock
                 $pl = one('SELECT qty, qty_issued, qty_reserved, status FROM pr_lines WHERE id = ? FOR UPDATE', [(int)$l['pr_line_id']]);
                 $need = $pl && !in_array($pl['status'], ['issued', 'cancelled'], true) ? max(0.0, (float)$pl['qty'] - (float)$pl['qty_issued'] - (float)$pl['qty_reserved']) : 0.0; $qres = min($qres, $need);
@@ -730,7 +760,7 @@ function po_purge_plan(array $o): array {
     foreach ($P['receipts'] as $r) { if ($b = po_receipt_reverse_block($o, $r, true)) $P['blocks'][] = $r['receipt_no'] . ': ' . $b; }
     foreach (procdel_rows("SELECT dn_no FROM inv_delivery_notes WHERE order_id = ? AND status <> 'cancelled'", [$oid]) as $d) { $m = t('po.rev_dn', ['no' => $d['dn_no']]); if (!array_filter($P['blocks'], fn($x) => str_contains($x, $m))) $P['blocks'][] = $m; }
     $P['dn_cancelled'] = procdel_n("SELECT COUNT(*) FROM inv_delivery_notes WHERE order_id = ? AND status = 'cancelled'", [$oid]);
-    foreach (procdel_rows('SELECT l.item_id, r.warehouse_id, i.code, SUM(rl.qty_accepted) AS q, (SELECT COALESCE(s.qty_on_hand, 0) FROM inv_stock s WHERE s.item_id = l.item_id AND s.warehouse_id = r.warehouse_id) AS oh FROM po_receipt_lines rl JOIN po_receipts r ON r.id = rl.receipt_id JOIN po_lines l ON l.id = rl.po_line_id JOIN inv_items i ON i.id = l.item_id WHERE r.order_id = ? AND rl.qty_accepted > 0.0005 GROUP BY l.item_id, r.warehouse_id, i.code', [$oid]) as $s)
+    foreach (procdel_rows('SELECT ' . po_rl_item_sql() . ' AS item_id, r.warehouse_id, i.code, SUM(rl.qty_accepted) AS q, (SELECT COALESCE(s.qty_on_hand, 0) FROM inv_stock s WHERE s.item_id = ' . po_rl_item_sql() . ' AND s.warehouse_id = r.warehouse_id) AS oh FROM po_receipt_lines rl JOIN po_receipts r ON r.id = rl.receipt_id JOIN po_lines l ON l.id = rl.po_line_id JOIN inv_items i ON i.id = ' . po_rl_item_sql() . ' WHERE r.order_id = ? AND rl.qty_accepted > 0.0005 GROUP BY ' . po_rl_item_sql() . ', r.warehouse_id, i.code', [$oid]) as $s)
         if ((float)$s['oh'] < (float)$s['q'] - 0.0005 && !procdel_n('SELECT COUNT(*) FROM inv_licences WHERE item_id = ? AND po_line_id IN (SELECT id FROM po_lines WHERE order_id = ?)', [(int)$s['item_id'], $oid])) $P['blocks'][] = t('po.pg_stock', ['c' => (string)$s['code'], 'q' => stk_qty((float)$s['q']), 'h' => stk_qty((float)$s['oh'])]);
     $P['costs'] = procdel_n('SELECT COUNT(*) FROM po_costs WHERE order_id = ?', [$oid]); $P['checks'] = procdel_n('SELECT COUNT(*) FROM po_dchecks WHERE order_id = ?', [$oid]);
     if (!function_exists('si_has') || !si_has()) return $P;
