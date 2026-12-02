@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Equipment of the personnel (v1.295.1): the HR register of equipment is now shown by page with filters by person and discipline. Nothing changes in My equipment.',
       'New role COO (v1.295.0): approvals and notices addressed to the CEO also reach the COO; either may decide. In the PM app the COO counts as a manager, like the CEO.',
       'Onboarding checklist (v1.294.1): you receive the head of department lines of a new or leaving colleague when you are the personal manager of that colleague, or the manager of the discipline when no personal manager is set.',
       'Onboarding checklist (v1.294.0): as head of a discipline you receive the lines of your new colleagues (first-week plan and planning entry, introduction to the team) and, when somebody leaves, the handover of the work. They are under Onboarding checklist › My lines.',

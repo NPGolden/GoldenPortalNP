@@ -330,8 +330,15 @@ function hre_register(array $f = []): array {
     if (in_array($f['cat'] ?? '', HRE_CATS, true)) { $w[] = 'i.category = ?'; $a[] = $f['cat']; }
     if (!empty($f['cats']) && is_array($f['cats'])) { $cc = array_values(array_intersect(HRE_CATS, $f['cats'])); $w[] = $cc ? "i.category IN ('" . implode("','", $cc) . "')" : '0'; }   // R97-289: a reader limited to some categories
     $st = (string)($f['st'] ?? 'with'); if ($st === 'with') $w[] = hre_inv_has() ? "(i.status IN ('pending','held','missing') OR (i.status = 'draft' AND i.inv_serial_id IS NOT NULL))" : "i.status IN ('pending','held','missing')";   /* R97-287: a company asset that left the warehouse in the name of the person is with the person, also before the list is issued */ elseif ($st === 'returned') $w[] = "i.status IN ('returned','writeoff','refused')"; elseif ($st === 'missing') $w[] = "i.status = 'missing'"; elseif ($st === 'draft') $w[] = "i.status = 'draft'"; elseif ($st === 'exp') $w[] = "i.status IN ('pending','held') AND i.expires_on IS NOT NULL AND i.expires_on <= DATE_ADD(CURDATE(), INTERVAL 60 DAY)";
+    if (!empty($f['person'])) { $w[] = 'i.person_id = ?'; $a[] = (int)$f['person']; }   // R97-324: filters by person and by discipline
+    if (!empty($f['disc'])) { $w[] = 'p.department_id = ?'; $a[] = (int)$f['disc']; }
     if (($qq = trim((string)($f['q'] ?? ''))) !== '') { $w[] = '(i.description LIKE ? OR i.serial_no LIKE ? OR i.asset_tag LIKE ? OR p.name_en LIKE ?)'; $l = '%' . $qq . '%'; array_push($a, $l, $l, $l, $l); }
     return all('SELECT i.*, p.name_en, p.is_active AS person_active, di.doc_no AS issue_no, dr.doc_no AS return_no, dr.status AS return_status FROM hr_eq_items i JOIN hr_people p ON p.id = i.person_id LEFT JOIN hr_eq_docs di ON di.id = i.issue_doc_id LEFT JOIN hr_eq_docs dr ON dr.id = i.return_doc_id' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY p.name_en, i.category, i.description LIMIT 3000', $a);
+}
+/** R97-324: the people who have lines in the register (for the filter), limited to some categories for a reader. */
+function hre_register_people(?array $cats = null): array {
+    if (!hre_has()) return []; $cc = $cats === null ? null : array_values(array_intersect(HRE_CATS, $cats));
+    try { return all("SELECT DISTINCT p.id, p.name_en FROM hr_eq_items i JOIN hr_people p ON p.id = i.person_id WHERE i.status <> 'followed'" . ($cc === null ? '' : ($cc ? " AND i.category IN ('" . implode("','", $cc) . "')" : ' AND 0')) . ' ORDER BY p.name_en'); } catch (Throwable $e) { return []; }
 }
 function hre_register_sheets(array $rows): array {
     $h = [t('hr.person'), t('hre.category'), t('hre.description'), t('hre.serial'), t('hre.tag'), t('hre.qty'), t('hre.size'), t('hre.cond_out'), t('th.status'), t('hre.issue_list'), t('hre.issued_on'), t('hre.expires'), t('hre.return_list'), t('hre.returned_on'), t('hre.result_note')];

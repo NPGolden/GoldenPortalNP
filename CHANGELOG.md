@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.295.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.295.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.295.1 | GAS-CP-R97-324 | 2026-12-02 | Equipment of the personnel — lists by page with filters: register by person and discipline, what waits, standard packages by discipline, category and text | — |
 | 1.295.0 | GAS-CP-R97-323 | 2026-12-02 | New staff role COO (Chief Operating Officer) — holds what the CEO role holds: HR and owner pages, approvals, management of accounts, exports, ISO top management; two-step sign-in required | `install/migrate_cp_r97_323_coo_role.sql` |
 | 1.294.1 | GAS-CP-R97-322 | 2026-12-02 | Onboarding checklist — head of department lines follow the personal manager of the account when one is set, otherwise the manager of the discipline | — |
 | 1.294.0 | GAS-CP-R97-321 | 2026-12-02 | HR — onboarding and leaving checklist across departments: starts when the employment offer is accepted, lines for HR, IT, CEO, Warehouse, QHSE, head of department and the employee, portal ticks what it can read, clothing sizes on the offer acceptance | `install/migrate_cp_r97_321_hr_onboarding_checklist.sql` |

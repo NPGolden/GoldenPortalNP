@@ -5480,3 +5480,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The role is as strong as the CEO role; it is assigned only by those who manage accounts, and two-step sign-in is required. Proposed: only the CEO may give or remove the CEO and COO roles; a notice to the CEO whenever one of the two roles is given.
 
+## §602 Equipment of the personnel — paging and filters (GAS-CP-R97-324, v1.295.1)
+
+**Asked.** The lists on Equipment of the personnel are very long: paging; and as a standing rule, every list expected to have many entries gets paging and filters for browsing and search.
+
+**Change.** `views/hr_equipment.php`: register through `page_list()` (25 / 50 / 100), new filters `person` and `disc`; list of what waits paged (`wpage`); standard packages with search `kq`, filters `kd` (discipline or everybody) and `kc` (category), paged (`kpage`, links return to `#eq-kits`). `app/hre.php`: `hre_register()` accepts `person` and `disc`; `hre_register_people()` feeds the person filter (for the IT team only people with IT categories). The Excel export is built before paging and carries all lines of the filter. Two texts in six languages.
+
+**Tests (bench, invented data: 86 lines, 40 package lines).** Default: 25 of 86 and 25 of 40 with pager. Page 2 of both lists together: 26–50 and 26–40; the package pager keeps the register page. Person filter: 30 lines. Discipline filter: 26 lines. Packages: everybody 13 of 40; text and category 10 of 40. Invalid values in every parameter: no error, no warning. Page for a user without the right: refused.
+
+**Security.** New parameters are cast to integers or checked against the fixed lists; the search text is bound, cut to 80 characters and escaped on output. The person filter lists only people the reader may already see in the register. Fewer rows per request — lighter pages.
+
