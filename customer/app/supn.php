@@ -71,7 +71,8 @@ function supn_write(int $id, array $d, string $kind): int {
     $code = $s('code', 40) ?: null; $name = $s('name', 200); if ($name === '') throw new RuntimeException(t('supn.e_name'));
     if ($code !== null && scalar('SELECT COUNT(*) FROM sup_notes WHERE code = ? AND id <> ?', [$code, $id])) throw new RuntimeException(t('supn.e_dup', ['c' => $code]));
     $vat = $s('vat_no', 40) ?: null; $addr = $s('address', 200) ?: null; $pc = $s('postal_code', 20) ?: null;
-    $co = supn_match_company($code, $vat);
+    $co = !empty($d['company_id']) ? (int)$d['company_id'] : supn_match_company($code, $vat);
+    if ($co && scalar('SELECT COUNT(*) FROM sup_notes WHERE company_id = ? AND id <> ?', [$co, $id])) { if (!empty($d['company_id'])) throw new RuntimeException(t('supn.e_taken')); $co = null; }   // R97-335: one record per supplier of the register
     if ($co && ($reg = supn_register_of($co))) { $vat = $vat ?: (mb_substr((string)$reg['vat_no'], 0, 40) ?: null); $addr = $addr ?: (mb_substr((string)$reg['address'], 0, 200) ?: null); $pc = $pc ?: (mb_substr((string)$reg['postal_code'], 0, 20) ?: null); }
     $who = [(int)$u['id'], (string)$u['full_name']];
     if ($id) {
@@ -84,9 +85,24 @@ function supn_write(int $id, array $d, string $kind): int {
     supn_log($id, $kind);
     return $id;
 }
+/** Suppliers of the register for the picker (R97-335): active ones without a record of their own, plus the one of this record. */
+function supn_suppliers(int $exceptId = 0): array {
+    if (!supn_can()) return [];
+    try { return all('SELECT co.id, co.name, sd.erp_code FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE ' . sup_where() . ' AND co.is_active = 1 AND co.id NOT IN (SELECT company_id FROM sup_notes WHERE company_id IS NOT NULL AND id <> ?) ORDER BY co.name', [$exceptId]); } catch (Throwable $e) { return []; }
+}
 function supn_save_from_post(): int {
-    require_supn(); $id = (int)($_POST['id'] ?? 0); if ($id && !supn_load($id)) throw new RuntimeException(t('err.notfound'));
-    return supn_write($id, ['code' => $_POST['code'] ?? '', 'name' => $_POST['name'] ?? '', 'vat_no' => $_POST['vat_no'] ?? '', 'address' => $_POST['address'] ?? '', 'postal_code' => $_POST['postal_code'] ?? '', 'notes' => (string)($_POST['notes'] ?? '')], $id ? 'edit' : 'add');
+    require_supn(); $id = (int)($_POST['id'] ?? 0); $old = $id ? supn_load($id) : null; if ($id && !$old) throw new RuntimeException(t('err.notfound'));
+    $d = ['code' => $_POST['code'] ?? '', 'name' => $_POST['name'] ?? '', 'vat_no' => $_POST['vat_no'] ?? '', 'address' => $_POST['address'] ?? '', 'postal_code' => $_POST['postal_code'] ?? '', 'notes' => (string)($_POST['notes'] ?? '')];
+    $co = (int)($_POST['company_id'] ?? 0);   // R97-335: the supplier is chosen from the register
+    if (!$id && !$co) throw new RuntimeException(t('supn.e_pick'));
+    if ($co) {
+        $reg = one('SELECT co.id, co.name, sd.erp_code, sd.vat_no, sd.address, sd.postal_code FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE co.id = ? AND ' . sup_where(), [$co]);
+        if (!$reg) throw new RuntimeException(t('supn.e_pick'));
+        if (scalar('SELECT COUNT(*) FROM sup_notes WHERE company_id = ? AND id <> ?', [$co, $id])) throw new RuntimeException(t('supn.e_taken'));
+        $d['company_id'] = $co;
+        if (!$old || (int)$old['company_id'] !== $co) $d = ['code' => (string)$reg['erp_code'], 'name' => (string)$reg['name'], 'vat_no' => (string)$reg['vat_no'], 'address' => (string)$reg['address'], 'postal_code' => (string)$reg['postal_code']] + $d;   // a newly chosen supplier brings its particulars
+    }
+    return supn_write($id, $d, $id ? 'edit' : 'add');
 }
 function supn_delete_from_post(): void {
     require_supn(); $id = (int)($_POST['id'] ?? 0); $r = supn_load($id); if (!$r) throw new RuntimeException(t('err.notfound'));

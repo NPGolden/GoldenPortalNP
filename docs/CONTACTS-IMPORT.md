@@ -5606,3 +5606,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Sign-ins of supplier sites are now in one place, which makes that place valuable: access is one explicit tick, the text is encrypted at rest, a copy of the database alone does not open it, the history never repeats it, and the page is sent with no-store like every page. What encryption does not cover: an account with the tick reads every note, and whoever holds both the database and the server configuration can derive the key. Proposed: (1) require two-step sign-in for every account with the Procurement tick; (2) a line in the log each time a note is opened, not only when it is changed; (3) passwords with a value (ordering portals with stored cards or credit) are better kept in a password manager with the note pointing to it; (4) passwords that were typed in ERP remarks, lists and files should be changed after the move, since those copies remain.
 
+## §613 Suppliers – Notes — supplier chosen from the register (GAS-CP-R97-335, v1.301.1)
+
+**Requested.** In a new record the supplier should be a drop-down so that Purchasing selects from the list of suppliers.
+
+**Change.** `app/supn.php`: `supn_suppliers($exceptId)` — active suppliers of the register without a record of their own (plus the one of the open record); `supn_save_from_post()` requires `company_id` for a new record, checks that it is a supplier of the register and that no other record holds it, and takes code (ERP code), name, VAT No., address and postal code from the register when the supplier is new for the record; `supn_write()` accepts a given `company_id` and never links two records to one supplier. `views/sup_notes.php`: new record = pick list (searchable, code · name) and the notes; existing record = the pick list above the fields, first line «not in the supplier list» for records of the import. Seven texts in six languages. No migration.
+
+**Tests (bench, invented suppliers).** New record without a choice: refused; with a number that is not a supplier: refused; with a supplier: name, code and link from the register; the same supplier again: refused, and it is no longer offered in the list of a new record but is in its own form; edit with the same supplier keeps what was typed; edit with another supplier takes that one's particulars; an imported record without supplier saves as before.
+
+**Security.** The posted number is checked against the register on the server (not only in the list); the list is read only behind `supn_can()`. No new page or right. No proposal beyond those of §612.
+

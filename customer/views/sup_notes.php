@@ -20,13 +20,19 @@ if ($r || $new): $v = $r ?? ['id' => 0, 'code' => '', 'name' => '', 'vat_no' => 
 <div class="cols" style="grid-template-columns: 1.6fr 1fr;">
 <div class="card">
   <form method="post" action="<?= url('sup_notes', $r ? ['id' => $id] : ['new' => 1]) ?>" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="supn_save"><input type="hidden" name="id" value="<?= (int)$v['id'] ?>">
+    <?php $sups = supn_suppliers((int)$v['id']); $selCo = (int)($v['company_id'] ?? 0); ?>
+    <div class="field"><label for="supn_co"><?= tt('supn.name') ?> *</label>
+      <select id="supn_co" name="company_id"<?= $r ? '' : ' required' ?>><option value=""><?= tt($r ? 'supn.pick_keep' : 'supn.pick_ph') ?></option><?php foreach ($sups as $sp): ?><option value="<?= (int)$sp['id'] ?>"<?= (int)$sp['id'] === $selCo ? ' selected' : '' ?>><?= e(trim((string)$sp['erp_code'] . ' · ' . (string)$sp['name'], ' ·')) ?></option><?php endforeach; ?></select>
+      <p class="hint"><?= tt($r ? 'supn.pick_hint_edit' : 'supn.pick_hint') ?> <a href="<?= url('suppliers') ?>"><?= tt('sup.title') ?></a></p></div>
+    <?php if ($r): ?>
     <div class="grid grid-2">
       <div class="field"><label><?= tt('supn.code') ?></label><input type="text" name="code" maxlength="40" value="<?= e((string)$v['code']) ?>" autocomplete="off"></div>
-      <div class="field"><label><?= tt('supn.name') ?> *</label><input type="text" name="name" maxlength="200" required value="<?= e((string)$v['name']) ?>" autocomplete="off"></div>
+      <div class="field"><label><?= tt('supn.name_typed') ?> *</label><input type="text" name="name" maxlength="200" required value="<?= e((string)$v['name']) ?>" autocomplete="off"></div>
       <div class="field"><label><?= tt('supn.vat') ?></label><input type="text" name="vat_no" maxlength="40" value="<?= e((string)$v['vat_no']) ?>" autocomplete="off"></div>
       <div class="field"><label><?= tt('supn.pc') ?></label><input type="text" name="postal_code" maxlength="20" value="<?= e((string)$v['postal_code']) ?>" autocomplete="off"></div>
     </div>
     <div class="field"><label><?= tt('supn.address') ?></label><input type="text" name="address" maxlength="200" value="<?= e((string)$v['address']) ?>" autocomplete="off"></div>
+    <?php endif; ?>
     <div class="field"><label><?= tt('supn.notes') ?></label><textarea name="notes" rows="14" data-plain maxlength="<?= SUPN_MAX ?>" autocomplete="off" spellcheck="false" style="font-family: ui-monospace, Consolas, monospace;"><?= e((string)$v['notes']) ?></textarea><p class="hint"><?= tt('supn.notes_hint') ?></p></div>
     <div class="btn-row"><button class="btn btn--gold" type="submit">💾 <?= tt('btn.save') ?></button><a class="btn btn--ghost" href="<?= url('sup_notes') ?>"><?= tt('btn.cancel') ?></a></div>
   </form>
