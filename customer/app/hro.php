@@ -29,6 +29,10 @@ function hro_dept_icon(string $d): string { return ['hr' => '👥', 'it' => '�
 function hro_person(int $pid): ?array {
     try { return one('SELECT p.*, cu.full_name AS account_name, cu.is_active AS account_active, d.name AS department FROM hr_people p LEFT JOIN customer_users cu ON cu.id = p.user_id LEFT JOIN disciplines d ON d.id = p.department_id WHERE p.id = ?', [$pid]) ?: null; } catch (Throwable $e) { return null; }
 }
+/** Head of department of a person (R97-322): the personal manager of the account when one is set (Settings › Portal accounts), otherwise the manager of the discipline (Settings › Disciplines) — the same rule as for timesheets. */
+function hro_head_uid(int $pid, int $disc): int {
+    try { $m = (int) scalar('SELECT cu.manager_user_id FROM hr_people p JOIN customer_users cu ON cu.id = p.user_id WHERE p.id = ?', [$pid]); if ($m) return $m; return $disc ? (int) scalar('SELECT manager_user_id FROM disciplines WHERE id = ?', [$disc]) : 0; } catch (Throwable $e) { return 0; }
+}
 /** The accounts that receive and may tick the lines of a department, for one checklist. */
 function hro_dept_uids(string $dept, array $run): array {
     $ids = [];
@@ -38,7 +42,7 @@ function hro_dept_uids(string $dept, array $run): array {
         elseif ($dept === 'ceo') $ids = function_exists('hr_owner_ids') ? hr_owner_ids() : [];
         elseif ($dept === 'wh') $ids = array_column(all("SELECT id FROM customer_users WHERE can_warehouse = 1 AND is_active = 1 AND role IN ('staff','admin')"), 'id');
         elseif ($dept === 'qhse') $ids = array_merge(function_exists('qh_team') ? qh_team() : [], array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND LOWER(r.name) LIKE '%qhse%'"), 'id'));
-        elseif ($dept === 'head') { $h = (int) scalar('SELECT manager_user_id FROM disciplines WHERE id = ?', [(int)($run['discipline_id'] ?? 0)]); if ($h) $ids = [$h]; }
+        elseif ($dept === 'head') { $h = hro_head_uid((int)($run['person_id'] ?? 0), (int)($run['discipline_id'] ?? 0)); if ($h) $ids = [$h]; }
         elseif ($dept === 'emp') { $u = (int) scalar('SELECT user_id FROM hr_people WHERE id = ?', [(int)($run['person_id'] ?? 0)]); if ($u) $ids = [$u]; }
     } catch (Throwable $e) { $ids = []; }
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids)))); if (!$ids) return [];
@@ -52,7 +56,7 @@ function hro_my_depts(): array {
 }
 function hro_line_mine(array $l): bool {
     $me = hro_me(); if (!$me) return false; if (in_array($l['dept'], hro_my_depts(), true)) return true; if ($l['dept'] === 'hr' && hro_manage()) return true;
-    if ($l['dept'] === 'head') return (int) scalar('SELECT manager_user_id FROM disciplines WHERE id = ?', [(int)$l['discipline_id']]) === $me;
+    if ($l['dept'] === 'head') return hro_head_uid((int)$l['person_id'], (int)$l['discipline_id']) === $me;
     if ($l['dept'] === 'emp') return (int) scalar('SELECT user_id FROM hr_people WHERE id = ?', [(int)$l['person_id']]) === $me;
     return false;
 }
@@ -189,8 +193,8 @@ function hro_runs(string $kind = '', bool $openOnly = true): array {
 function hro_my_lines(bool $openOnly = true): array {
     if (!hro_has() || !is_staff()) return []; $me = hro_me(); $w = []; $a = [];
     $d = hro_my_depts(); if ($d) { $w[] = 'l.dept IN (' . implode(',', array_fill(0, count($d), '?')) . ')'; $a = array_merge($a, $d); }
-    $w[] = "(l.dept = 'head' AND dd.manager_user_id = ?)"; $a[] = $me; $w[] = "(l.dept = 'emp' AND p.user_id = ?)"; $a[] = $me;
-    return all("SELECT l.*, r.person_id, r.kind, r.first_day, r.discipline_id, p.name_en, p.size_top, p.size_trousers, p.size_shoes, dd.name AS discipline FROM hr_ob_lines l JOIN hr_ob_runs r ON r.id = l.run_id JOIN hr_people p ON p.id = r.person_id LEFT JOIN disciplines dd ON dd.id = r.discipline_id
+    $w[] = "(l.dept = 'head' AND COALESCE(NULLIF(pu.manager_user_id, 0), dd.manager_user_id) = ?)"; $a[] = $me; $w[] = "(l.dept = 'emp' AND p.user_id = ?)"; $a[] = $me;
+    return all("SELECT l.*, r.person_id, r.kind, r.first_day, r.discipline_id, p.name_en, p.size_top, p.size_trousers, p.size_shoes, dd.name AS discipline FROM hr_ob_lines l JOIN hr_ob_runs r ON r.id = l.run_id JOIN hr_people p ON p.id = r.person_id LEFT JOIN customer_users pu ON pu.id = p.user_id LEFT JOIN disciplines dd ON dd.id = r.discipline_id
                 WHERE r.status = 'open' AND " . ($openOnly ? "l.status = 'todo' AND " : '') . '(' . implode(' OR ', $w) . ") ORDER BY l.due_date IS NULL, l.due_date, r.id, l.sort_order LIMIT 500", $a);
 }
 function hro_my_count(): int { static $n = null; if ($n === null) { try { $n = count(hro_my_lines()); } catch (Throwable $e) { $n = 0; } } return $n; }

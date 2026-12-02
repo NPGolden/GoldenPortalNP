@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.294.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.294.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.294.1 | GAS-CP-R97-322 | 2026-12-02 | Onboarding checklist — head of department lines follow the personal manager of the account when one is set, otherwise the manager of the discipline | — |
 | 1.294.0 | GAS-CP-R97-321 | 2026-12-02 | HR — onboarding and leaving checklist across departments: starts when the employment offer is accepted, lines for HR, IT, CEO, Warehouse, QHSE, head of department and the employee, portal ticks what it can read, clothing sizes on the offer acceptance | `install/migrate_cp_r97_321_hr_onboarding_checklist.sql` |
 | 1.293.0 | GAS-CP-R97-320 | 2026-12-01 | Goods receipt — a line can be received as another code: an inventory code, or a code that came and is not yet in the inventory; stock, price, delivery note and requisition follow the code received | `install/migrate_cp_r97_320_receipt_replaced_code.sql` |
 | 1.292.0 | GAS-CP-R97-319 | 2026-12-01 | In / Out — accepted overtime: way of settlement chosen by the approver (paid or time off), project with an overtime timesheet for the project manager, overtime register and settlement by HR and the General Manager, own overtime account for every employee | `install/migrate_cp_r97_319_io_overtime_settlement.sql` |

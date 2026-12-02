@@ -5460,3 +5460,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** A department member sees name, discipline, first day and the lines of the own department only; a checklist page opens only for HR. Sizes are visible to HR, Warehouse and QHSE; Warehouse and QHSE change them only for a person with an open onboarding checklist. Every tick stores who and when; a tick by HR for another department is marked and needs a note. The public page accepts three short fields restricted to letters, digits, space, dot, slash and hyphen. No new public endpoint. Proposed: second person for cancelling a checklist; export of the checklist with the names of those who ticked for the personnel file.
 
+## §600 Onboarding checklist — personal manager before the discipline manager (GAS-CP-R97-322, v1.294.1)
+
+**Asked.** Managers are set in Settings › Disciplines; no other way of assigning managers; the personal manager to count as well.
+
+**Change.** `app/hro.php`: `hro_head_uid()` — `customer_users.manager_user_id` of the account of the person when set, otherwise `disciplines.manager_user_id` of the discipline of the checklist; used by `hro_dept_uids()`, `hro_line_mine()` and `hro_my_lines()`. No new setting, no migration.
+
+**Tests (bench, invented data).** No manager anywhere: no receiver. Discipline manager only: he receives, sees and may tick the two lines; another user does not. Personal manager set with the discipline manager still set: only the personal manager receives, sees and may tick.
+
+**Security.** Narrower, not wider: one person per checklist holds the head of department lines. No new input.
+
