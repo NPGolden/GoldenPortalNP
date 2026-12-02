@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.295.1';
+const CP_VERSION = '1.296.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-325', 'version' => '1.296.0', 'date' => '2026-12-02', 'title' => 'ISO 27001 incidents — send an incident to users or to departments, the people answer within the incident; several owners of an incident', 'db' => 'install/migrate_cp_r97_325_ism_incident_send.sql', 'check' => 'r9ar'],
         ['ref' => 'GAS-CP-R97-324', 'version' => '1.295.1', 'date' => '2026-12-02', 'title' => 'Equipment of the personnel — lists by page with filters: register by person and discipline, what waits, standard packages by discipline, category and text', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-323', 'version' => '1.295.0', 'date' => '2026-12-02', 'title' => 'New staff role COO (Chief Operating Officer) — holds what the CEO role holds: HR and owner pages, approvals, management of accounts, exports, ISO top management; two-step sign-in required', 'db' => 'install/migrate_cp_r97_323_coo_role.sql', 'check' => 'r9aq'],
         ['ref' => 'GAS-CP-R97-322', 'version' => '1.294.1', 'date' => '2026-12-02', 'title' => 'Onboarding checklist — head of department lines follow the personal manager of the account when one is set, otherwise the manager of the discipline', 'db' => null, 'check' => null],
@@ -804,6 +805,7 @@ function cp_migration_state(): array {
         'r9ao' => $has("SHOW COLUMNS FROM po_receipt_lines LIKE 'sub_item_id'"),   // R97-320
         'r9ap' => $has("SHOW TABLES LIKE 'hr_ob_runs'"),   // R97-321
         'r9aq' => $has("SELECT 1 FROM staff_roles WHERE LOWER(TRIM(name)) = 'coo'"),   // R97-323
+        'r9ar' => $has("SHOW TABLES LIKE 'ism_inc_sends'") && $has("SHOW COLUMNS FROM ism_records LIKE 'owners'"),   // R97-325
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

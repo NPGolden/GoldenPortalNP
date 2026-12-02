@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Security incidents sent to you (v1.296.0): incidents the ISMS team sends to you or your department appear in your menu as Incidents sent to me. Answer within the incident; the team is notified.',
       'Equipment of the personnel (v1.295.1): the register is shown by page (25 / 50 / 100) with new filters Person and Discipline; type in the box to find a name. Excel exports all lines of the filter. What waits and the Standard packages are paged; the packages can be searched and filtered by discipline and category.',
       'New role COO (v1.295.0): the COO holds the same HR access as the CEO — cards, approvals of job descriptions, HR requests and employment offers, the CEO lines of the onboarding checklist. Steps named CEO may be completed by the COO; the history shows who acted.',
       'Onboarding checklist (v1.294.1): head of department lines follow the personal manager first, then the manager of the discipline — as for timesheets. A new person without a portal account yet goes to the manager of the discipline.',

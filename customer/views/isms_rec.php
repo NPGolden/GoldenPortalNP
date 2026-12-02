@@ -26,6 +26,11 @@ layout_head(($r ? $r['code'] . ' · ' : '') . ism_reg_title($reg), $PG);
       <div class="field" style="grid-column: span 2;"><label><?= tt('ism.title_f') ?><?= in_array($reg, ['supplier', 'supeval', 'qcal', 'qsup', 'qsupeval'], true) ? '' : ' *' ?></label><input name="title" maxlength="255"<?= in_array($reg, ['supplier', 'supeval', 'qcal', 'qsup', 'qsupeval'], true) ? ' placeholder="' . tt('ism.title_auto') . '"' : ' required' ?> value="<?= e((string)($r['title'] ?? '')) ?>"></div>
       <div class="field"><label><?= tt('th.status') ?></label><select name="status" data-nosearch><?php foreach ($R['st'] as $sk => $_): ?><option value="<?= $sk ?>"<?= $sel($sk, $r['status'] ?? array_key_first($R['st'])) ?>><?= tt('ism.s_' . $sk) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label><?= tt($reg === 'msw' ? 'ism.own_msw' : 'ism.owner') ?></label><select name="owner_user_id"><option value="">—</option><?php foreach ($users as $x): ?><option value="<?= (int)$x['id'] ?>"<?= $sel($x['id'], $r['owner_user_id'] ?? '') ?>><?= e($x['full_name']) ?></option><?php endforeach; ?></select></div>
+      <?php if ($reg === 'incident' && function_exists('isd_owners_has') && isd_owners_has()): $own2_ = $r ? isd_owner_ids($r) : []; /* R97-325: several owners */ ?><div class="field"><label><?= tt('isd.owners2') ?></label><input type="hidden" name="owners2_sent" value="1">
+        <details class="msel" data-msel data-empty="<?= tt('isd.owners2_none') ?>" data-one="" data-many="<?= tt('isd.n_people') ?>"><summary class="msel-sum"><?= tt('isd.owners2_none') ?></summary>
+          <div class="msel-pop"><input type="search" class="msel-q" placeholder="<?= tt('pr.search') ?>…" autocomplete="off">
+            <div class="msel-list"><?php foreach ($users as $x): ?><label class="chk msel-i" data-text="<?= e(mb_strtolower((string)$x['full_name'])) ?>"><input type="checkbox" name="owners2[]" value="<?= (int)$x['id'] ?>"<?= in_array((int)$x['id'], $own2_, true) ? ' checked' : '' ?>> <b><?= e($x['full_name']) ?></b></label><?php endforeach; ?></div>
+            <div class="msel-foot"><button type="button" class="linkbtn msel-none"><?= tt('soa.none_sel') ?></button></div></div></details></div><?php endif; ?>
       <?php if (!empty($R['ref']) || $reg === 'soa'): ?><div class="field"><label><?= tt($reg === 'soa' ? 'ism.theme' : 'ism.ref') ?></label><input name="ref" maxlength="60" value="<?= e((string)($r['ref'] ?? '')) ?>" placeholder="<?= $reg === 'soa' ? '' : tt('ism.ref_ph') ?>"></div><?php endif; ?>
       <?php if (!empty($R['due'])): ?><div class="field"><label><?= tt('ism.due_' . $reg) === 'ism.due_' . $reg ? tt('ism.due_date') : tt('ism.due_' . $reg) ?></label><input type="date" name="due_date" value="<?= e((string)($r['due_date'] ?? '')) ?>"></div><?php endif; ?>
       <?php if (!empty($R['review'])): ?><div class="field"><label><?= tt($reg === 'qequip' ? 'ism.f_valid_until' : (isset(ISM_SUP[$reg]) ? 'ism.sup_next' : 'ism.review_date')) ?></label><input type="date" name="review_date" value="<?= e((string)($r['review_date'] ?? '')) ?>"></div><?php endif; ?>
@@ -117,6 +122,7 @@ layout_head(($r ? $r['code'] . ' · ' : '') . ism_reg_title($reg), $PG);
   <?php endif; ?>
 </div>
 <?php endif; ?>
+<?php if ($r && $reg === 'incident' && function_exists('isd_has') && isd_has()) include __DIR__ . '/_isd_card.php'; /* R97-325 */ ?>
 <?php if ($r): ?>
 <div class="card" id="files">
   <h2>📎 <?= tt('ism.files') ?> <span class="count"><?= count($files) ?></span></h2>

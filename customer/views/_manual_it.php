@@ -64,6 +64,24 @@ return [
       ]],
       ['tip' => 'Do not delete the e-mail or the file concerned and do not switch the device off unless you are told to.'],
     ]],
+    ['id' => 'incsend', 'title' => 'Incidents sent to users or departments (v1.296.0)', 'body' => [
+      'An incident can be sent from its record to the people who must act on it or know about it, and they answer within the incident — the whole exchange stays on the record (ISO/IEC 27001 A 5.24 – 5.28).',
+      'For the ISMS team — on the incident record, card Send to users or departments:',
+      ['ol' => [
+        'Choose Departments, Users, or both, from the drop-down lists (type to search). A department means every active staff account of that discipline.',
+        'Write the message: what you ask them to do or to tell you. Press Send. Each person receives a notification.',
+        'Sent to shows who received it, through which department, and whether it was read. Conversation shows every message; write your answer underneath — it goes to everybody the incident was sent to.',
+        'Sending again to the same people adds the new message and marks the incident as not read for them; nobody is entered twice.',
+      ]],
+      'For the person who receives it — IT & Cybersecurity › Incidents sent to me:',
+      ['ul' => [
+        'The list has a search by number or title, a filter Open / Closed / All and pages.',
+        'Open the incident: you see when it occurred, the category, what is affected, the description and the containment — what is needed to act. The root cause, the lessons and the files stay with the ISMS team.',
+        'Write Your answer and press Answer. The ISMS team is notified. Everybody the incident was sent to sees the conversation.',
+      ]],
+      'Several owners: on an incident, Further owners can be chosen beside the Owner. All owners are named in the Owner column, are found by the owner filter and receive the due-date reminders. An owner who is not of the ISMS team receives the incident under Incidents sent to me.',
+      ['tip' => 'A closed incident takes no more messages. Every send is written in the History of the incident with the names.'],
+    ]],
     ['id' => 'isms', 'title' => 'ISO 27001 — the overview and the registers', 'body' => [
       'ISO 27001 — ISMS opens on the overview: documents approved, controls implemented out of those that apply, open risks by level, open incidents and open nonconformities; the table of registers with records, open and overdue; Needs attention (a due date passed or a review date reached); the planned audits and reviews; the ISMS team.',
       'Each tab is a register, tied to its clause of ISO/IEC 27001:2022:',

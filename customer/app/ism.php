@@ -203,7 +203,7 @@ function ism_children(int $pid, string $reg): array { return ism_has_links() ? a
 function ism_list(string $reg, array $f = []): array {
     $w = ['r.reg = ?']; $a = [$reg];
     if (($f['status'] ?? '') !== '') { $w[] = 'r.status = ?'; $a[] = $f['status']; }
-    if (!empty($f['owner'])) { $w[] = 'r.owner_user_id = ?'; $a[] = (int)$f['owner']; }
+    if (!empty($f['owner'])) { if (function_exists('isd_owners_has') && isd_owners_has()) { $w[] = '(r.owner_user_id = ? OR r.owners LIKE ?)'; $a[] = (int)$f['owner']; $a[] = '%,' . (int)$f['owner'] . ',%'; } else { $w[] = 'r.owner_user_id = ?'; $a[] = (int)$f['owner']; } }   // R97-325: also as a further owner
     if (($f['q'] ?? '') !== '') { $w[] = '(r.code LIKE ? OR r.title LIKE ? OR r.ref LIKE ? OR r.data LIKE ?)'; $l = '%' . $f['q'] . '%'; array_push($a, $l, $l, $l, $l); }
     [$c, $j] = ism_link_sql();
     if ($j !== '') { foreach (['vessel' => 'vessel_id', 'project' => 'project_id', 'sub' => 'subproject_id'] as $k => $col) if (!empty($f[$k])) { $w[] = "COALESCE(r.$col, pr.$col) = ?"; $a[] = (int)$f[$k]; } if (!empty($f['parent'])) { $w[] = 'r.parent_id = ?'; $a[] = (int)$f['parent']; } }
@@ -391,7 +391,7 @@ function ism_sweep(): int {
         $R = ism_reg((string)$r['reg']); if (!$R) continue; $open = !in_array($r['status'], $R['closed'], true);
         foreach ([['due_date', $open, 'ism.nf_due'], ['review_date', !in_array($r['status'], ['obsolete', 'retired', 'ended', 'dropped', 'na', 'not_applicable', 'cancelled'], true), 'ism.nf_review']] as [$col, $want, $key]) {
             if (!$want || !$r[$col] || $r[$col] > (isset($R['remind']) ? $lim : $lim14)) continue; if ($r['reg'] === 'qequip' && (ism_data($r)['cal_needed'] ?? 'yes') === 'no') continue;
-            $to = $r['owner_user_id'] ? [(int)$r['owner_user_id']] : (($R['grp'] ?? '') === 'qhse' ? array_values(array_unique(array_merge(qh_team(), $team))) : (($R['grp'] ?? '') === 'marine' ? array_values(array_unique(array_merge(ism_mteam(), $team))) : $team)); if (!$to) continue;
+            $to = $r['owner_user_id'] ? (function_exists('isd_all_owner_ids') ? isd_all_owner_ids($r) : [(int)$r['owner_user_id']]) : (($R['grp'] ?? '') === 'qhse' ? array_values(array_unique(array_merge(qh_team(), $team))) : (($R['grp'] ?? '') === 'marine' ? array_values(array_unique(array_merge(ism_mteam(), $team))) : $team)); if (!$to) continue;
             if ($r['reg'] === 'mdoc' && $r['status'] === 'missing' && !$r['due_date']) continue;
             $to = nf_untold($to, 'ism:' . $r['id'] . ':' . $col . ':' . $r[$col]); if (!$to) continue;   // R97-294: once per person and date — it used to come back every hour
             $n += (int) nf_push($to, 'ism:due', 'ism:' . $r['id'] . ':' . $col . ':' . $r[$col], t($key, ['c' => $r['code'], 't' => mb_substr((string)$r['title'], 0, 80), 'd' => fmt_date($r[$col])]), null, url('isms_rec', ['id' => (int)$r['id']]), null, null);
@@ -420,7 +420,7 @@ function ism_handle_action(string $action): bool {
             $rs = array_map('intval', array_column(all('SELECT id FROM staff_roles'), 'id')); $ds = array_map('intval', array_column(all('SELECT id FROM disciplines'), 'id'));
             cp_setting_set('qh_access', json_encode(['roles' => array_values(array_intersect(array_map('intval', (array)($_POST['roles'] ?? [])), $rs)), 'disc' => array_values(array_intersect(array_map('intval', (array)($_POST['disc'] ?? [])), $ds))])); flash('good', t('ism.saved')); redirect('qhse', [], '#access');
         case 'qh_team_save': if (!ism_manage()) throw new RuntimeException(t('err.noaccess')); $ok = array_map('intval', array_column(ism_users(), 'id')); cp_setting_set('qh_team', json_encode(array_values(array_intersect(array_map('intval', (array)($_POST['team'] ?? [])), $ok)))); flash('good', t('ism.saved')); redirect('qhse', [], '#team');
-        case 'ism_save': $id = ism_save_from_post(); flash('good', t('ism.saved')); redirect('isms_rec', ['id' => $id]);
+        case 'ism_save': $id = ism_save_from_post(); if (function_exists('isd_owners_from_post')) isd_owners_from_post($id);   /* R97-325: several owners of an incident */ flash('good', t('ism.saved')); redirect('isms_rec', ['id' => $id]);
         case 'ism_delete': $x = ism_get((int)($_POST['id'] ?? 0)); $reg = ism_delete((int)($_POST['id'] ?? 0)); flash('good', t('ism.deleted')); if ($x && $x['parent_id']) redirect('isms_rec', ['id' => (int)$x['parent_id']]); redirect(ism_page($reg), ['reg' => $reg]);
         case 'ism_import': $reg = (string)($_POST['reg'] ?? ''); [$n, $skip, $errs] = ism_import($reg, $_FILES['file'] ?? []); flash($errs ? 'warn' : 'good', t('ism.imp_done', ['n' => $n, 's' => $skip]) . ($errs ? ' — ' . implode(' · ', array_slice($errs, 0, 5)) : '')); redirect(ism_page($reg), ['reg' => $reg]);
         case 'ism_tr_create': $rid = ism_tr_create((int)($_POST['id'] ?? 0)); flash('good', t('ism.tr_created')); redirect('isms_rec', ['id' => $rid], '#hrtr');
