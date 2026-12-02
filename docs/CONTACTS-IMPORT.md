@@ -5510,3 +5510,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Same allowed types and size as the files of the registers; stored outside the web paths under a random name, never executed, always sent as a download with nosniff; the original name is cleaned. Download checks the incident, not only the file number. An attachment is visible to every recipient of the incident, as the conversation is. Proposed: virus scan of uploads on the server if the hosting offers one; a monthly figure of storage used by the ISMS in System health.
 
+## §605 Night view — colours changed globally (GAS-CP-R97-327, v1.297.1)
+
+**Asked.** In the night view the selections do not show clearly because of the colours, mostly in drop-down lists; change the night colours globally.
+
+**Found.** The multi-select list (`.msel`) had no night rule at all: white panel, light text (contrast 1.2 – 1.5). The chosen and the current entry of the searchable drop-down were a faint band and bold only. A scan of `assets/portal.css` found 183 day rules with a light literal background or a dark literal text colour; 106 had no night rule.
+
+**Change.** `assets/portal.css`, one block at the end (R97-327): 83 generated night rules for the uncovered selectors (light surface → translucent night surface keeping its tint, pop-up → solid night panel, dark text → its light counterpart by hue), and hand-written rules for selections: `select option:checked`, `::selection`, `.ss-item` hover / current / chosen, `mark`, `.msel` summary, panel, lines and ticked lines, chips, active tabs of Settings, table row hover and selected row, and colours written on the element itself in some pages. Pictures, canvases (signature), printed reports and the logo plate are left white on purpose. No PHP, no texts, no database step.
+
+**Tests (bench).** Thirteen pages rendered in night view with every folded block and drop-down opened; the contrast of every visible text against its real background measured in the browser: before, ten kinds of element under 3.6 : 1 (lowest 1.2); after, none except the native check box itself. Screenshots of the multi-select and the searchable drop-down with entries chosen checked by eye. Day view rules untouched (the block applies only under the night attribute).
+
+**Security.** Styles only; no script, no new request. The stylesheet stays served from the portal itself under the content security policy.
+

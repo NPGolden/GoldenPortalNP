@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Night view (v1.297.1): drop-down lists and chosen entries are now clearly visible in the night view, and the remaining white panels were given night colours.',
       'Security incidents sent to you (v1.297.0): answers within an incident can now carry attachments, up to 5 files of 25 MB each.',
       'Security incidents sent to you (v1.296.0): incidents the ISMS team sends to you or your department appear in your menu as Incidents sent to me. Answer within the incident; the team is notified.',
       'Equipment of the personnel (v1.295.1): the register is shown by page (25 / 50 / 100) with new filters Person and Discipline; type in the box to find a name. Excel exports all lines of the filter. What waits and the Standard packages are paged; the packages can be searched and filtered by discipline and category.',
