@@ -5667,3 +5667,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Fewer e-mails with live links in the customer's mailbox, and a working link is no longer invalidated by an accidental second press. No new input or right. No proposal.
 
+## §618 Statement of account — landscape layout with description, running balance and repeated headers (GAS-CP-R97-340, v1.302.3)
+
+**Requested.** In the accounting reports repeat the table headers on each page and give the description of the project number as well; landscape if it does not fit; very clear, professional and detailed for the customer. Three layouts were shown on a design canvas; chosen: option B (landscape, one line per document) with the running balance; the Excel follows.
+
+**PDF writer.** `PdfWriter::__construct(bool $landscape = false)` — page size as instance values (`$pw`, `$ph`) used by the coordinate conversion and the MediaBox. Every other document stays portrait.
+
+**Statement.** `app/col.php`: `COL_SELECT` also reads `s.name AS sub_name`. New `col_statement_line()` (works = name of the sub-project, else of the project; terms = kind · payment term · quotation; state overdue / notdue / settled / credit with its label) used by PDF and Excel. `col_statement_pdf()` runs `col_statement_pdf_run()` twice — the second run knows the number of pages for «Page n of m». Landscape, columns Date · Document · Sub-project · Description of the works · Terms and quotation · Due · Gross · Paid · Open · Balance · Status; amounts without the currency in the cells («Amounts in EUR» beside the title). Project band with number and name. `$need()` opens a page with header and footer and, while a table is open (`$onBreak`), closes it with «Carried forward to page n» and reopens it with the vessel line «(continued)», the heading band, «Brought forward from page n» and the project band «(continued)». A line stays together with its payments. A heading too long for its column is set smaller; a long document number breaks before its document part. Fault found on the way: the footer was drawn on the page being left, so the last page had none — each page now gets its footer when opened. `col_statement_sheets()`: sheet Items with the columns of the PDF plus project description, kind, days overdue; running balance per vessel; sheet Payments with sub-project and works. Seventeen texts in six languages (the PDF uses the language of the customer). No migration.
+
+**Tests (bench, invented data).** 42 documents on two projects with full and part payments: 5 landscape pages; headers, brought / carried forward, continued bands, totals, aging line and footer checked on rendered pages; the running balance of the last line equals the open total (PDF and Excel); Excel header and first line read.
+
+**Not done yet.** The other accounting PDFs (proforma invoice, hours report, order balance, supplier statement, purchase order) keep their layout; the repeated table heading and the footer of the last page are to be brought to them in the same way after this layout is confirmed on real statements.
+
+**Security.** Same data and the same rights as before; the sub-project name is already visible to the customer on the proforma. No new input. No proposal.
+

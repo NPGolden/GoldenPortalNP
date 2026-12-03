@@ -37,7 +37,7 @@ function col_bucket_pill(string $b): string { $m = ['current' => 'green', 'd30' 
 
 require_once __DIR__ . '/pi.php';   // R97-030: COL_SELECT is built from the ledger amount constants of pi.php — never depend on the caller's load order
 const COL_SELECT = "SELECT pi.id, pi.kind, pi.pi_no, pi.title, pi.term_n, pi.issue_date, pi.due_date, pi.gross, pi.currency, pi.status, pi.sent_at, pi.paid_at, pi.offer_id, pi.project_id, pi.subproject_id, pi.vessel_id,
-                   o.offer_no, p.project_code, p.name AS project_name, p.pm_user_id, COALESCE(p.customer_id, pi.customer_id, v.customer_id) AS customer_id, s.code AS sub_code, v.name AS vessel, c.name AS customer_name, cu.full_name AS pm_name,
+                   o.offer_no, p.project_code, p.name AS project_name, p.pm_user_id, COALESCE(p.customer_id, pi.customer_id, v.customer_id) AS customer_id, s.code AS sub_code, s.name AS sub_name, v.name AS vessel, c.name AS customer_name, cu.full_name AS pm_name,
                    pi.billing_org_id, bo.name AS party_name,
                    " . PI_PAID_SQL . " AS paid_sum, " . PI_ADV_SQL . " AS adv_sum, " . PI_INV_SQL . " AS inv_sum, " . PI_OPEN_SQL . " AS open_sum,
                    (SELECT MAX(pp.paid_on) FROM proforma_payments pp WHERE pp.proforma_id = pi.id) AS last_paid_on,
@@ -234,79 +234,142 @@ function col_statement(array $vesselIds, ?string $asOf = null, ?string $from = n
     return ['vessels' => $out, 'totals' => $G, 'cur' => $cur, 'as_of' => $asOf, 'from' => $from, 'doc_no' => $no, 'project_id' => $pid, 'customer_id' => $party ? (int)$party['customer_id'] : (int)($vs[0]['customer_id'] ?? 0), 'customer_name' => $party ? (string)$party['org_name'] : (string)($vs[0]['customer_name'] ?? ''), 'single' => count($vs) === 1,
             'multi_customer' => !$party && count(array_unique(array_column($vs, 'customer_id'))) > 1, 'party' => $party, 'by_party' => (bool)$orgId, 'multi_party' => $multiParty, 'parties' => $parties, 'owner_then' => $ownerThen];
 }
+/** R97-340: what a statement line says about the works, the terms and its state — shared by the PDF and the Excel. */
+function col_statement_line(array $r, callable $T): array {
+    $isInv = function_exists('pi_is_invoice') && pi_is_invoice($r); $isCr = ($r['kind'] ?? '') === 'credit';
+    $works = trim((string)($r['sub_name'] ?? '')) ?: trim((string)($r['project_name'] ?? ''));
+    $terms = ($isCr ? $T('cn.one') . ' · ' : ($isInv ? $T('pi.k_invoice') . ' · ' : '')) . (string)$r['title'] . ($r['offer_no'] ? ' · ' . $r['offer_no'] : '');
+    $more = ($r['kind'] === 'invoice' && ($r['credited'] ?? 0) > 0.005 ? $T('cn.credited_short', ['v' => col_money((float)$r['credited'], (string)$r['currency'])]) : '')
+          . (!empty($r['settles_nos']) ? ($r['kind'] === 'invoice' && ($r['credited'] ?? 0) > 0.005 ? ' · ' : '') . $T('pi.settles_short', ['n' => $r['settles_nos']]) : '')
+          . (!$isInv && !$isCr && !empty($r['invoice_nos']) ? $T('pi.invoice_no') . ' ' . $r['invoice_nos'] : '');
+    $open = (float)$r['open'];
+    $state = $isCr ? ($open < -0.005 ? 'credit' : 'settled') : ($open <= 0.005 ? 'settled' : ($r['overdue'] ? 'overdue' : 'notdue'));
+    $label = $state === 'overdue' ? $T('soa.st_overdue', ['n' => (int)$r['age']]) : $T('soa.st_' . $state);
+    return ['works' => $works, 'terms' => $terms, 'more' => $more, 'state' => $state, 'label' => $label];
+}
+/** The statement as PDF. R97-340: A4 landscape, one line per document with the description of the works, terms, state and a running balance;
+ *  the document header and the table header are repeated on every page, with «brought forward» / «carried forward» lines and «Page n of m». */
 function col_statement_pdf(array $D): string {
     require_once __DIR__ . '/pdf.php';
+    $first = col_statement_pdf_run($D, 0); return col_statement_pdf_run($D, $first[1])[0];   // the second run knows the number of pages
+}
+function col_statement_pdf_run(array $D, int $pages): array {
     $cur = $D['cur']; $loc = function_exists('et_customer_locale') && $D['customer_id'] ? et_customer_locale($D['customer_id']) : locale(); $T = fn(string $k, array $v = []) => t_in($k, $loc, $v);
-    $m = fn(float $v) => number_format($v, 2, ',', '.') . ' ' . $cur;
-    $pdf = new PdfWriter(); $navy = '#0B1E2D'; $gold = '#C89B3C'; $ink = '#1F2933'; $line = '#C8CED6'; $head = '#EEF2F6'; $red = '#9B2C2C'; $green = '#2E7D32';
-    $L = 15.0; $R = 195.0; $W = $R - $L; $y = 0.0;
+    $m = fn(float $v) => number_format($v, 2, ',', '.') . ' ' . $cur; $n2 = fn(float $v) => number_format($v, 2, ',', '.');
+    $pdf = new PdfWriter(true); $navy = '#0B1E2D'; $gold = '#C89B3C'; $ink = '#1F2933'; $line = '#C8CED6'; $head = '#EEF2F6'; $red = '#9B2C2C'; $green = '#2E7D32'; $mute = '#6a7179';
+    $L = 12.0; $R = 285.0; $W = $R - $L; $y = 0.0; $BOT = 195.0;
     $bd = function_exists('br_doc') ? br_doc($D['project_id']) : ['logo' => null, 'name' => 'Golden Automation Systems', 'lines' => [], 'footer' => ''];
-    $header = function () use ($pdf, &$y, $navy, $gold, $L, $R, $D, $bd, $T) {
-        $pdf->addPage(); if (!empty($bd['logo'])) $pdf->image($bd['logo'], 150, 12, 45, 16);
-        $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($L, 20, mb_strtoupper($T('soa.doc_title')));
-        $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($L, 26, $D['doc_no'] . ' · ' . $T('soa.as_of', ['d' => fmt_date($D['as_of'])]));
-        $pdf->setLineWidth(0.6); $pdf->line($L, 30, $R, 30); $y = 36;
+    $toName = !empty($D['multi_party']) ? '' : (string)($D['customer_name'] ?? '');
+    $started = false;
+    $header = function () use ($pdf, &$y, &$started, $navy, $gold, $L, $R, $D, $bd, $T, $toName) {
+        if ($started) $pdf->addPage(); $started = true;
+        if (!empty($bd['logo'])) $pdf->image($bd['logo'], $R - 45, 9, 45, 16);
+        $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($L, 17, mb_strtoupper($T('soa.doc_title')));
+        $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($L, 23, $D['doc_no'] . ' · ' . $T('soa.as_of', ['d' => fmt_date($D['as_of'])]) . ($toName !== '' ? ' · ' . $toName : ''));
+        $pdf->setLineWidth(0.6); $pdf->line($L, 27, $R, 27); $y = 32;
     };
-    $footer = function () use ($pdf, $L, $R, $D, $bd) { $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($L, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $D['doc_no']); $pdf->text($R, 290, (string)$pdf->pageNo(), 'R'); };
-    $need = function (float $hh) use (&$y, $header, $footer) { if ($y + $hh > 276) { $footer(); $header(); } };
-    $h1 = function (string $s) use ($pdf, $navy, $gold, $L, $R, &$y, $need) { $y += 3; $need(20); $pdf->setColor($navy); $pdf->setFont('B', 10.5); $pdf->text($L, $y + 4.5, $s); $pdf->setColor($gold); $pdf->setLineWidth(0.4); $pdf->line($L, $y + 6.5, $R, $y + 6.5); $y += 10; };
+    $footer = function () use ($pdf, $L, $R, $D, $bd, $T, $pages, $mute, $gold) {
+        $pdf->setColor($gold); $pdf->setLineWidth(0.3); $pdf->line($L, 199, $R, 199);
+        $pdf->setFont('R', 7); $pdf->setColor($mute); $pdf->text($L, 203, ($bd['footer'] ?: $bd['name']) . ' · ' . $D['doc_no']);
+        $pdf->text($R, 203, $pages ? $T('soa.page', ['n' => $pdf->pageNo(), 'm' => $pages]) : (string)$pdf->pageNo(), 'R');
+    };
+    $onBreak = null;   // set while a table is open: closes it on the old page and opens it again on the new one
+    $need = function (float $hh) use (&$y, &$onBreak, $header, $footer, $BOT) { if ($y + $hh > $BOT - ($onBreak ? 7 : 0)) { if ($onBreak) $onBreak(false); $header(); $footer(); if ($onBreak) $onBreak(true); } };   // every page gets its footer when it is opened — the last one too
+    $h1 = function (string $s, string $right = '') use ($pdf, $navy, $gold, $mute, $L, $R, &$y, $need) { $y += 3; $need(24); $pdf->setColor($navy); $pdf->setFont('B', 10.5); $pdf->text($L, $y + 4.5, $s); if ($right !== '') { $pdf->setFont('R', 7.5); $pdf->setColor($mute); $pdf->text($R, $y + 4.5, $right, 'R'); } $pdf->setColor($gold); $pdf->setLineWidth(0.4); $pdf->line($L, $y + 6.5, $R, $y + 6.5); $y += 10; };
     $header(); $footer();
     // issuer / addressee
     $v0 = $D['vessels'][0];
-    $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($L, $y, mb_strtoupper($T('pi.from'))); $pdf->text(110, $y, mb_strtoupper($T('soa.to'))); $y += 4.5;
-    $pdf->setFont('R', 8.5); $pdf->setColor($ink); $yl = $y; foreach (array_merge([(string)$bd['name']], $bd['lines']) as $ln0) foreach ($pdf->wrap($ln0, 88) as $ln) { $pdf->text($L, $yl, $ln); $yl += 4; }
+    $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($L, $y, mb_strtoupper($T('pi.from'))); $pdf->text(150, $y, mb_strtoupper($T('soa.to'))); $y += 4.5;
+    $pdf->setFont('R', 8.5); $pdf->setColor($ink); $yl = $y; foreach (array_merge([(string)$bd['name']], $bd['lines']) as $ln0) foreach ($pdf->wrap($ln0, 125) as $ln) { $pdf->text($L, $yl, $ln); $yl += 4; }
     $P = $D['party'] ?? null;
     $addr = !empty($D['multi_party']) ? [$T('soa.several_parties')] : ($P ? array_values(array_filter([(string)$P['name'], (string)$P['address'], trim($P['postal'] . ' ' . $P['city'] . ' ' . $P['country']), $P['vat'] ? 'VAT ' . $P['vat'] : '', $T('soa.attn_accounting')])) : ($D['multi_customer'] ? [$T('soa.several_owners')] : array_values(array_filter([(string)($v0['customer_name'] ?? ''), (string)($v0['c_address'] ?? ''), trim((string)($v0['c_postal'] ?? '') . ' ' . (string)($v0['c_city'] ?? '') . ' ' . (string)($v0['c_country'] ?? '')), $v0['c_vat'] ? 'VAT ' . $v0['c_vat'] : '', $T('soa.attn_accounting')]))));
-    $yr = $y; foreach ($addr as $ln0) foreach ($pdf->wrap($ln0, 85) as $ln) { $pdf->text(110, $yr, $ln); $yr += 4; }
+    $yr = $y; foreach ($addr as $ln0) foreach ($pdf->wrap($ln0, 130) as $ln) { $pdf->text(150, $yr, $ln); $yr += 4; }
     $y = max($yl, $yr) + 4;
     $pdf->setFont('R', 8.5); $pdf->setColor($ink); $intro = $T(!empty($D['by_party']) ? 'soa.intro_party' : 'soa.intro', ['d' => fmt_date($D['as_of']), 'v' => implode(', ', array_map(fn($v) => (string)$v['name'], $D['vessels']))]) . ($D['from'] ? ' ' . $T('soa.from_note', ['d' => fmt_date($D['from'])]) : '');
     $y += $pdf->paragraph($L, $y, $W, $intro, 4.2) + 3;
+    /** One table: header band, rows, repeated on a new page. $cols = [label, width mm, align]. */
+    $band = function (array $cols) use ($pdf, $navy, $L, &$y) { $pdf->setFont('B', 7); $pdf->setColor($navy); $pdf->rect($L, $y, array_sum(array_column($cols, 1)), 6.2, 'F'); $pdf->setColor('#FFFFFF'); $x = $L; foreach ($cols as [$lab, $cw, $al]) { $u = mb_strtoupper($lab); $fs = 7.0; while ($fs > 5.4 && $pdf->width($u, 'B', $fs) > $cw - 3) $fs -= 0.2; $pdf->setFont('B', $fs); $pdf->text($x + 1.5, $y + 4.3, $u, $al, $cw - 3); $x += $cw; } $y += 6.2; };   // a long heading is set smaller, never over its neighbour
     // summary when several vessels
     if (!$D['single']) {
-        $h1($T('soa.summary'));
-        $cols = [[$T('v.one'), 68, 'L'], [$T('fs.invoiced'), 28, 'R'], [$T('pi.paid_lbl'), 28, 'R'], [$T('fr.open'), 28, 'R'], [$T('fs.overdue'), 28, 'R']];
-        $hrow = function () use ($pdf, $cols, $navy, $head, $L, &$y) { $pdf->setFont('B', 7.5); $pdf->setColor($head); $pdf->rect($L, $y, array_sum(array_column($cols, 1)), 6, 'F'); $pdf->setColor($navy); $x = $L; foreach ($cols as [$lab, $cw, $al]) { $pdf->text($x + 1.5, $y + 4.2, $lab, $al, $cw - 3); $x += $cw; } $y += 6; };
-        $need(14); $hrow();
-        foreach ($D['vessels'] as $V) { $need(6); $pdf->setFont('R', 8); $pdf->setColor($ink); $x = $L; foreach ([(string)$V['name'], $m($V['invoiced']), $m($V['paid']), $m($V['open']), $V['overdue'] > 0 ? $m($V['overdue']) : '—'] as $i => $val) { if ($i === 4 && $V['overdue'] > 0) $pdf->setColor($red); $pdf->text($x + 1.5, $y + 4.2, $val, $cols[$i][2], $cols[$i][1] - 3); $pdf->setColor($ink); $x += $cols[$i][1]; } $pdf->setColor($line); $pdf->setLineWidth(0.2); $pdf->line($L, $y + 5.6, $L + 180, $y + 5.6); $y += 5.8; }
-        $need(8); $pdf->setFont('B', 8.5); $pdf->setColor($navy); $x = $L; foreach ([$T('ob.c_total'), $m($D['totals']['invoiced']), $m($D['totals']['paid']), $m($D['totals']['open']), $D['totals']['overdue'] > 0 ? $m($D['totals']['overdue']) : '—'] as $i => $val) { $pdf->text($x + 1.5, $y + 4.5, $val, $cols[$i][2], $cols[$i][1] - 3); $x += $cols[$i][1]; } $y += 8;
+        $h1($T('soa.summary'), $T('soa.amounts_in', ['c' => $cur]));
+        $cols = [[$T('v.one'), 113, 'L'], [$T('fs.invoiced'), 40, 'R'], [$T('pi.paid_lbl'), 40, 'R'], [$T('fr.open'), 40, 'R'], [$T('fs.overdue'), 40, 'R']];
+        $onBreak = function (bool $newPage) use ($band, $cols) { if ($newPage) $band($cols); };
+        $need(14); $band($cols);
+        foreach ($D['vessels'] as $V) { $need(6); $pdf->setFont('R', 8); $pdf->setColor($ink); $x = $L; foreach ([(string)$V['name'], $n2($V['invoiced']), $n2($V['paid']), $n2($V['open']), $V['overdue'] > 0 ? $n2($V['overdue']) : '—'] as $i => $val) { if ($i === 4 && $V['overdue'] > 0) $pdf->setColor($red); $pdf->text($x + 1.5, $y + 4.2, $val, $cols[$i][2], $cols[$i][1] - 3); $pdf->setColor($ink); $x += $cols[$i][1]; } $pdf->setColor($line); $pdf->setLineWidth(0.2); $pdf->line($L, $y + 5.6, $R, $y + 5.6); $y += 5.8; }
+        $onBreak = null;
+        $need(8); $pdf->setColor($head); $pdf->rect($L, $y, $W, 6.4, 'F'); $pdf->setFont('B', 8.5); $pdf->setColor($navy); $x = $L; foreach ([$T('ob.c_total'), $n2($D['totals']['invoiced']), $n2($D['totals']['paid']), $n2($D['totals']['open']), $D['totals']['overdue'] > 0 ? $n2($D['totals']['overdue']) : '—'] as $i => $val) { $pdf->text($x + 1.5, $y + 4.5, $val, $cols[$i][2], $cols[$i][1] - 3); $x += $cols[$i][1]; } $y += 9;
     }
-    // per vessel
+    // per vessel: Date | Document | Sub-project | Description of the works | Terms · our quotation | Due | Gross | Paid | Open | Balance | Status
+    $cols = [[$T('th.date'), 17, 'L'], [$T('soa.c_doc'), 28, 'L'], [$T('soa.c_sub'), 16, 'L'], [$T('soa.c_works'), 59, 'L'], [$T('soa.c_terms'), 32, 'L'], [$T('pi.due'), 17, 'L'], [$T('fr.gross'), 20, 'R'], [$T('pi.paid_lbl'), 20, 'R'], [$T('fr.open'), 20, 'R'], [$T('soa.c_balance'), 21, 'R'], [$T('th.status'), 23, 'L']];
+    $cx = []; $xx = $L; foreach ($cols as $c) { $cx[] = $xx; $xx += $c[1]; }
+    $sumRow = function (string $label, array $t, bool $strong) use ($pdf, $cols, $cx, $L, $W, $head, $navy, $mute, $gold, $n2, &$y) {
+        if ($strong) { $pdf->setColor($head); $pdf->rect($L, $y, $W, 6, 'F'); }
+        $pdf->setFont($strong ? 'B' : 'R', 7.4); $pdf->setColor($strong ? $navy : $mute); $pdf->text($L + 1.5, $y + 4.1, $label);
+        $pdf->setColor($navy); foreach ([6 => $t['g'], 7 => $t['p'], 8 => $t['o'], 9 => $t['o']] as $i => $val) { $pdf->setFont($i >= 8 || $strong ? 'B' : 'R', 7.4); $pdf->text($cx[$i] + 1.5, $y + 4.1, $n2($val), 'R', $cols[$i][1] - 3); }
+        if (!$strong) { $pdf->setColor($gold); $pdf->setLineWidth(0.3); $pdf->line($L, $y + 6, $L + $W, $y + 6); }
+        $y += 6.4;
+    };
     foreach ($D['vessels'] as $V) {
-        $h1(($D['single'] ? $T('soa.account_of') . ' ' : '') . $V['name'] . ($V['imo'] ? ' · IMO ' . $V['imo'] : ''));
+        $title = ($D['single'] ? $T('soa.account_of') . ' ' : '') . $V['name'] . ($V['imo'] ? ' · IMO ' . $V['imo'] : '');
+        $h1($title, $T('soa.amounts_in', ['c' => (string)$V['cur']]));
         if (!$V['items']) { $pdf->setFont('R', 8.5); $pdf->setColor($ink); $pdf->text($L, $y + 3, $T('soa.nothing')); $y += 8; continue; }
-        $cols = [[$T('th.date'), 17, 'L'], [$T('pi.no'), 30, 'L'], [$T('pi.description'), 48, 'L'], [$T('pi.due'), 17, 'L'], [$T('fr.gross'), 24, 'R'], [$T('pi.paid_lbl'), 22, 'R'], [$T('fr.open'), 22, 'R']]; $cx = []; $xx = $L; foreach ($cols as $c) { $cx[] = $xx; $xx += $c[1]; }
-        $hrow = function () use ($pdf, $cols, $navy, $head, $L, &$y) { $pdf->setFont('B', 7.2); $pdf->setColor($head); $pdf->rect($L, $y, array_sum(array_column($cols, 1)), 6, 'F'); $pdf->setColor($navy); $x = $L; foreach ($cols as [$lab, $cw, $al]) { $pdf->text($x + 1.5, $y + 4.2, $lab, $al, $cw - 3); $x += $cw; } $y += 6; };
-        $need(16); $hrow(); $proj = null;
+        $run = ['g' => 0.0, 'p' => 0.0, 'o' => 0.0]; $proj = null; $projLabel = '';
+        $projBand = function (string $s) use ($pdf, $L, $W, $head, $navy, &$y) { $pdf->setColor($head); $pdf->rect($L, $y, $W, 5.6, 'F'); $pdf->setColor($navy); $pdf->setLineWidth(0.35); $pdf->line($L, $y, $L + $W, $y); $pdf->setFont('B', 7.6); $pdf->text($L + 1.5, $y + 3.9, $s); $y += 5.8; };
+        $onBreak = function (bool $newPage) use (&$run, &$projLabel, $sumRow, $band, $projBand, $cols, $pdf, $T, $title, $navy, $mute, $L, &$y) {
+            if (!$newPage) { $sumRow($T('soa.cf', ['n' => $pdf->pageNo() + 1]), $run, true); return; }
+            $pdf->setFont('B', 9); $pdf->setColor($navy); $pdf->text($L, $y + 3.5, $title); $w0 = $pdf->width($title, "B", 9); $pdf->setFont('R', 8); $pdf->setColor($mute); $pdf->text($L + $w0 + 2, $y + 3.5, $T('soa.continued')); $y += 6.5;
+            $band($cols); $sumRow($T('soa.bf', ['n' => $pdf->pageNo() - 1]), $run, false);
+            if ($projLabel !== '') $projBand($projLabel . ' ' . $T('soa.continued'));
+        };
+        $need(26); $band($cols);
         foreach ($V['items'] as $r) {
-            if ($r['project_id'] !== $proj) { $proj = $r['project_id']; $need(12); $pdf->setFont('B', 7.5); $pdf->setColor($navy); $pdf->text($L + 1.5, $y + 4, trim(($r['project_code'] ?: '') . ' — ' . $r['project_name'])); $y += 5.5; }
-            $desc = (($r['kind'] ?? '') === 'credit' ? $T('cn.one') . ' · ' : (function_exists('pi_is_invoice') && pi_is_invoice($r) ? $T('pi.k_invoice') . ' · ' : '')) . (string)$r['title'] . (($r['kind'] ?? '') === 'invoice' && ($r['credited'] ?? 0) > 0.005 ? ' · ' . $T('cn.credited_short', ['v' => col_money((float)$r['credited'], (string)$r['currency'])]) : '') . ($r['offer_no'] ? ' · ' . $r['offer_no'] : '') . (!empty($r['settles_nos']) ? ' · ' . $T('pi.settles_short', ['n' => $r['settles_nos']]) : '') . (!pi_is_invoice($r) && $r['invoice_nos'] ? ' · ' . $T('pi.invoice_no') . ' ' . $r['invoice_nos'] : '');   // R94-001: direct invoices carry their kind
-            $pdf->setFont('R', 7.4); $lines = $pdf->wrap($desc, 44); $noLines = $pdf->wrap((string)$r['pi_no'], 26); $hh = max(5.2, max(count($lines), count($noLines) + ($r['overdue'] ? 1 : 0)) * 3.6 + 1.6); $need($hh + 4 * count($r['payments']) + 6);
-            $x = $L; $cells = [fmt_date($r['issue_date']), (string)$r['pi_no'], null, $r['due_date'] ? fmt_date($r['due_date']) : '—', $m((float)$r['gross']), $m($r['paid_to']), abs($r['open']) > 0.005 ? $m($r['open']) : '—'];
-            foreach ($cells as $i => $val) { $pdf->setColor($i === 3 && $r['overdue'] ? $red : $ink); if ($i === 2) foreach ($lines as $k => $ln) $pdf->text($x + 1.5, $y + 3.6 + $k * 3.6, $ln); elseif ($i === 1) foreach ($noLines as $k => $ln) $pdf->text($x + 1.5, $y + 3.6 + $k * 3.6, $ln); else $pdf->text($x + 1.5, $y + 3.6, (string)$val, $cols[$i][2], $cols[$i][1] - 3); $x += $cols[$i][1]; }
-            if ($r['overdue']) { $pdf->setFont('B', 6.6); $pdf->setColor($red); $pdf->text($cx[1] + 1.5, $y + 3.6 + 3.6 * count($noLines), $T('soa.overdue_days', ['n' => $r['age']])); }
+            $X = col_statement_line($r, $T);
+            $pdf->setFont('B', 7.4); $wl = $pdf->wrap($X['works'], $cols[3][1] - 3); $pdf->setFont('R', 6.8); $ml = $X['more'] !== '' ? $pdf->wrap($X['more'], $cols[3][1] - 3) : [];
+            $pdf->setFont('R', 7.4); $tl = $pdf->wrap($X['terms'], $cols[4][1] - 3); $no = (string)$r['pi_no']; $nl = $pdf->width($no, 'R', 7.4) > $cols[1][1] - 3 && preg_match('/^(.+)\.((?:PI|INV|CN|CR)[.\-\d].*)$/', $no, $mm) ? [$mm[1], $mm[2]] : $pdf->wrap($no, $cols[1][1] - 3);   // a long number breaks before its document part
+            $hh = max(5.4, max(count($wl) + count($ml), count($tl), count($nl), $X['state'] === 'overdue' ? 2 : 1) * 3.5 + 2.0);
+            $newProj = $r['project_id'] !== $proj;
+            $need($hh + 4 * count($r['payments']) + ($newProj ? 6 : 0) + 1.5);
+            if ($newProj) { $proj = $r['project_id']; $projLabel = trim(($r['project_code'] ?: '') . ' — ' . $r['project_name']); $projBand($projLabel); }
+            $run['g'] += (float)$r['gross']; $run['p'] += ($r['kind'] ?? '') === 'credit' ? (float)$r['paid_to'] : min((float)$r['gross'], (float)$r['paid_to']); $run['o'] += (float)$r['open'];
+            $by = $y + 3.7; $pdf->setFont('R', 7.4); $pdf->setColor($ink);
+            $pdf->text($cx[0] + 1.5, $by, fmt_date($r['issue_date']));
+            foreach ($nl as $k => $ln) $pdf->text($cx[1] + 1.5, $by + $k * 3.5, $ln);
+            $pdf->text($cx[2] + 1.5, $by, (string)($r['sub_code'] ?? ''));
+            $pdf->setFont('B', 7.4); foreach ($wl as $k => $ln) $pdf->text($cx[3] + 1.5, $by + $k * 3.5, $ln);
+            $pdf->setFont('R', 6.8); $pdf->setColor($mute); foreach ($ml as $k => $ln) $pdf->text($cx[3] + 1.5, $by + (count($wl) + $k) * 3.5, $ln);
+            $pdf->setFont('R', 7.4); $pdf->setColor($ink); foreach ($tl as $k => $ln) $pdf->text($cx[4] + 1.5, $by + $k * 3.5, $ln);
+            $pdf->setColor($X['state'] === 'overdue' ? $red : $ink); $pdf->text($cx[5] + 1.5, $by, $r['due_date'] ? fmt_date($r['due_date']) : '—'); $pdf->setColor($ink);
+            $pdf->text($cx[6] + 1.5, $by, $n2((float)$r['gross']), 'R', $cols[6][1] - 3); $pdf->text($cx[7] + 1.5, $by, $n2((float)$r['paid_to']), 'R', $cols[7][1] - 3);
+            $pdf->setFont(abs($r['open']) > 0.005 ? 'B' : 'R', 7.4); $pdf->text($cx[8] + 1.5, $by, abs($r['open']) > 0.005 ? $n2((float)$r['open']) : '—', 'R', $cols[8][1] - 3);
+            $pdf->setFont('R', 7.4); $pdf->setColor($navy); $pdf->text($cx[9] + 1.5, $by, $n2($run['o']), 'R', $cols[9][1] - 3);
+            $pdf->setFont('B', 6.9); $pdf->setColor(['overdue' => $red, 'settled' => $green, 'notdue' => '#8a6d0f', 'credit' => $green][$X['state']]); foreach (($X['state'] === 'overdue' ? explode(' ', $X['label'], 2) : $pdf->wrap($X['label'], $cols[10][1] - 3)) as $k => $ln) $pdf->text($cx[10] + 1.5, $by + $k * 3.3, $ln);   // «Overdue» / «241 days»
             $y += $hh;
-            foreach ($r['payments'] as $p) { $pdf->setFont('R', 7.2); $pdf->setColor($green); $pdf->text($L + 1.5, $y + 3.2, fmt_date($p['paid_on'])); $pdf->text($cx[1] + 1.5, $y + 3.2, '» ' . $T('soa.payment') . ' · ' . $T('pay.m_' . $p['method']) . ($p['reference'] ? ' · ' . $p['reference'] : '') . ($p['invoice_no'] ? ' · ' . $T('pi.invoice_no') . ' ' . $p['invoice_no'] : '')); $pdf->text($cx[5] + 1.5, $y + 3.2, '−' . $m((float)$p['amount']), 'R', 17); $y += 4; }
-            $pdf->setColor($line); $pdf->setLineWidth(0.2); $pdf->line($L, $y + 0.6, $L + 180, $y + 0.6); $y += 1.2;
+            foreach ($r['payments'] as $p) { $pdf->setFont('R', 7.1); $pdf->setColor($green); $pdf->text($cx[0] + 1.5, $y + 3.1, fmt_date($p['paid_on'])); $pdf->text($cx[1] + 1.5, $y + 3.1, '» ' . $T('soa.payment') . ' · ' . $T('pay.m_' . $p['method']) . ($p['reference'] ? ' · ' . $p['reference'] : '') . ($p['invoice_no'] ? ' · ' . $T('pi.invoice_no') . ' ' . $p['invoice_no'] : '')); $pdf->text($cx[7] + 1.5, $y + 3.1, '−' . $n2((float)$p['amount']), 'R', $cols[7][1] - 3); $y += 4; }
+            $pdf->setColor($line); $pdf->setLineWidth(0.2); $pdf->line($L, $y + 0.5, $R, $y + 0.5); $y += 1.2;
         }
-        $need(22); $pdf->setFont('B', 7.6); $pdf->setColor($navy);
-        $pdf->text($L + 1.5, $y + 4.5, $T('soa.vessel_total', ['n' => $V['n']])); foreach ([4 => $m($V['invoiced']), 5 => $m($V['paid']), 6 => $m($V['open'])] as $i => $val) $pdf->text($cx[$i] + 1.5, $y + 4.5, $val, 'R', $cols[$i][1] - 3); $y += 7;
-        $pdf->setFont('R', 7.4); $pdf->setColor($V['overdue'] > 0 ? $red : $ink); $pdf->text($L + 1.5, $y + 3.5, $T('soa.aging_line', ['o' => $m($V['overdue']), 'a' => $m($V['buckets']['current']), 'b' => $m($V['buckets']['d30']), 'c' => $m($V['buckets']['d60']), 'd' => $m($V['buckets']['d90'] + $V['buckets']['d90p'])])); $y += 7;
-        if ($V['iv'] && (($V['iv']['bank'] ?? '') || ($V['iv']['iban'] ?? ''))) { $need(16); $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($L, $y + 3, $T('pi.payment_to')); $y += 7; $pdf->setFont('R', 8); $pdf->setColor($ink); foreach (array_filter([(string)($V['iv']['legal_name'] ?? ''), ($V['iv']['bank'] ?? '') ? $T('iv.bank') . ': ' . $V['iv']['bank'] : '', ($V['iv']['iban'] ?? '') ? 'IBAN ' . $V['iv']['iban'] . (($V['iv']['swift'] ?? '') ? ' · SWIFT ' . $V['iv']['swift'] : '') : '']) as $ln) { $pdf->text($L, $y + 3, $ln); $y += 4; } $y += 2; }
+        $onBreak = null; $projLabel = '';
+        $need(24); $sumRow($T('soa.vessel_total', ['n' => $V['n']]), ['g' => $V['invoiced'], 'p' => $V['paid'], 'o' => $V['open']], true); $y += 1;
+        $pdf->setFont('R', 7.6); $pdf->setColor($V['overdue'] > 0 ? $red : $ink); $pdf->text($L + 1.5, $y + 3.5, $T('soa.aging_line', ['o' => $m($V['overdue']), 'a' => $m($V['buckets']['current']), 'b' => $m($V['buckets']['d30']), 'c' => $m($V['buckets']['d60']), 'd' => $m($V['buckets']['d90'] + $V['buckets']['d90p'])])); $y += 7;
+        if ($V['iv'] && (($V['iv']['bank'] ?? '') || ($V['iv']['iban'] ?? ''))) { $need(18); $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($L, $y + 3, $T('pi.payment_to')); $y += 6; $pdf->setFont('R', 8); $pdf->setColor($ink); $pdf->text($L, $y + 3, implode(' · ', array_filter([(string)($V['iv']['legal_name'] ?? ''), ($V['iv']['bank'] ?? '') ? $T('iv.bank') . ': ' . $V['iv']['bank'] : '', ($V['iv']['iban'] ?? '') ? 'IBAN ' . $V['iv']['iban'] . (($V['iv']['swift'] ?? '') ? ' · SWIFT ' . $V['iv']['swift'] : '') : '']))); $y += 6; }
     }
-    $need(24); $y += 2; $pdf->setFont('R', 8.5); $pdf->setColor($ink); $y += $pdf->paragraph($L, $y, $W, $T('soa.closing', ['o' => $m($D['totals']['open'])]), 4.2) + 4;
-    $u = current_user(); $pdf->setFont('R', 8); $pdf->setColor('#6a7179'); $pdf->text($L, $y + 3, $T('ob.prepared_by') . ': ' . (string)($u['full_name'] ?? '') . ' · ' . $T('soa.accounting_dept') . ' · ' . $bd['name'] . ' · ' . fmt_date(date('Y-m-d')));
-    return $pdf->bytes($D['doc_no']);
+    $need(22); $y += 2; $pdf->setFont('R', 8.5); $pdf->setColor($ink); $y += $pdf->paragraph($L, $y, $W, $T('soa.closing', ['o' => $m($D['totals']['open'])]), 4.2) + 4;
+    $u = current_user(); $pdf->setFont('R', 8); $pdf->setColor($mute); $pdf->text($L, $y + 3, $T('ob.prepared_by') . ': ' . (string)($u['full_name'] ?? '') . ' · ' . $T('soa.accounting_dept') . ' · ' . $bd['name'] . ' · ' . fmt_date(date('Y-m-d')));
+    $count = $pdf->pageNo();
+    return [$pdf->bytes($D['doc_no']), $count];
 }
 function col_statement_sheets(array $D): array {
-    $cur = $D['cur'];
+    $cur = $D['cur']; $T = fn(string $k, array $v = []) => t($k, $v);
     $sum = []; foreach ($D['vessels'] as $V) $sum[] = [(string)$V['name'], (string)(($D['party']['org_name'] ?? '') ?: ($V['customer_name'] ?? '')), $V['n'], round($V['invoiced'], 2), round($V['paid'], 2), round($V['open'], 2), round($V['overdue'], 2), round($V['buckets']['current'], 2), round($V['buckets']['d30'], 2), round($V['buckets']['d60'], 2), round($V['buckets']['d90'], 2), round($V['buckets']['d90p'], 2)];
     $sum[] = [t('ob.c_total'), '', $D['totals']['n'], round($D['totals']['invoiced'], 2), round($D['totals']['paid'], 2), round($D['totals']['open'], 2), round($D['totals']['overdue'], 2), round($D['totals']['buckets']['current'], 2), round($D['totals']['buckets']['d30'], 2), round($D['totals']['buckets']['d60'], 2), round($D['totals']['buckets']['d90'], 2), round($D['totals']['buckets']['d90p'], 2)];
     $it = []; $pa = [];
-    foreach ($D['vessels'] as $V) foreach ($V['items'] as $r) { $it[] = [(string)$V['name'], (string)$r['project_code'], function_exists('pi_kind_label') ? pi_kind_label($r) : '', (string)$r['pi_no'], (string)$r['title'], (string)$r['offer_no'], (string)($r['invoice_nos'] ?? ''), (string)$r['issue_date'], (string)$r['due_date'], $r['overdue'] ? $r['age'] : 0, round((float)$r['gross'], 2), round($r['paid_to'], 2), round($r['open'], 2), t('pi.s_' . $r['status'])]; foreach ($r['payments'] as $p) $pa[] = [(string)$V['name'], (string)$r['pi_no'], (string)$p['paid_on'], round((float)$p['amount'], 2), t('pay.m_' . $p['method']), (string)($p['reference'] ?? ''), (string)($p['invoice_no'] ?? '')]; }
+    foreach ($D['vessels'] as $V) { $bal = 0.0;   // R97-340: the columns of the PDF, with the running balance per vessel
+        foreach ($V['items'] as $r) { $X = col_statement_line($r, $T); $bal += (float)$r['open'];
+            $it[] = [(string)$V['name'], (string)$r['project_code'], (string)$r['project_name'], (string)$r['issue_date'], (string)$r['pi_no'], function_exists('pi_kind_label') ? pi_kind_label($r) : '', (string)($r['sub_code'] ?? ''), $X['works'], (string)$r['title'], (string)$r['offer_no'], trim((string)($r['settles_nos'] ?? '') ?: (string)($r['invoice_nos'] ?? '')), (string)$r['due_date'], $r['overdue'] ? $r['age'] : 0, round((float)$r['gross'], 2), round($r['paid_to'], 2), round($r['open'], 2), round($bal, 2), $X['label']];
+            foreach ($r['payments'] as $p) $pa[] = [(string)$V['name'], (string)$r['pi_no'], (string)($r['sub_code'] ?? ''), $X['works'], (string)$p['paid_on'], round((float)$p['amount'], 2), t('pay.m_' . $p['method']), (string)($p['reference'] ?? ''), (string)($p['invoice_no'] ?? '')]; } }
     return [
         ['name' => 'Summary', 'first' => true, 'header' => [t('v.one'), !empty($D['party']) ? t('pty.party') : t('rp.customer'), 'PI', t('fs.invoiced') . ' ' . $cur, t('pi.paid_lbl'), t('fr.open'), t('fs.overdue'), t('col.b_current'), t('col.b_d30'), t('col.b_d60'), t('col.b_d90'), t('col.b_d90p')], 'rows' => $sum],
-        ['name' => 'Items', 'header' => [t('v.one'), t('pr.one'), t('pi.kind'), t('pi.no'), t('pi.description'), t('of.no'), t('pi.invoice_no'), t('pi.issue_date'), t('pi.due'), t('soa.days_overdue'), t('fr.gross'), t('pi.paid_lbl'), t('fr.open'), t('th.status')], 'rows' => $it],
-        ['name' => 'Payments', 'header' => [t('v.one'), t('pi.no'), t('th.date'), t('pt.amount'), t('pay.method'), t('pay.reference'), t('pi.invoice_no')], 'rows' => $pa],
+        ['name' => 'Items', 'header' => [t('v.one'), t('pr.one'), t('soa.c_project'), t('th.date'), t('soa.c_doc'), t('pi.kind'), t('soa.c_sub'), t('soa.c_works'), t('soa.c_terms1'), t('of.no'), t('soa.c_links'), t('pi.due'), t('soa.days_overdue'), t('fr.gross') . ' ' . $cur, t('pi.paid_lbl'), t('fr.open'), t('soa.c_balance'), t('th.status')], 'rows' => $it],
+        ['name' => 'Payments', 'header' => [t('v.one'), t('soa.c_doc'), t('soa.c_sub'), t('soa.c_works'), t('th.date'), t('pt.amount'), t('pay.method'), t('pay.reference'), t('pi.invoice_no')], 'rows' => $pa],
     ];
 }
 function col_statement_xlsx(array $D): void { require_once __DIR__ . '/xlsxw.php'; xlsx_download($D['doc_no'] . '.xlsx', col_statement_sheets($D)); }

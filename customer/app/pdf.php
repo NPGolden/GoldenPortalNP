@@ -25,7 +25,10 @@ final class PdfWriter {
     private string $curFont = 'R';
     private float $curSize = 10;
 
-    public function __construct() {
+    private float $pw = self::W, $ph = self::H;      // R97-340: page size in mm — A4 portrait, or landscape on request
+
+    public function __construct(bool $landscape = false) {
+        if ($landscape) { $this->pw = self::H; $this->ph = self::W; }
         $dir = __DIR__ . '/fonts';
         $this->fonts['R'] = $this->loadTtf($dir . '/LiberationSans-Regular.ttf');
         $this->fonts['B'] = $this->loadTtf($dir . '/LiberationSans-Bold.ttf');
@@ -135,7 +138,7 @@ final class PdfWriter {
     }
 
     /* ------------------------------------------------------------ drawing */
-    private function y(float $mm): float { return (self::H - $mm) * self::PT; }
+    private function y(float $mm): float { return ($this->ph - $mm) * self::PT; }
     private function x(float $mm): float { return $mm * self::PT; }
 
     public function setColor(string $hex): void { $this->cur .= $this->rgb($hex) . ' rg ' . $this->rgb($hex) . ' RG' . "\n"; }
@@ -293,7 +296,7 @@ final class PdfWriter {
             $res = '/Font << ' . implode(' ', array_map(fn($st) => '/F' . $st . ' ' . $fontObj[$st] . ' 0 R', $styles)) . ' >>';
             $xo = array_keys($this->usedImages[$i] ?? []);
             if ($xo) $res .= ' /XObject << ' . implode(' ', array_map(fn($id) => '/Im' . $id . ' ' . $imgObj[$id] . ' 0 R', $xo)) . ' >>';
-            $pageIds[] = $add(sprintf('<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2F %.2F] /Resources << %s >> /Contents %d 0 R >>', $pagesIdx, self::W * self::PT, self::H * self::PT, $res, $c));
+            $pageIds[] = $add(sprintf('<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2F %.2F] /Resources << %s >> /Contents %d 0 R >>', $pagesIdx, $this->pw * self::PT, $this->ph * self::PT, $res, $c));
         }
         $pages = $add('<< /Type /Pages /Kids [' . implode(' ', array_map(fn($p) => $p . ' 0 R', $pageIds)) . '] /Count ' . count($pageIds) . ' >>');
         if ($pages !== $pagesIdx) throw new LogicException('PDF object numbering');

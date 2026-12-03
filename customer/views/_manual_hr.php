@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Statement of account (v1.302.3): a change of layout for Accounting and Sales only. Nothing changes in the HR pages.',
       'Acceptance by e-mail (v1.302.2): the same rule applies to employment offers - the candidate does not receive a second link while the first is valid; cancel it first to send a new one.',
       'Project Director (v1.302.1): the button Agree on the overtime of In / Out also works for an account of the HR scope that holds the role.',
       'Approvals — Project Director first (v1.302.0). Leave requests go Project Director, manager, HR. New status Waiting for the Project Director; the request shows who decided that step and when. HR can still decide at an earlier step in place of the Project Director or the manager, recorded under the name of HR. Sick leave and the types only HR registers come straight to HR as before. Overtime: the manager can accept it only after the Project Director agreed; the settlement by HR is unchanged. The HR app shows the new step as waiting for the manager.',
