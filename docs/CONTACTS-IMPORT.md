@@ -5647,3 +5647,11 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The role opens: all leave requests that wait for the first step with their reason (sick leave excluded), the timesheets that wait for it, and the In / Out days of all staff. Every decision checks the role and the step on the server; nobody decides his own. Proposed: (1) keep the role to one or two accounts and require two-step sign-in for it; (2) a deputy with dates instead of a second permanent holder; (3) a reminder after n days when a request waits at the first step, so that the new step does not slow approvals down.
 
+## §616 Project Director — action of the overtime agreement in the restricted scopes (GAS-CP-R97-338, v1.302.1)
+
+**Found.** After v1.302.0 the scope check (`tools/check-scopes.php`) reported the new action `io_ot_pd_agree` of the In / Out page as missing from `HR_ACTIONS`: an account of the HR scope (and of the employee scope) holding the role Project Director would have been refused on the button «Agree». The check had been read wrongly before the deployment of v1.302.0.
+
+**Change.** `io_ot_pd_agree` added to `HR_ACTIONS` (`app/auth.php`) and `EMP_ACTIONS` (`app/hr2.php`), next to `io_ot_decide`. The function itself still requires the role and refuses one's own overtime.
+
+**Tests.** Scope check: HR ok. **Security.** The lists only let the action reach its function; the right is checked there. No proposal.
+

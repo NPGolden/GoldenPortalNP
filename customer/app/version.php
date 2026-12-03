@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.302.0';
+const CP_VERSION = '1.302.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-338', 'version' => '1.302.1', 'date' => '2026-12-03', 'title' => 'Project Director — the Agree button of overtime also for accounts with the HR or employee scope', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-337', 'version' => '1.302.0', 'date' => '2026-12-03', 'title' => 'Approvals — first the Project Director, then the manager, then HR: leave requests, timesheets and overtime of In / Out; staff role Project Director', 'db' => 'install/migrate_cp_r97_337_project_director_approvals.sql', 'check' => 'r9ax'],
         ['ref' => 'GAS-CP-R97-336', 'version' => '1.301.2', 'date' => '2026-12-03', 'title' => 'Leave requests — details asked only when the reason is «Other»; not enough days left: contact HR', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-335', 'version' => '1.301.1', 'date' => '2026-12-03', 'title' => 'Suppliers – Notes — the supplier of a new record is chosen from the supplier register (pick list); particulars come from the register', 'db' => null, 'check' => null],
