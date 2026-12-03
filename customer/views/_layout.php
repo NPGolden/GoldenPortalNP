@@ -36,7 +36,7 @@ function nav_groups(): array {
     if ($staff && function_exists('acc_visible') && acc_visible()) $acc['items'][] = ['acc_reports', t('acc.title'), '🧾'];
     if ($staff && function_exists('pi_can_view') && pi_can_view()) $acc['items'][] = ['proformas', t('pi.title'), '💶'];
     if ($staff && function_exists('cf_can') && cf_can()) $acc['items'][] = ['cashflow', t('cf.title'), '💰'];
-    if ($staff && function_exists('col_can') && col_can()) $acc['items'][] = ['collections', t('col.title'), '📥'];   // R78-001: accounting · sales · owner · CEO · GM
+    if ($staff && function_exists('col_can') && col_can()) $acc['items'][] = ['collections', t('col.title'), '📥']; if ($staff && function_exists('acd_can') && acd_can()) $acc['items'][] = ['acd_list', t('acd.nav'), '📨'];   /* R97-341 */   // R78-001: accounting · sales · owner · CEO · GM
     if ($staff && function_exists('si_can') && si_can()) $acc['items'][] = ['payables', t('si.title'), '💸'];   // R81-001: accounting · procurement · management
     if ($acc['items']) array_splice($g, 4, 0, [$acc]);
     // R79-001: Procurement group — inventory and suppliers (requisitions, POs, receipts follow in R80)

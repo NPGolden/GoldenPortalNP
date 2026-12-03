@@ -96,7 +96,7 @@ layout_head(t('col.title'), 'collections');
       <div class="field"><label><?= tt('soa.from_lbl') ?></label><input type="date" name="sfrom" value="<?= e($soaFrom) ?>"></div>
       <button class="btn btn--sm" type="submit"><?= tt('soa.prepare') ?></button>
       <?php if ($SD): $q = array_filter(['party' => $selP ?: null, 'v' => $selV ?: null]) + ['asof' => $asOf] + ($soaFrom ? ['from' => $soaFrom] : []); ?>
-        <a class="btn btn--gold btn--sm" href="<?= url('statement', $q) ?>" target="_blank">⤓ PDF</a><a class="btn btn--ghost btn--sm" href="<?= url('statement', $q + ['format' => 'xlsx']) ?>">⤓ Excel</a>
+        <a class="btn btn--gold btn--sm" href="<?= url('statement', $q) ?>" target="_blank">⤓ PDF</a><a class="btn btn--ghost btn--sm" href="<?= url('statement', $q + ['format' => 'xlsx']) ?>">⤓ Excel</a><?php if (function_exists('acd_can') && acd_can()): ?><a class="btn btn--sm" href="<?= url('acd_list', $q + ['new_soa' => 1]) ?>">✉ <?= tt('acd.btn') ?></a><?php endif; ?>
       <?php endif; ?>
     </div>
   </form>
@@ -110,7 +110,7 @@ layout_head(t('col.title'), 'collections');
     $cRow = $cid ? one('SELECT name, email FROM customers WHERE id = ?', [$cid]) : null;
     $extra = $cRow && $cRow['email'] ? [[(string)$cRow['name'], $cRow['email'], t('soa.accounting_dept')]] : [];
     if (!empty($SD['party']['email']) && empty($SD['multi_party'])) array_unshift($extra, [(string)$SD['party']['name'], (string)$SD['party']['email'], t('pty.party')]);   // R95-005: the party's own address first
-    $people = em_people(count($selV) === 1 ? $selV[0] : null, $cid ?: null, $extra);
+    $people = em_people(count($selV) === 1 ? $selV[0] : null, $cid ?: null, $extra, [], true);   // R97-341: the accounting department of the company is ticked
     echo em_card_html(['kind' => 'statement', 'ctx' => $ctx, 'people' => $people, 'atts' => [[sprintf($stKey, 'pdf'), t('soa.att_pdf', ['v' => implode(', ', $selNames)])], [sprintf($stKey, 'xlsx'), t('soa.att_xlsx')]], 'back' => url('collections', $keep)]);
   endif; ?>
 </div>

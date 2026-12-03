@@ -103,12 +103,13 @@ try {
   </div>
 <?php } else { $pdfUrl = ($I['file'] || !empty($I['gen'])) ? $self . '&f=1' : ''; $formUrl = $doc === 'offer' && !empty($I['form']) ? $self . '&f=2' : ''; require __DIR__ . '/views/_sgn_preview.php'; }
     $pad = $doc === 'fsr' || $doc === 'fc' || $doc === 'dn' || ($doc === 'offer' && function_exists('of_sig_png'));   // R97-283: offers are signed too
-    $btns = $doc === 'dn' ? [['accepted', 'dn.acc_accept', 'gold', 'read,sign'], ['disputed', 'dn.acc_dispute', 'danger', 'remark']]
+    $btns = $doc === 'acd' ? [['accepted', 'acd.b_accept', 'gold', 'read'], ['disputed', 'acd.b_dispute', 'danger', 'remark']]   /* R97-341 */
+          : ($doc === 'dn' ? [['accepted', 'dn.acc_accept', 'gold', 'read,sign'], ['disputed', 'dn.acc_dispute', 'danger', 'remark']]
           : ($pad && $doc !== 'offer' ? [['accepted', 'sgn.accept', 'gold', 'read,sign'], ['disputed', 'sgn.dispute', 'danger', 'remark']]
           : ($doc === 'rcoffer' ? [['accepted', 'rc.of_dl_accept', 'gold', 'read'], ['declined', 'rc.of_dl_decline', 'danger', 'remark']]
           : ($doc === 'offer' ? [['approved', 'of.af_accept', 'gold', $pad ? 'read,sign' : 'read'], ['rejected', 'of.reject', 'danger', 'remark']]
-          : [['approved', 'oa.approve', 'gold', 'read'], ['approved_comments', 'dl.oa_comments', 'plain', 'remark'], ['rejected', 'oa.reject', 'danger', 'remark']]))); ?>
-  <div class="card" id="sign"><h2>✍ <?= tt($pad ? 'sgn.h_sign' : 'dl.h_decide') ?></h2><p class="hint"><?= tt($doc === 'dn' ? 'dn.acc_lede' : ($doc === 'offer' ? 'of.af_lede' : ($pad ? 'sgn.sign_lede' : ($doc === 'rcoffer' ? 'rc.of_dl_lede' : 'dl.decide_lede')))) ?></p>
+          : [['approved', 'oa.approve', 'gold', 'read'], ['approved_comments', 'dl.oa_comments', 'plain', 'remark'], ['rejected', 'oa.reject', 'danger', 'remark']])))); ?>
+  <div class="card" id="sign"><h2>✍ <?= tt($pad ? 'sgn.h_sign' : 'dl.h_decide') ?></h2><p class="hint"><?= tt($doc === 'acd' ? 'acd.lede' : ($doc === 'dn' ? 'dn.acc_lede' : ($doc === 'offer' ? 'of.af_lede' : ($pad ? 'sgn.sign_lede' : ($doc === 'rcoffer' ? 'rc.of_dl_lede' : 'dl.decide_lede'))))) ?></p>
     <form method="post" action="<?= e($self) ?>" id="sgnform" novalidate>
       <input type="hidden" name="a" value="decide"><input type="hidden" name="decision" value=""><input type="hidden" name="signature" value="">
       <div class="field"><label for="signer_name"><?= tt('sgn.name') ?> *</label><input id="signer_name" name="signer_name" maxlength="90" autocomplete="name" required value="<?= e($post['name'] ?? (string)($L['name'] ?? '')) ?>"></div>

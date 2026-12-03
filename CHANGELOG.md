@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.302.3** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.303.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.303.0 | GAS-CP-R97-341 | 2026-12-04 | Accounting documents for acceptance by e-mail — statement of account, proforma, invoice, credit note, supplier statement; status, history, follow-up list; contact category Accounting department | `install/migrate_cp_r97_341_accounting_acceptance.sql` |
 | 1.302.3 | GAS-CP-R97-340 | 2026-12-03 | Statement of account — landscape, description of the works per line, running balance, headers repeated on every page, Page n of m; Excel with the same columns | — |
 | 1.302.2 | GAS-CP-R97-339 | 2026-12-03 | Acceptance by e-mail — one valid link per address: a second send to the same address is refused while the first is valid | — |
 | 1.302.1 | GAS-CP-R97-338 | 2026-12-03 | Project Director — the Agree button of overtime also for accounts with the HR or employee scope | — |

@@ -13,17 +13,18 @@ function ct_has(): bool {
 }
 function ct_categories(): array {
     $out = [];
-    foreach (['owner', 'owner_rep', 'management', 'yacht_mgr', 'tech_mgr', 'captain', 'chief_eng', 'eto', 'engineer', 'crew', 'yard', 'yard_mgr', 'project_mgr', 'designer', 'technical', 'purchasing', 'service', 'executive', 'class', 'surveyor', 'supplier', 'sales', 'broker', 'agent', 'consultant', 'other'] as $k) $out[$k] = t('ct.cat_' . $k);   // R97-040: more yachting roles
+    foreach (['owner', 'owner_rep', 'management', 'yacht_mgr', 'tech_mgr', 'captain', 'chief_eng', 'eto', 'engineer', 'crew', 'yard', 'yard_mgr', 'project_mgr', 'designer', 'technical', 'purchasing', 'accounting', 'service', 'executive', 'class', 'surveyor', 'supplier', 'sales', 'broker', 'agent', 'consultant', 'other'] as $k) $out[$k] = t('ct.cat_' . $k);   // R97-040: more yachting roles
     return $out;
 }
 function ct_cat_pill(string $cat): string {
-    $tone = ['owner' => 'gold', 'owner_rep' => 'gold', 'management' => 'navy', 'captain' => 'blue', 'chief_eng' => 'blue', 'eto' => 'blue', 'crew' => 'blue', 'yard' => 'green', 'class' => 'green', 'supplier' => 'mute', 'consultant' => 'mute', 'yacht_mgr' => 'navy', 'tech_mgr' => 'navy', 'engineer' => 'blue', 'yard_mgr' => 'green', 'project_mgr' => 'green', 'designer' => 'green', 'surveyor' => 'green', 'purchasing' => 'navy', 'technical' => 'green', 'service' => 'blue', 'executive' => 'gold'][$cat] ?? 'mute';
+    $tone = ['owner' => 'gold', 'owner_rep' => 'gold', 'management' => 'navy', 'captain' => 'blue', 'chief_eng' => 'blue', 'eto' => 'blue', 'crew' => 'blue', 'yard' => 'green', 'class' => 'green', 'supplier' => 'mute', 'consultant' => 'mute', 'yacht_mgr' => 'navy', 'tech_mgr' => 'navy', 'engineer' => 'blue', 'yard_mgr' => 'green', 'project_mgr' => 'green', 'designer' => 'green', 'surveyor' => 'green', 'purchasing' => 'navy', 'accounting' => 'gold', 'technical' => 'green', 'service' => 'blue', 'executive' => 'gold'][$cat] ?? 'mute';
     return pill($tone, ct_categories()[$cat] ?? $cat);
 }
 /** R97-040: the category a job title points to — '' when the title says nothing. First match wins, most specific first. */
 function ct_cat_guess(?string $position): string {
     $p = ' ' . mb_strtolower(trim((string)$position)) . ' '; if (trim($p) === '') return '';
     $rules = [
+        ['accounting', ['accounting', 'accounts payable', 'accounts dept', 'accountant', 'bookkeep', 'finance dep', 'λογιστ', 'contabil', 'amministrazione']],   // R97-341: the accounting department of a company
         ['owner_rep', ['owner\'s rep', 'owners rep', 'owner rep', 'owner representative', 'εκπρόσωπος πλοιοκτ', 'rappresentante dell\'armatore', 'build captain']],
         ['eto', [' eto ', 'electro-technical', 'electrotechnical', 'avit', ' av/it', 'ηλεκτρονικός']],
         ['chief_eng', ['chief engineer', 'chief eng', ' c/e ', 'α\' μηχανικός', 'πρώτος μηχανικός', 'direttore di macchina']],

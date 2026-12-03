@@ -22,6 +22,7 @@ layout_head($r['pi_no'], 'proformas');
     <?php if ($sales && $draft): ?><form method="post" action="<?= $backTo ?>" class="inline" data-lock data-confirm="<?= tt('pi.issue_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('pi.issue') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="pi_status"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="status" value="issued"><button class="btn btn--gold" type="submit">✔ <?= tt('pi.issue') ?></button></form><?php endif; ?>
     <?php if ($isInv && $cnOn && $canInv && !in_array($r['status'], ['draft', 'cancelled'], true)): ?><a class="btn btn--ghost" href="<?= url('invoice_new', ['credit_of' => $id]) ?>">↩ <?= tt('cn.for_this') ?></a><?php endif; ?>
     <?php if ($r['file_id'] && !$draft && function_exists('em_card_html')): ?><button class="btn" type="button" data-open-email>✉ <?= tt('em.send') ?></button><?php endif; ?>
+    <?php if (!$draft && $r['status'] !== 'cancelled' && function_exists('acd_can') && acd_can()): ?><a class="btn" href="<?= url('acd_list', ['new_pi' => $id]) ?>">✉ <?= tt('acd.btn') ?></a><?php endif; ?>
   </div>
 </div>
 
@@ -192,7 +193,7 @@ layout_head($r['pi_no'], 'proformas');
 <?php endif; ?>
 <?php if ($r['file_id'] && !$draft && function_exists('em_card_html')):
   echo em_card_html(['kind' => 'proforma', 'ctx' => ['no' => $r['pi_no'], 'title' => (string)$r['title'], 'vessel' => (string)($r['vessel'] ?? ''), 'customer' => (string)($r['customer_name'] ?? ''), 'project' => (string)($r['project_code'] ?? ''), 'doc' => t('em.w_proforma', ['no' => $r['pi_no']]), 'project_id' => (int)$r['project_id'], 'customer_id' => (int)($r['customer_id'] ?? 0)],
-    'people' => em_people((int)($r['vessel_id'] ?? 0) ?: null, (int)($r['customer_id'] ?? 0) ?: null, $r['iv'] && $r['iv']['email'] ? [[(string)($r['iv']['attn'] ?: $r['iv']['legal_name']), $r['iv']['email'], t('iv.title')]] : [], $r['subproject_id'] && function_exists('spc_emails') ? spc_emails((int)$r['subproject_id']) : []), 'atts' => [['f:' . (int)$r['file_id'], $r['pi_no'] . '.pdf']], 'back' => $backTo, 'hidden' => '<input type="hidden" name="proforma" value="' . $id . '">']);
+    'people' => em_people((int)($r['vessel_id'] ?? 0) ?: null, (int)($r['customer_id'] ?? 0) ?: null, $r['iv'] && $r['iv']['email'] ? [[(string)($r['iv']['attn'] ?: $r['iv']['legal_name']), $r['iv']['email'], t('iv.title')]] : [], $r['subproject_id'] && function_exists('spc_emails') ? spc_emails((int)$r['subproject_id']) : [], true), 'atts' => [['f:' . (int)$r['file_id'], $r['pi_no'] . '.pdf']], 'back' => $backTo, 'hidden' => '<input type="hidden" name="proforma" value="' . $id . '">']);
 endif; ?>
 <?php if (is_cp_admin()): $adAction = 'pi_delete'; $adId = $id; $adBack = 'proformas'; $adConfirm = t('pi.delete_confirm', ['no' => $r['pi_no']]); $adNote = t('pi.delete_note'); require __DIR__ . '/_admin_delete.php'; endif; ?>
 <?php layout_foot(); ?>

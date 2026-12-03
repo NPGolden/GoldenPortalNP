@@ -15,7 +15,7 @@
 function em_has(): bool { return function_exists('ct_has') && is_staff(); }
 
 /** People of a vessel / customer with an e-mail: [['name','email','role','on' => bool]] — vessel contacts first (primary ones ticked), then the customer's portal accounts, then extras. */
-function em_people(?int $vesselId, ?int $customerId, array $extra = [], array $preferred = []): array {
+function em_people(?int $vesselId, ?int $customerId, array $extra = [], array $preferred = [], bool $accounting = false): array {
     $out = []; $seen = []; $pref = array_map('strtolower', $preferred);
     $add = function (string $name, ?string $email, string $role, bool $on) use (&$out, &$seen) {
         $email = strtolower(trim((string)$email)); if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || isset($seen[$email])) return;
@@ -28,6 +28,11 @@ function em_people(?int $vesselId, ?int $customerId, array $extra = [], array $p
         foreach (all("SELECT full_name, email FROM customer_users WHERE role = 'customer' AND is_active = 1 AND customer_id = ? ORDER BY full_name", [$customerId]) as $u) $add((string)$u['full_name'], $u['email'], t('em.portal_user'), !$out);
     }
     foreach ($extra as [$n, $e, $r]) $add((string)$n, $e, (string)$r, true);
+    if ($accounting && $customerId) {   // R97-341: an accounting document — every e-mail of the company is offered, the accounting department is the one ticked
+        $acc = [];
+        foreach (all("SELECT full_name, email, position, category FROM contacts WHERE customer_id = ? AND is_active = 1 AND email LIKE '%_@_%._%' ORDER BY (category = 'accounting') DESC, full_name LIMIT 80", [$customerId]) as $c) { $isAcc = $c['category'] === 'accounting'; if ($isAcc) $acc[] = strtolower(trim((string)$c['email'])); $add((string)$c['full_name'], $c['email'], $isAcc ? t('ct.cat_accounting') : (string)($c['position'] ?: (ct_categories()[$c['category']] ?? '')), $isAcc); }
+        if ($acc) { foreach ($out as &$p) $p['on'] = in_array($p['email'], $acc, true); unset($p); return $out; }
+    }
     if ($pref) { $ex = array_map(fn($x) => strtolower(trim((string)$x[1])), $extra); foreach ($out as &$p) $p['on'] = in_array($p['email'], $pref, true) || in_array($p['email'], $ex, true); unset($p); }   // R43-003: the sub-project's contacts are the ones ticked
     return $out;
 }

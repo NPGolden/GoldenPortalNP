@@ -116,7 +116,7 @@ layout_head(t('si.title'), 'payables');
   <div class="field"><label><?= tt('si.from') ?></label><input name="from" type="date" value="<?= e($from ?? '') ?>"></div>
   <div class="field"><label><?= tt('si.to') ?></label><input name="to" type="date" value="<?= e($to) ?>"></div>
   <div class="field"><label>&nbsp;</label><button class="btn btn--sm" type="submit"><?= tt('btn.apply') ?></button></div>
-  <div class="field"><label>&nbsp;</label><?php if ($ST): ?><span class="btn-row"><a class="btn btn--gold btn--sm" target="_blank" rel="noopener" href="<?= url('payables', ['tab' => 'statement', 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to, 'format' => 'pdf']) ?>">⤓ PDF</a><a class="btn btn--ghost btn--sm" href="<?= url('payables', ['tab' => 'statement', 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to, 'format' => 'xlsx']) ?>">⤓ Excel</a></span><?php endif; ?></div>
+  <div class="field"><label>&nbsp;</label><?php if ($ST): ?><span class="btn-row"><a class="btn btn--gold btn--sm" target="_blank" rel="noopener" href="<?= url('payables', ['tab' => 'statement', 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to, 'format' => 'pdf']) ?>">⤓ PDF</a><?php if (function_exists('acd_can') && acd_can()): ?><a class="btn btn--sm" href="<?= url('acd_list', ['new_ssoa' => 1, 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to]) ?>">✉ <?= tt('acd.btn') ?></a><?php endif; ?><a class="btn btn--ghost btn--sm" href="<?= url('payables', ['tab' => 'statement', 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to, 'format' => 'xlsx']) ?>">⤓ Excel</a></span><?php endif; ?></div>
 </form>
 <div class="card">
   <?php if (!$ST): ?><p class="hint"><?= tt('si.st_pick') ?></p><?php else: $cur = $S['sup_currency'] ?: 'EUR'; ?>
