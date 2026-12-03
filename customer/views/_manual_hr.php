@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Leave requests — details only for Other (v1.301.2). Types with the tick reason required no longer refuse a request that has a reason of the list but no text; text is needed only for Other, also when HR enters the request. An employee without enough days or hours left reads Please contact HR; HR, the General Manager and the CEO can still register the leave above the remaining days.',
       'Suppliers – Notes (v1.301.1): a change for Purchasing only. Nothing changes in the HR pages.',
       'Light / dark switch (v1.301.0): changing the theme no longer loads the page again, so unsaved text in a form is kept. The new page Suppliers – Notes belongs to Purchasing only and does not appear in the HR pages.',
       'Branches (v1.300.2): in Portal accounts the home branch of every staff account is shown selected (the head office when none was set). Nothing changes in the HR pages.',

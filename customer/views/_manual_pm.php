@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Leave requests (v1.301.2): the details field is needed only when the reason is Other. Someone without enough days left is told to contact HR.',
       'Suppliers – Notes (v1.301.1): a change for Purchasing only - the supplier of a new record is chosen from the supplier register.',
       'Light / dark switch (v1.301.0): changing the theme no longer loads the page again - the month chosen in Planning, filters and unsaved text in a form such as Portal Requests stay as they are.',
       'Branches (v1.300.2): the project form shows the real branch selected - the head office when nothing else was set - and a new project starts with your home branch. Sub-projects still follow the project unless set otherwise.',

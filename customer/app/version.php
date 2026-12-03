@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.301.1';
+const CP_VERSION = '1.301.2';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-336', 'version' => '1.301.2', 'date' => '2026-12-03', 'title' => 'Leave requests — details asked only when the reason is «Other»; not enough days left: contact HR', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-335', 'version' => '1.301.1', 'date' => '2026-12-03', 'title' => 'Suppliers – Notes — the supplier of a new record is chosen from the supplier register (pick list); particulars come from the register', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-334', 'version' => '1.301.0', 'date' => '2026-12-03', 'title' => 'Suppliers – Notes — confidential record per supplier for Purchasing only (encrypted notes, search, filters, Excel import); light / dark switch keeps the page (month of Planning, unsaved forms)', 'db' => 'install/migrate_cp_r97_334_supplier_notes.sql', 'check' => 'r9aw'],
         ['ref' => 'GAS-CP-R97-333', 'version' => '1.300.2', 'date' => '2026-12-03', 'title' => 'Branches — In use counts what belongs to each branch (records without a branch of their own belong to the default branch); project and account forms show the real branch selected', 'db' => null, 'check' => null],

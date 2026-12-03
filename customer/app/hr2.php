@@ -218,7 +218,7 @@ function hr_reason_from_post(array $t, bool $required = true): array {
     if ($code === '' && count(hr_reasons_for($t)) === 1) $code = hr_reasons_for($t)[0];   // R97-235: a type with one possible reason (strike) does not ask for it
     if ($code === '' && !$required) return [null, $text];
     if (!in_array($code, hr_reasons_for($t), true)) throw new RuntimeException(t('hr.need_reason_code'));
-    if (($code === 'other' || $t['needs_reason']) && $text === null) throw new RuntimeException(t('hr.need_reason', ['t' => $t['name']]));
+    if ($code === 'other' && $text === null) throw new RuntimeException(t('hr.need_reason_other'));   // R97-336: details only for «Other» — a reason of the list answers «reason required» of the type
     return [$code, $text];
 }
 /** Manager at decision or HR at any time may correct the reason. */
@@ -281,7 +281,7 @@ function hr_request_create_from_post(?array $forPerson = null): int {
     } else { $days = (float) hr_working_days($p, $from, $to); if ($days <= 0) throw new RuntimeException(t('hr.no_workdays')); }
     // availability: counting types (and annual leave for annual-consuming hour types)
     $year = (int) substr($from, 0, 4); $chk = $t['unit'] === 'hour' && $t['consumes_annual'] ? hr_annual_type_id() : (int)$t['id'];
-    if ($chk) { $b = hr_balance($p, $chk, $year); $need = $t['unit'] === 'hour' && $t['consumes_annual'] ? $days : ($t['unit'] === 'hour' ? $hours : $days); if ($b['available'] !== null && $need > $b['available'] + 0.001) { if ($over) $excess = round($need - max(0.0, (float)$b['available']), 2); else throw new RuntimeException(t('hr.not_enough', ['t' => hr_type($chk)['name'], 'a' => rtrim(rtrim(number_format($b['available'], 2, '.', ''), '0'), '.'), 'u' => $b['unit'] === 'hour' ? 'h' : t('hr.days')]) . ($forPerson ? '' : ' ' . t('hr.not_enough_ask'))); } }
+    if ($chk) { $b = hr_balance($p, $chk, $year); $need = $t['unit'] === 'hour' && $t['consumes_annual'] ? $days : ($t['unit'] === 'hour' ? $hours : $days); if ($b['available'] !== null && $need > $b['available'] + 0.001) { if ($over) $excess = round($need - max(0.0, (float)$b['available']), 2); else throw new RuntimeException(t('hr.not_enough', ['t' => hr_type($chk)['name'], 'a' => rtrim(rtrim(number_format($b['available'], 2, '.', ''), '0'), '.'), 'u' => $b['unit'] === 'hour' ? 'h' : t('hr.days')]) . ($forPerson ? '' : ' ' . t('hr.not_enough_hr'))); } }
     // overlap with existing requests of the person
     if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND status IN ('pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$p['id'], $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
     // document

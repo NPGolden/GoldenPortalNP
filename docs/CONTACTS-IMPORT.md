@@ -5616,3 +5616,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The posted number is checked against the register on the server (not only in the list); the list is read only behind `supn_can()`. No new page or right. No proposal beyond those of §612.
 
+## §614 Leave requests — details only for «Other»; no days left: contact HR (GAS-CP-R97-336, v1.301.2)
+
+**Reported.** People choose a reason of the list (not «Other») and the request is still refused because the portal asks for the details. And: when they have no leave left, tell them to contact HR.
+
+**Cause.** `hr_reason_from_post()` asked for text when the reason was «Other» **or** the leave type has the tick «reason required» (`needs_reason`, Settings › HR). The tick is older than the reason list (R77-007); for such types the text stayed mandatory although the form says «required for Other».
+
+**Change.** `app/hr2.php`: text is required only for `other` (new message `hr.need_reason_other`); a reason of the list answers `needs_reason`. `views/_hr_reason.php`: the details field becomes `required` in the browser while «Other» is selected. The message for not enough days / hours ends with `hr.not_enough_hr` («Please contact HR.») instead of naming HR, the General Manager and the CEO. Two texts in six languages. No migration. The apps use the same function.
+
+**Tests (bench).** Type with and without the tick: reason of the list without text accepted; «Other» without text refused with the new message, with text accepted; no reason refused. Form: the field is required only while «Other» is selected. Message for not enough days read.
+
+**Security.** No new input or right; the server check stays (the browser mark is a convenience). No proposal.
+
