@@ -5703,3 +5703,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** Financial documents now leave by e-mail link: random token, 6-digit code to the mailbox before the document opens, 14 days, one valid link per address, answer once only. Recipients cannot be typed freely beyond one address per sending, and that address is validated; the list comes from the register. The stored PDF is served only to `acd_can()` accounts and to the holder of a confirmed link. No inline script and no event attributes in the new pages. Proposed, none of them slowing the portal: (1) two-step sign-in required for accounts with accounting rights; (2) a retention period for the stored PDFs of decided documents (for example 10 years, then removal by a nightly task); (3) check SPF, DKIM and DMARC of the sending domain so that acceptance mails are not imitated; (4) a line in the history each time an account opens the stored PDF.
 
+## §620 Supplier statement in the customer statement layout · open amounts of all suppliers (GAS-CP-R97-342, v1.303.1)
+
+**Requested.** The supplier statement does not follow a format similar to the customer statement (on the PDF the kind «Proforma (prepayment)» ran over the reference). Accounting needs a full report of the suppliers that have open amounts.
+
+**Code.**
+- New `app/accpdf.php`, class `AccReport`: the landscape page of the customer statement (R97-340) as a reusable frame — title, logo, navy heading band repeated on a new page through `onBreak`, `sums()`, `groupBand()`, footer drawn when the page opens, «Page n of m» by a second run. Loaded on demand.
+- `si_st_item()`: one supplier document with signed amounts (credit notes negative), paid and open at the date, state (overdue with days / not yet due / settled / credit to deduct), kind, project code and description, aging bucket.
+- `si_statement_doc()` now also returns `items`, `bf` (documents before the «from» date), `tot`, `buckets`, `overdue`; the balance is the sum of what is open on the documents, the figure of the aging. `si_statement_pdf()` rebuilt on `AccReport`; `si_statement_sheets()`: sheets Statement and Payments. The statement on the page has the same columns and is listed by page.
+- `si_open_report($f)` (q, overdue, cur), `si_open_sheets()`, `si_open_pdf()`: suppliers with open documents (status checked / disputed / requested / approved, open above zero), per supplier and currency, totals per currency. Tab `open` in `views/payables.php` with counters, filters, paging, the documents of one supplier (`sup`), PDF and Excel (`format`). Each file made is logged with `si_event(null, null, 'open_report', format)`.
+- `PdfWriter::image()` keeps one copy of a picture used on several pages (statement of 8 pages: 800 kB → 530 kB).
+- Thirty-four texts `sis.*` in six languages (ka in English for now).
+
+**Tests (bench, invented data: 4 suppliers, 60 documents, payments, credit notes, a long document number).** Statement: sum of the open amounts = total = balance = sum of the aging buckets; 8 pages, heading on every page, carried / brought forward equal, footer and page count on the last page; long number wraps inside its column. Period statement: documents before the date summed in the first line. Open report: total equals the total of Payables aging; filters by text, overdue, currency; a text with quotes returns nothing and is escaped on the page; PDF 6 pages with the supplier band repeated «(continued)»; Excel columns equal headings. Acceptance record (R97-341) takes the new PDF. An account without Payables: statement and report refused.
+
+**Not done.** The statement stays in the language of the user who makes it, not of the supplier. Proforma invoice, hours report, order balance and purchase order PDFs still have their own page; they can move to `AccReport` next. No real data was used.
+
+**Security.** See the IT handbook entry. Proposed: (1) two-step sign-in for accounts with accounting rights (repeated from R97-341); (2) a monthly look at the `open_report` events by the General Manager.
+

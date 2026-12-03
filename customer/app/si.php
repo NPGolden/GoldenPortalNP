@@ -442,58 +442,176 @@ function si_final_from_post(): int {
     si_sp_cost_sync($iid); si_event($iid, null, 'final', $i['inv_no'] . ' → ' . $no); cache_bump_later('eng'); return $iid;
 }
 /** Statement of a supplier as a document: number, rows, totals. */
+/** R97-342: one document of a supplier as the statement shows it — signed amounts (credit notes negative), what is open at the date, state and texts. */
+function si_st_item(array $r, array $pays, string $asOf): array {
+    $sg = $r['kind'] === 'credit' ? -1 : 1; $today = date('Y-m-d'); $ps = 0.0; foreach ($pays as $p) $ps += (float)$p['amount'];
+    $paid = $asOf >= $today ? max((float)$r['paid'], $ps) : $ps; if ($asOf >= $today && $r['status'] === 'paid') $paid = (float)$r['gross'];
+    $g = $sg * (float)$r['gross']; $pd = $sg * $paid; $o = round($g - $pd, 2);
+    $age = $r['due_date'] && $r['due_date'] < $asOf ? (int) floor((strtotime($asOf) - strtotime((string)$r['due_date'])) / 86400) : 0;
+    $state = $sg < 0 ? ($o < -0.005 ? 'credit' : 'settled') : ($o <= 0.005 ? 'settled' : ($age > 0 ? 'overdue' : 'notdue'));
+    $label = $state === 'overdue' ? t('soa.st_overdue', ['n' => $age]) : ($state === 'credit' ? t('sis.st_credit') : t('soa.st_' . $state));
+    $kind = si_is_pf($r) ? 'proforma' : ($r['kind'] === 'credit' ? 'credit' : 'invoice');
+    $works = trim((string)($r['sub_name'] ?? '')) ?: trim((string)($r['project_name'] ?? ''));
+    $code = trim((string)($r['project_code'] ?? '') . (!empty($r['sub_code']) ? ' · ' . $r['sub_code'] : ''));
+    $bucket = $sg < 0 || $age <= 0 ? 'current' : ($age <= 30 ? 'd30' : ($age <= 60 ? 'd60' : 'd90'));
+    return $r + ['g' => $g, 'pd' => $pd, 'o' => $o, 'age' => $state === 'overdue' ? $age : 0, 'state' => $state, 'label' => $label, 'k' => $kind, 'kind_label' => t('si.st_' . $kind) . (!empty($r['proforma_no']) && $kind !== 'proforma' ? ' · ' . t('si.pf') . ' ' . $r['proforma_no'] : ''), 'works' => $works, 'code' => $code, 'bucket' => $bucket, 'pays' => $pays];
+}
 function si_statement_doc(int $supplierId, ?string $from, ?string $to): ?array {
-    if (!si_can()) return null; $S = sup_load($supplierId); if (!$S) return null; $ST = si_statement($supplierId, $from, $to);
-    $deb = 0.0; $cre = 0.0; foreach ($ST['rows'] as $r) { $deb += $r['debit']; $cre += $r['credit']; }
-    return ['S' => $S, 'ST' => $ST, 'cur' => ($S['sup_currency'] ?? '') ?: 'EUR', 'debit' => $deb, 'credit' => $cre, 'doc_no' => 'SUP-STMT-' . $supplierId . '-' . str_replace('-', '', $ST['to'])];
+    if (!si_can()) return null; $S = sup_load($supplierId); if (!$S) return null; $to = $to ?: date('Y-m-d'); $ST = si_statement($supplierId, $from, $to);
+    $pays = []; foreach (all('SELECT p.* FROM si_payments p JOIN si_invoices i ON i.id = p.invoice_id WHERE i.supplier_id = ? AND p.pay_date <= ? ORDER BY p.pay_date, p.id', [$supplierId, $to]) as $p) $pays[(int)$p['invoice_id']][] = $p;
+    $items = []; $z = ['n' => 0, 'g' => 0.0, 'p' => 0.0, 'o' => 0.0]; $bf = $z; $tot = $z; $B = ['current' => 0.0, 'd30' => 0.0, 'd60' => 0.0, 'd90' => 0.0]; $overdue = 0.0;
+    foreach (all(SI_SELECT . " WHERE i.supplier_id = ? AND i.status NOT IN ('draft','cancelled') AND i.issue_date <= ? ORDER BY i.issue_date, i.id", [$supplierId, $to]) as $r) {
+        $X = si_st_item($r, $pays[(int)$r['id']] ?? [], $to);
+        $old = $from && $r['issue_date'] < $from;
+        $tot['n']++; $tot['g'] += $X['g']; $tot['p'] += $X['pd']; $tot['o'] += $X['o'];
+        if ($old) { $bf['n']++; $bf['g'] += $X['g']; $bf['p'] += $X['pd']; $bf['o'] += $X['o']; }
+        $B[$X['bucket']] += $X['o']; if ($X['state'] === 'overdue') $overdue += $X['o'];
+        if (!$old) $items[] = $X;
+    }
+    $ST['balance'] = round($tot['o'], 2);   // the balance is what is open on the documents — the same figure as the aging
+    return ['S' => $S, 'ST' => $ST, 'items' => $items, 'bf' => $bf, 'tot' => $tot, 'buckets' => $B, 'overdue' => $overdue, 'cur' => ($S['sup_currency'] ?? '') ?: 'EUR', 'debit' => $tot['g'], 'credit' => $tot['p'], 'doc_no' => 'SUP-STMT-' . $supplierId . '-' . str_replace('-', '', $to)];
 }
 function si_statement_sheets(array $D): array {
-    $ST = $D['ST']; $rows = []; if ($ST['from']) $rows[] = [$ST['from'], t('si.opening'), '', '', '', '', null, null, (float)$ST['opening']];
-    foreach ($ST['rows'] as $r) $rows[] = [$r['d'], t('si.st_' . $r['kind']), $r['ref'], $r['si_no'] ?? ($r['inv_no'] ?? ''), $r['po'] ?? '', $r['due'] ?? '', $r['debit'] ?: null, $r['credit'] ?: null, (float)$r['balance']];
-    $rows[] = ['', t('si.balance_due'), '', '', '', '', round($D['debit'], 2), round($D['credit'], 2), (float)$ST['balance']];
-    return [['name' => 'Statement', 'first' => true, 'header' => [t('si.date'), t('si.kind'), t('si.ref'), t('si.no'), t('po.no'), t('si.due'), t('si.debit'), t('si.credit_col'), t('si.balance')], 'rows' => $rows]];
+    $ST = $D['ST']; $rows = []; $pa = []; $bal = (float)$D['bf']['o'];
+    if ($ST['from']) $rows[] = ['', t('sis.before', ['d' => fmt_date($ST['from'])]), '', '', '', '', '', '', '', round($D['bf']['g'], 2), round($D['bf']['p'], 2), round($D['bf']['o'], 2), round($bal, 2), ''];
+    foreach ($D['items'] as $X) { $bal += $X['o'];
+        $rows[] = [(string)$X['issue_date'], (string)$X['inv_no'], $X['kind_label'], (string)$X['si_no'], (string)($X['po_no'] ?? ''), $X['code'], $X['works'], (string)($X['due_date'] ?? ''), $X['age'], round($X['g'], 2), round($X['pd'], 2), round($X['o'], 2), round($bal, 2), $X['label']];
+        foreach ($X['pays'] as $p) $pa[] = [(string)$X['inv_no'], (string)$X['si_no'], (string)$p['pay_date'], round((float)$p['amount'], 2), $p['method'] ? t('si.pm_' . $p['method']) : '', (string)($p['ref'] ?? '')]; }
+    $rows[] = ['', t('si.balance_due'), '', '', '', '', '', '', '', round($D['tot']['g'], 2), round($D['tot']['p'], 2), round($D['tot']['o'], 2), round($D['tot']['o'], 2), ''];
+    return [
+        ['name' => 'Statement', 'first' => true, 'header' => [t('th.date'), t('sis.c_supno'), t('si.kind'), t('sis.c_ourno'), t('sis.c_po'), t('pr.one'), t('soa.c_works'), t('si.due'), t('soa.days_overdue'), t('fr.gross') . ' ' . $D['cur'], t('pi.paid_lbl'), t('fr.open'), t('soa.c_balance'), t('th.status')], 'rows' => $rows],
+        ['name' => 'Payments', 'header' => [t('sis.c_supno'), t('sis.c_ourno'), t('th.date'), t('pt.amount'), t('pay.method'), t('pay.reference')], 'rows' => $pa],
+    ];
 }
-function si_statement_pdf(array $D): string {
-    require_once __DIR__ . '/pdf.php';
-    $S = $D['S']; $ST = $D['ST']; $cur = $D['cur']; $n = fn(float $v) => number_format($v, 2, ',', '.'); $m = fn(float $v) => $n($v) . ' ' . $cur;
-    $pdf = new PdfWriter(); $navy = '#0B1E2D'; $gold = '#C89B3C'; $ink = '#1F2933'; $line = '#C8CED6'; $head = '#EEF2F6'; $green = '#2E7D32';
-    $L = 15.0; $R = 195.0; $W = $R - $L; $y = 0.0;
+/** Columns of a supplier document line in the PDFs: Date | Supplier document | Our no. | Purchase order | Project · description | Due | … */
+function si_pdf_doc_line(AccReport $A, array $cols, array $X, array $amounts, bool $withPays): void {
+    $pdf = $A->pdf; $cx = $A->cx($cols); $n2 = fn(float $v) => number_format($v, 2, ',', '.');
+    $pdf->setFont('B', 7.4); $dl = $pdf->wrap((string)$X['inv_no'], $cols[1][1] - 3); $pdf->setFont('R', 6.8); $kl = $pdf->wrap($X['kind_label'], $cols[1][1] - 3);
+    $pdf->setFont('B', 7.4); $wl = $X['works'] !== '' ? $pdf->wrap($X['works'], $cols[4][1] - 3) : []; $pdf->setFont('R', 6.8); $cl = $X['code'] !== '' ? $pdf->wrap($X['code'], $cols[4][1] - 3) : [];
+    $pdf->setFont('R', 7.4); $ol = $pdf->wrap((string)$X['si_no'], $cols[2][1] - 3); $pl = $pdf->wrap((string)($X['po_no'] ?? ''), $cols[3][1] - 3);
+    $last = count($cols) - 1; $sl = $X['state'] === 'overdue' ? explode(' ', $X['label'], 2) : $pdf->wrap($X['label'], $cols[$last][1] - 3);
+    $hh = max(5.4, max(count($dl) + count($kl), count($wl) + count($cl), count($ol), count($pl), count($sl)) * 3.5 + 2.0);
+    $A->need($hh + ($withPays ? 4 * count($X['pays']) : 0) + 1.5); $by = $A->y + 3.7;
+    $pdf->setFont('R', 7.4); $pdf->setColor(AccReport::INK); $pdf->text($cx[0] + 1.5, $by, fmt_date($X['issue_date']));
+    $pdf->setFont('B', 7.4); foreach ($dl as $k => $ln) $pdf->text($cx[1] + 1.5, $by + $k * 3.5, $ln);
+    $pdf->setFont('R', 6.8); $pdf->setColor(AccReport::MUTE); foreach ($kl as $k => $ln) $pdf->text($cx[1] + 1.5, $by + (count($dl) + $k) * 3.5, $ln);
+    $pdf->setFont('R', 7.4); $pdf->setColor(AccReport::INK); foreach ($ol as $k => $ln) $pdf->text($cx[2] + 1.5, $by + $k * 3.5, $ln); foreach ($pl as $k => $ln) $pdf->text($cx[3] + 1.5, $by + $k * 3.5, $ln);
+    $pdf->setFont('B', 7.4); foreach ($wl as $k => $ln) $pdf->text($cx[4] + 1.5, $by + $k * 3.5, $ln);
+    $pdf->setFont('R', 6.8); $pdf->setColor(AccReport::MUTE); foreach ($cl as $k => $ln) $pdf->text($cx[4] + 1.5, $by + (count($wl) + $k) * 3.5, $ln);
+    if (!$wl && !$cl) { $pdf->setFont('R', 7.4); $pdf->text($cx[4] + 1.5, $by, '—'); }
+    $pdf->setFont('R', 7.4); $pdf->setColor($X['state'] === 'overdue' ? AccReport::RED : AccReport::INK); $pdf->text($cx[5] + 1.5, $by, $X['due_date'] ? fmt_date($X['due_date']) : '—');
+    foreach ($amounts as $i => [$val, $bold, $color]) { $pdf->setFont($bold ? 'B' : 'R', 7.4); $pdf->setColor($color); $pdf->text($cx[$i] + 1.5, $by, $val, 'R', $cols[$i][1] - 3); }
+    $pdf->setFont('B', 6.9); $pdf->setColor(['overdue' => AccReport::RED, 'settled' => AccReport::GREEN, 'notdue' => AccReport::AMBER, 'credit' => AccReport::GREEN][$X['state']]); foreach ($sl as $k => $ln) $pdf->text($cx[$last] + 1.5, $by + $k * 3.3, $ln);
+    $A->y += $hh;
+    if ($withPays) foreach ($X['pays'] as $p) { $pdf->setFont('R', 7.1); $pdf->setColor(AccReport::GREEN); $pdf->text($cx[0] + 1.5, $A->y + 3.1, fmt_date($p['pay_date'])); $pdf->text($cx[1] + 1.5, $A->y + 3.1, '» ' . t('sis.our_payment') . ($p['method'] ? ' · ' . t('si.pm_' . $p['method']) : '') . (!empty($p['ref']) ? ' · ' . $p['ref'] : '')); $pdf->text($cx[7] + 1.5, $A->y + 3.1, '−' . $n2((float)$p['amount']), 'R', $cols[7][1] - 3); $A->y += 4; }
+    $A->rule();
+}
+/** The supplier statement as PDF. R97-342: the page of the customer's statement of account — A4 landscape, one line per document with our payments under it,
+ *  project and description, state and running balance; headings repeated on every page, brought / carried forward, footer and «Page n of m» on every page. */
+function si_statement_pdf(array $D): string { $first = si_statement_pdf_run($D, 0); return si_statement_pdf_run($D, $first[1])[0]; }
+function si_statement_pdf_run(array $D, int $pages): array {
+    require_once __DIR__ . '/accpdf.php';
+    $S = $D['S']; $ST = $D['ST']; $cur = $D['cur']; $n2 = fn(float $v) => number_format($v, 2, ',', '.'); $m = fn(float $v) => $n2($v) . ' ' . $cur;
     $bd = function_exists('br_doc') ? br_doc(null) : ['logo' => null, 'name' => 'Golden Automation Systems', 'lines' => [], 'footer' => ''];
-    $cols = [[t('si.date'), 19, 'L'], [t('si.kind'), 24, 'L'], [t('si.ref'), 39, 'L'], [t('po.no'), 26, 'L'], [t('si.due'), 19, 'L'], [t('si.debit'), 18, 'R'], [t('si.credit_col'), 17, 'R'], [t('si.balance'), 18, 'R']];
-    $hrow = function () use ($pdf, $cols, $navy, $head, $L, &$y) { $pdf->setFont('B', 7.2); $pdf->setColor($head); $pdf->rect($L, $y, array_sum(array_column($cols, 1)), 6, 'F'); $pdf->setColor($navy); $x = $L; foreach ($cols as [$lab, $cw, $al]) { $pdf->text($x + 1.5, $y + 4.2, $lab, $al, $cw - 3); $x += $cw; } $y += 6; };
-    $header = function () use ($pdf, &$y, $navy, $gold, $L, $R, $D, $bd, $ST) {
-        $pdf->addPage(); if (!empty($bd['logo'])) $pdf->image($bd['logo'], $L, 10, 45, 16);
-        $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($R, 18, mb_strtoupper(t('si.statement')), 'R');
-        $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($R, 24, $D['doc_no'] . ' · ' . ($ST['from'] ? fmt_date($ST['from']) . ' – ' : '') . fmt_date($ST['to']), 'R');
-        $pdf->setLineWidth(0.6); $pdf->line($L, 30, $R, 30); $y = 36;
-    };
-    $footer = function () use ($pdf, $L, $R, $D, $bd) { $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($L, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $D['doc_no']); $pdf->text($R, 290, (string)$pdf->pageNo(), 'R'); };
-    $need = function (float $hh) use (&$y, $header, $footer, $hrow) { if ($y + $hh > 276) { $footer(); $header(); $hrow(); } };
-    $header(); $footer();
-    $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($L, $y, mb_strtoupper(t('pi.from'))); $pdf->text(110, $y, mb_strtoupper(t('po.supplier'))); $y += 4.5;
-    $pdf->setFont('R', 8.5); $pdf->setColor($ink); $yl = $y; foreach (array_merge([(string)$bd['name']], $bd['lines']) as $ln0) foreach ($pdf->wrap((string)$ln0, 88) as $ln) { $pdf->text($L, $yl, $ln); $yl += 4; }
-    $addr = array_values(array_filter([(string)$S['name'], (string)($S['address'] ?? ''), trim(($S['postal_code'] ?? '') . ' ' . ($S['city'] ?? '') . ' ' . ($S['country'] ?? '')), !empty($S['vat_no']) ? 'VAT ' . $S['vat_no'] : '']));
-    $yr = $y; foreach ($addr as $ln0) foreach ($pdf->wrap($ln0, 85) as $ln) { $pdf->text(110, $yr, $ln); $yr += 4; }
-    $y = max($yl, $yr) + 4;
-    $y += $pdf->paragraph($L, $y, $W, t('si.st_intro', ['d' => fmt_date($ST['to'])]), 4.2) + 3;
-    $hrow();
-    if ($ST['from']) { $pdf->setFont('R', 7.6); $pdf->setColor($ink); $pdf->text($L + 1.5, $y + 3.8, fmt_date($ST['from'])); $pdf->text($L + 20.5, $y + 3.8, t('si.opening')); $pdf->text($R - 1.5, $y + 3.8, $n((float)$ST['opening']), 'R'); $y += 5.6; }
-    if (!$ST['rows'] && !$ST['from']) { $pdf->setFont('R', 8.5); $pdf->setColor($ink); $pdf->text($L + 1.5, $y + 4, t('si.none')); $y += 8; }
-    foreach ($ST['rows'] as $r) {
-        $pdf->setFont('R', 7.4); $ref = (string)$r['ref'] . ($r['kind'] === 'payment' && !empty($r['inv_no']) ? ' · ' . $r['inv_no'] : '') . (!empty($r['pf_no']) ? ' (' . t('si.pf') . ' ' . $r['pf_no'] . ')' : '');
-        $refL = $pdf->wrap($ref, 36); $poL = $pdf->wrap((string)($r['po'] ?? ''), 23); $hh = max(5.4, max(count($refL), count($poL)) * 3.6 + 1.8); $need($hh + 2);
-        $pdf->setColor($r['kind'] === 'payment' ? $green : $ink); $x = $L;
-        $cells = [fmt_date($r['d']), t('si.st_' . $r['kind']), $refL, $poL, $r['due'] ? fmt_date($r['due']) : '', $r['debit'] ? $n($r['debit']) : '', $r['credit'] ? $n($r['credit']) : '', $n((float)$r['balance'])];
-        foreach ($cells as $k => $val) { if (is_array($val)) foreach ($val as $j => $ln) $pdf->text($x + 1.5, $y + 3.8 + $j * 3.6, $ln); else $pdf->text($x + 1.5, $y + 3.8, (string)$val, $cols[$k][2], $cols[$k][1] - 3); $x += $cols[$k][1]; }
-        $y += $hh; $pdf->setColor($line); $pdf->setLineWidth(0.2); $pdf->line($L, $y, $R, $y);
+    $A = new AccReport(t('si.statement'), $D['doc_no'] . ' · ' . ($ST['from'] ? fmt_date($ST['from']) . ' – ' : '') . t('soa.as_of', ['d' => fmt_date($ST['to'])]) . ' · ' . (string)$S['name'], $D['doc_no'], $pages, $bd);
+    $pdf = $A->pdf; $L = $A->L;
+    $pdf->setFont('B', 8); $pdf->setColor(AccReport::NAVY); $pdf->text($L, $A->y, mb_strtoupper(t('pi.from'))); $pdf->text(150, $A->y, mb_strtoupper(t('po.supplier'))); $A->y += 4.5;
+    $pdf->setFont('R', 8.5); $pdf->setColor(AccReport::INK); $yl = $A->y; foreach (array_merge([(string)$bd['name']], $bd['lines']) as $ln0) foreach ($pdf->wrap((string)$ln0, 125) as $ln) { $pdf->text($L, $yl, $ln); $yl += 4; }
+    $addr = array_values(array_filter([(string)$S['name'], (string)($S['address'] ?? ''), trim(($S['postal_code'] ?? '') . ' ' . ($S['city'] ?? '') . ' ' . ($S['country'] ?? '')), !empty($S['vat_no']) ? 'VAT ' . $S['vat_no'] : '', t('soa.attn_accounting')]));
+    $yr = $A->y; foreach ($addr as $ln0) foreach ($pdf->wrap($ln0, 130) as $ln) { $pdf->text(150, $yr, $ln); $yr += 4; }
+    $A->y = max($yl, $yr) + 4; $A->y += $pdf->paragraph($L, $A->y, $A->W, t('si.st_intro', ['d' => fmt_date($ST['to'])]), 4.2) + 1;
+    $cols = [[t('th.date'), 17, 'L'], [t('sis.c_supno'), 36, 'L'], [t('sis.c_ourno'), 24, 'L'], [t('sis.c_po'), 26, 'L'], [t('sis.c_project'), 51, 'L'], [t('si.due'), 17, 'L'], [t('fr.gross'), 20, 'R'], [t('pi.paid_lbl'), 20, 'R'], [t('fr.open'), 20, 'R'], [t('soa.c_balance'), 21, 'R'], [t('th.status'), 21, 'L']];
+    $title = t('sis.account_of', ['s' => (string)$S['name']]); $A->h1($title, t('soa.amounts_in', ['c' => $cur]));
+    $run = ['g' => 0.0, 'p' => 0.0, 'o' => 0.0]; $sum = fn(array $t) => [6 => $n2($t['g']), 7 => $n2($t['p']), 8 => $n2($t['o']), 9 => $n2($t['o'])];
+    if (!$D['items'] && !$ST['from']) { $pdf->setFont('R', 8.5); $pdf->setColor(AccReport::INK); $pdf->text($L, $A->y + 3, t('si.none')); $A->y += 8; }
+    else {
+        $A->onBreak = function (bool $new) use ($A, $cols, &$run, $sum, $title) {
+            if (!$new) { $A->sums($cols, t('soa.cf', ['n' => $A->pdf->pageNo() + 1]), $sum($run), true); return; }
+            $A->pdf->setFont('B', 9); $A->pdf->setColor(AccReport::NAVY); $A->pdf->text($A->L, $A->y + 3.5, $title); $w0 = $A->pdf->width($title, 'B', 9); $A->pdf->setFont('R', 8); $A->pdf->setColor(AccReport::MUTE); $A->pdf->text($A->L + $w0 + 2, $A->y + 3.5, t('soa.continued')); $A->y += 6.5;
+            $A->band($cols); $A->sums($cols, t('soa.bf', ['n' => $A->pdf->pageNo() - 1]), $sum($run), false);
+        };
+        $A->need(26); $A->band($cols);
+        if ($ST['from']) { $run = ['g' => $D['bf']['g'], 'p' => $D['bf']['p'], 'o' => $D['bf']['o']]; $A->sums($cols, t('sis.before', ['d' => fmt_date($ST['from'])]) . ' (' . $D['bf']['n'] . ')', $sum($run), false); }
+        foreach ($D['items'] as $X) {
+            // the sums are raised after the line is placed, so a page break carries them without it
+            si_pdf_doc_line($A, $cols, $X, [6 => [$n2($X['g']), false, AccReport::INK], 7 => [$n2($X['pd']), false, AccReport::INK], 8 => [abs($X['o']) > 0.005 ? $n2($X['o']) : '—', abs($X['o']) > 0.005, AccReport::INK], 9 => [$n2($run['o'] + $X['o']), false, AccReport::NAVY]], true);
+            $run['g'] += $X['g']; $run['p'] += $X['pd']; $run['o'] += $X['o'];
+        }
+        $A->onBreak = null; $A->need(30);
+        $A->sums($cols, t('sis.total', ['n' => $D['tot']['n']]), $sum($D['tot']), true); $A->y += 1;
+        $pdf->setFont('R', 7.6); $pdf->setColor($D['overdue'] > 0 ? AccReport::RED : AccReport::INK); $pdf->text($L + 1.5, $A->y + 3.5, t('soa.aging_line', ['o' => $m($D['overdue']), 'a' => $m($D['buckets']['current']), 'b' => $m($D['buckets']['d30']), 'c' => $m($D['buckets']['d60']), 'd' => $m($D['buckets']['d90'])])); $A->y += 7;
     }
-    $need(16); $y += 2; $pdf->setFont('B', 8.4); $pdf->setColor($navy); $pdf->text($L + 1.5, $y + 4.5, t('ob.c_total'));
-    $x = $L; foreach ($cols as $k => $c) { if ($k === 5) $pdf->text($x + 1.5, $y + 4.5, $n($D['debit']), 'R', $c[1] - 3); if ($k === 6) $pdf->text($x + 1.5, $y + 4.5, $n($D['credit']), 'R', $c[1] - 3); $x += $c[1]; } $y += 8;
-    $pdf->setColor($gold); $pdf->setLineWidth(0.4); $pdf->line($L, $y, $R, $y); $y += 2;
-    $pdf->setFont('B', 10); $pdf->setColor($navy); $pdf->text($L + 1.5, $y + 5, t('si.balance_due')); $pdf->text($R - 1.5, $y + 5, $m((float)$ST['balance']), 'R'); $y += 11;
-    $need(18); $pdf->setFont('R', 8.5); $pdf->setColor($ink); $y += $pdf->paragraph($L, $y, $W, t('si.st_closing'), 4.2) + 4;
-    $u = current_user(); $pdf->setFont('R', 8); $pdf->setColor('#6a7179'); $pdf->text($L, $y + 3, t('ob.prepared_by') . ': ' . (string)($u['full_name'] ?? '') . ' · ' . $bd['name'] . ' · ' . fmt_date(date('Y-m-d')));
-    return $pdf->bytes($D['doc_no']);
+    $A->need(26); $pdf->setColor(AccReport::GOLD); $pdf->setLineWidth(0.4); $pdf->line($L, $A->y, $A->R, $A->y); $A->y += 2;
+    $pdf->setFont('B', 10); $pdf->setColor(AccReport::NAVY); $pdf->text($L + 1.5, $A->y + 5, t('si.balance_due')); $pdf->text($A->R - 1.5, $A->y + 5, $m((float)$ST['balance']), 'R'); $A->y += 11;
+    $pdf->setFont('R', 8.5); $pdf->setColor(AccReport::INK); $A->y += $pdf->paragraph($L, $A->y, $A->W, t('si.st_closing'), 4.2) + 4;
+    $u = current_user(); $pdf->setFont('R', 8); $pdf->setColor(AccReport::MUTE); $pdf->text($L, $A->y + 3, t('ob.prepared_by') . ': ' . (string)($u['full_name'] ?? '') . ' · ' . t('soa.accounting_dept') . ' · ' . $bd['name'] . ' · ' . fmt_date(date('Y-m-d')));
+    $n = $A->pageCount(); return [$A->bytes(), $n];
+}
+
+/* ------------------------------------------------------------------ R97-342: every supplier with an open amount — page, PDF, Excel (internal) */
+/** $f: q (name, code, VAT), overdue (only suppliers with an overdue amount), cur. Returns suppliers (largest open first) with their open documents, and the totals per currency. */
+function si_open_report(array $f = []): array {
+    $out = ['sups' => [], 'tot' => [], 'n_docs' => 0, 'as_of' => date('Y-m-d')]; if (!si_can()) return $out;
+    $w = ["i.status IN ('checked','disputed','requested','approved')", 'i.gross - i.paid > 0.005']; $a = [];
+    if (!empty($f['q'])) { $l = '%' . trim((string)$f['q']) . '%'; $w[] = '(co.name LIKE ? OR sd.erp_code LIKE ? OR sd.vat_no LIKE ?)'; array_push($a, $l, $l, $l); }
+    if (!empty($f['cur']) && preg_match('/^[A-Z]{3}$/', (string)$f['cur'])) { $w[] = 'i.currency = ?'; $a[] = $f['cur']; }
+    $sql = str_replace(' FROM si_invoices i JOIN companies co ON co.id = i.supplier_id', ', sd.erp_code, sd.vat_no FROM si_invoices i JOIN companies co ON co.id = i.supplier_id LEFT JOIN supplier_details sd ON sd.company_id = co.id', SI_SELECT);
+    $today = $out['as_of']; $G = [];
+    foreach (all($sql . ' WHERE ' . implode(' AND ', $w) . ' ORDER BY co.name, i.currency, COALESCE(i.due_date, i.issue_date), i.id', $a) as $r) {
+        $X = si_st_item($r, [], $today); $k = (int)$r['supplier_id'] . ':' . $r['currency'];
+        if (!isset($G[$k])) $G[$k] = ['id' => (int)$r['supplier_id'], 'name' => (string)$r['supplier'], 'code' => (string)($r['erp_code'] ?? ''), 'vat' => (string)($r['vat_no'] ?? ''), 'cur' => (string)$r['currency'], 'n' => 0, 'g' => 0.0, 'p' => 0.0, 'o' => 0.0, 'overdue' => 0.0, 'oldest' => null, 'max_age' => 0, 'b' => ['current' => 0.0, 'd30' => 0.0, 'd60' => 0.0, 'd90' => 0.0], 'docs' => []];
+        $g = &$G[$k]; $g['n']++; $g['g'] += $X['g']; $g['p'] += $X['pd']; $g['o'] += $X['o']; $g['b'][$X['bucket']] += $X['o'];
+        if ($X['state'] === 'overdue') { $g['overdue'] += $X['o']; $g['max_age'] = max($g['max_age'], $X['age']); }
+        if ($r['due_date'] && $r['kind'] !== 'credit' && ($g['oldest'] === null || $r['due_date'] < $g['oldest'])) $g['oldest'] = $r['due_date'];
+        $g['docs'][] = $X; unset($g);
+    }
+    if (!empty($f['overdue'])) $G = array_filter($G, fn($g) => $g['overdue'] > 0.005);
+    uasort($G, fn($x, $y) => [$y['o'], $x['name']] <=> [$x['o'], $y['name']]);
+    foreach ($G as $g) { $c = $g['cur']; if (!isset($out['tot'][$c])) $out['tot'][$c] = ['n' => 0, 'sup' => 0, 'g' => 0.0, 'p' => 0.0, 'o' => 0.0, 'overdue' => 0.0]; $out['tot'][$c]['sup']++; $out['tot'][$c]['n'] += $g['n']; foreach (['g', 'p', 'o', 'overdue'] as $kk) $out['tot'][$c][$kk] += $g[$kk]; $out['n_docs'] += $g['n']; }
+    $out['sups'] = array_values($G); return $out;
+}
+function si_open_doc_no(): string { return 'GAS-AP-OPEN-' . date('Ymd'); }
+function si_open_sheets(array $O): array {
+    $s = []; $d = [];
+    foreach ($O['sups'] as $g) { $s[] = [$g['name'], $g['code'], $g['vat'], $g['cur'], $g['n'], round($g['g'], 2), round($g['p'], 2), round($g['o'], 2), round($g['overdue'], 2), (string)($g['oldest'] ?? ''), $g['max_age'], round($g['b']['current'], 2), round($g['b']['d30'], 2), round($g['b']['d60'], 2), round($g['b']['d90'], 2)];
+        foreach ($g['docs'] as $X) $d[] = [$g['name'], $g['code'], (string)$X['issue_date'], (string)$X['inv_no'], $X['kind_label'], (string)$X['si_no'], (string)($X['po_no'] ?? ''), $X['code'], $X['works'], (string)($X['due_date'] ?? ''), $X['age'], $g['cur'], round($X['g'], 2), round($X['pd'], 2), round($X['o'], 2), $X['label'], t('si.s_' . $X['status'])]; }
+    foreach ($O['tot'] as $c => $t0) $s[] = [t('ob.c_total') . ' ' . $c, '', '', $c, $t0['n'], round($t0['g'], 2), round($t0['p'], 2), round($t0['o'], 2), round($t0['overdue'], 2), '', '', '', '', '', ''];
+    return [
+        ['name' => 'Suppliers', 'first' => true, 'header' => [t('po.supplier'), t('sis.c_code'), 'VAT', t('sis.c_cur'), t('sis.c_docs'), t('fr.gross'), t('pi.paid_lbl'), t('fr.open'), t('sis.c_overdue'), t('sis.c_oldest'), t('soa.days_overdue'), t('si.a_not_due'), '1–30', '31–60', '60+'], 'rows' => $s],
+        ['name' => 'Open documents', 'header' => [t('po.supplier'), t('sis.c_code'), t('th.date'), t('sis.c_supno'), t('si.kind'), t('sis.c_ourno'), t('sis.c_po'), t('pr.one'), t('soa.c_works'), t('si.due'), t('soa.days_overdue'), t('sis.c_cur'), t('fr.gross'), t('pi.paid_lbl'), t('fr.open'), t('th.status'), t('sis.c_step')], 'rows' => $d],
+    ];
+}
+function si_open_pdf(array $O): string { $first = si_open_pdf_run($O, 0); return si_open_pdf_run($O, $first[1])[0]; }
+function si_open_pdf_run(array $O, int $pages): array {
+    require_once __DIR__ . '/accpdf.php';
+    $n2 = fn(float $v) => number_format($v, 2, ',', '.'); $no = si_open_doc_no();
+    $bd = function_exists('br_doc') ? br_doc(null) : ['logo' => null, 'name' => 'Golden Automation Systems', 'lines' => [], 'footer' => ''];
+    $A = new AccReport(t('sis.rep_title'), $no . ' · ' . t('soa.as_of', ['d' => fmt_date($O['as_of'])]) . ' · ' . t('sis.internal'), $no, $pages, $bd); $pdf = $A->pdf; $L = $A->L;
+    $pdf->setFont('R', 8.5); $pdf->setColor(AccReport::INK); $A->y += $pdf->paragraph($L, $A->y, $A->W, t('sis.rep_intro', ['d' => fmt_date($O['as_of']), 'n' => count($O['sups']), 'm' => $O['n_docs']]), 4.2) + 1;
+    if (!$O['sups']) { $pdf->text($L, $A->y + 5, t('sis.none')); $n = $A->pageCount(); return [$A->bytes(), $n]; }
+    // 1 — the suppliers
+    $c1 = [[t('po.supplier'), 84, 'L'], [t('sis.c_code'), 22, 'L'], [t('sis.c_docs'), 16, 'R'], [t('fr.gross'), 26, 'R'], [t('pi.paid_lbl'), 26, 'R'], [t('fr.open'), 27, 'R'], [t('sis.c_overdue'), 27, 'R'], [t('sis.c_oldest'), 23, 'L'], [t('soa.days_overdue'), 22, 'R']]; $x1 = $A->cx($c1);
+    $A->h1(t('sis.sec_sups'), implode(' · ', array_map(fn($c) => t('soa.amounts_in', ['c' => $c]), array_keys($O['tot']))));
+    $A->onBreak = function (bool $new) use ($A, $c1) { if ($new) $A->band($c1); }; $A->need(14); $A->band($c1);
+    foreach ($O['sups'] as $g) { $pdf->setFont('R', 7.6); $nl = $pdf->wrap($g['name'], $c1[0][1] - 3); $hh = max(5.4, count($nl) * 3.5 + 2); $A->need($hh + 1.5); $by = $A->y + 3.8; $pdf->setColor(AccReport::INK);
+        foreach ($nl as $k => $ln) $pdf->text($x1[0] + 1.5, $by + $k * 3.5, $ln);
+        foreach ([1 => $g['code'], 2 => (string)$g['n'], 3 => $n2($g['g']), 4 => $n2($g['p']), 5 => $n2($g['o']) . (count($O['tot']) > 1 ? ' ' . $g['cur'] : ''), 6 => $g['overdue'] > 0.005 ? $n2($g['overdue']) : '—', 7 => $g['oldest'] ? fmt_date($g['oldest']) : '—', 8 => $g['max_age'] ? (string)$g['max_age'] : '—'] as $i => $val) { $pdf->setFont($i === 5 ? 'B' : 'R', 7.6); $pdf->setColor(in_array($i, [6, 8], true) && $g['overdue'] > 0.005 ? AccReport::RED : AccReport::INK); $pdf->text($x1[$i] + 1.5, $by, $val, $c1[$i][2], $c1[$i][1] - 3); }
+        $A->y += $hh; $A->rule(); }
+    $A->onBreak = null;
+    foreach ($O['tot'] as $c => $t0) { $A->need(8); $A->sums($c1, t('sis.grand', ['c' => $c, 'n' => $t0['sup'], 'm' => $t0['n']]), [3 => $n2($t0['g']), 4 => $n2($t0['p']), 5 => $n2($t0['o']), 6 => $n2($t0['overdue'])], true); }
+    // 2 — the documents of each supplier
+    $cols = [[t('th.date'), 17, 'L'], [t('sis.c_supno'), 38, 'L'], [t('sis.c_ourno'), 25, 'L'], [t('sis.c_po'), 27, 'L'], [t('sis.c_project'), 56, 'L'], [t('si.due'), 17, 'L'], [t('soa.days_overdue'), 12, 'R'], [t('fr.gross'), 20, 'R'], [t('pi.paid_lbl'), 20, 'R'], [t('fr.open'), 21, 'R'], [t('th.status'), 20, 'L']];
+    $A->h1(t('sis.sec_docs')); $label = '';
+    $A->onBreak = function (bool $new) use ($A, $cols, &$label) { if ($new) { $A->band($cols); if ($label !== '') $A->groupBand($label . ' ' . t('soa.continued')); } };
+    $A->need(26); $A->band($cols);
+    foreach ($O['sups'] as $g) {
+        $label = ''; $A->need(24); $label = $g['name'] . ($g['code'] !== '' ? ' · ' . $g['code'] : '') . ($g['vat'] !== '' ? ' · VAT ' . $g['vat'] : ''); $A->groupBand($label, $g['cur']);
+        foreach ($g['docs'] as $X) si_pdf_doc_line($A, $cols, $X, [6 => [$X['age'] ? (string)$X['age'] : '—', $X['age'] > 0, $X['age'] ? AccReport::RED : AccReport::INK], 7 => [$n2($X['g']), false, AccReport::INK], 8 => [$n2($X['pd']), false, AccReport::INK], 9 => [$n2($X['o']), true, AccReport::INK]], false);
+        $A->need(8); $pdf->setFont('B', 7.4); $pdf->setColor(AccReport::NAVY); $cx = $A->cx($cols); $pdf->text($L + 1.5, $A->y + 3.8, t('sis.sup_total', ['n' => $g['n']])); foreach ([7 => $g['g'], 8 => $g['p'], 9 => $g['o']] as $i => $v) $pdf->text($cx[$i] + 1.5, $A->y + 3.8, $n2($v), 'R', $cols[$i][1] - 3); $A->y += 7;
+    }
+    $A->onBreak = null; $label = '';
+    $u = current_user(); $A->need(10); $pdf->setFont('R', 8); $pdf->setColor(AccReport::MUTE); $pdf->text($L, $A->y + 5, t('ob.prepared_by') . ': ' . (string)($u['full_name'] ?? '') . ' · ' . t('soa.accounting_dept') . ' · ' . $bd['name'] . ' · ' . fmt_date(date('Y-m-d')));
+    $n = $A->pageCount(); return [$A->bytes(), $n];
 }
 /** E-mail attachment key  ss:<supplier id>:<from or ->:<to>:pdf|xlsx */
 function si_em_attachment(array $p): ?array {

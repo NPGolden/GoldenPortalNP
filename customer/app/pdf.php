@@ -219,10 +219,12 @@ final class PdfWriter {
     }
 
     /** Place a JPEG/PNG image (file path or raw bytes) fitted into w×h, centred. */
+    /** @var array<string,int> */
+    private array $imageIds = [];
     public function image(string $src, float $x, float $y, float $w, float $h): bool {
-        $img = $this->prepareImage($src);
-        if (!$img) return false;
-        $id = count($this->images) + 1; $this->images[$id] = $img;
+        $key = md5($src);                                    // R97-342: the same picture (the logo on every page) is stored once in the file
+        if (isset($this->imageIds[$key])) { $id = $this->imageIds[$key]; $img = $this->images[$id]; }
+        else { $img = $this->prepareImage($src); if (!$img) return false; $id = count($this->images) + 1; $this->images[$id] = $img; $this->imageIds[$key] = $id; }
         $this->usedImages[count($this->pages)][$id] = true;
         $r = min($w / $img['w'], $h / $img['h']); $dw = $img['w'] * $r; $dh = $img['h'] * $r;
         $dx = $x + ($w - $dw) / 2; $dy = $y + ($h - $dh) / 2;

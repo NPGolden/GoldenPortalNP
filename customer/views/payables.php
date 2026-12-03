@@ -2,8 +2,15 @@
 /** Accounting › Payables — supplier invoices, payment requests, aging, supplier statement (GAS-CP-R81-001).  ?p=payables[&tab=invoices|requests|aging|statement&status=&supplier_id=&q=&id=&from=&to=&format=xlsx] */
 require __DIR__ . '/_layout.php';
 $u = require_staff();
-if (!function_exists('si_can') || !si_can()) { http_response_code(403); layout_head(t('si.title'), 'payables'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
-$tab = in_array($_GET['tab'] ?? '', ['invoices', 'requests', 'aging', 'statement'], true) ? $_GET['tab'] : 'invoices';
+if (!function_exists('si_can') || !si_can()) { http_response_code(403); if ($tab === 'open' && in_array($_GET['format'] ?? '', ['xlsx', 'pdf'], true) && si_can()) {   // R97-342: every supplier with an open amount, as a file
+    $O = si_open_report(['q' => trim((string)($_GET['q'] ?? '')), 'overdue' => !empty($_GET['overdue']), 'cur' => (string)($_GET['cur'] ?? '')]);
+    try { si_event(null, null, 'open_report', (string)$_GET['format']); } catch (Throwable $e) {}
+    if ($_GET['format'] === 'xlsx') { require_once __DIR__ . '/../app/xlsxw.php'; xlsx_download(si_open_doc_no() . '.xlsx', si_open_sheets($O)); exit; }
+    $b = si_open_pdf($O); while (ob_get_level()) ob_end_clean();
+    header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="' . si_open_doc_no() . '.pdf"'); header('Content-Length: ' . strlen($b)); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); echo $b; exit;
+}
+layout_head(t('si.title'), 'payables'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
+$tab = in_array($_GET['tab'] ?? '', ['invoices', 'requests', 'open', 'aging', 'statement'], true) ? $_GET['tab'] : 'invoices';
 if (function_exists('si_link_repair')) si_link_repair();   // R97-135: once
 $cnt = si_counts(); $sups = sup_list(['status' => 'all']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $pay = si_pay_can(); $mgmt = function_exists('mgmt_can') && mgmt_can();
 $f = ['status' => (string)($_GET['status'] ?? (isset($_GET['status']) ? '' : 'open')), 'supplier_id' => (int)($_GET['supplier_id'] ?? 0), 'q' => trim((string)($_GET['q'] ?? ''))];
@@ -30,7 +37,7 @@ layout_head(t('si.title'), 'payables');
   <a class="stat<?= $cnt['mgmt'] ? ' red' : '' ?>" href="<?= url('payables', ['tab' => 'requests', 'status' => 'mgmt']) ?>"><b><?= $cnt['mgmt'] ?></b><?= tt('si.k_mgmt') ?><span class="s"><?= e(t('si.k_mgmt_hint', ['v' => si_money(si_threshold())])) ?></span></a>
   <a class="stat" href="<?= url('payables', ['tab' => 'requests']) ?>"><b><?= $cnt['requests'] ?></b><?= tt('si.k_requests') ?><span class="s"><?= tt('si.k_requests_hint') ?></span></a>
 </div>
-<nav class="tabs" style="margin-bottom:12px;"><?php $T = fn($k, $lbl) => '<a class="tab' . ($tab === $k ? ' is-on' : '') . '" href="' . url('payables', ['tab' => $k]) . '">' . $lbl . '</a>'; echo $T('invoices', '🧾 ' . t('si.invoices')) . $T('requests', '✅ ' . t('si.requests')) . $T('aging', '📊 ' . t('si.aging')) . $T('statement', '📄 ' . t('si.statement')); ?></nav>
+<nav class="tabs" style="margin-bottom:12px;"><?php $T = fn($k, $lbl) => '<a class="tab' . ($tab === $k ? ' is-on' : '') . '" href="' . url('payables', ['tab' => $k]) . '">' . $lbl . '</a>'; echo $T('invoices', '🧾 ' . t('si.invoices')) . $T('requests', '✅ ' . t('si.requests')) . $T('open', '📌 ' . t('sis.tab')) . $T('aging', '📊 ' . t('si.aging')) . $T('statement', '📄 ' . t('si.statement')); ?></nav>
 
 <?php if ($tab === 'invoices'): $rows = si_list($f); [$rows, $pg] = page_list($rows, 'payables', array_filter($f + ['tab' => 'invoices'])); ?>
 <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1fr 1.2fr 1.6fr auto;">
@@ -98,6 +105,42 @@ layout_head(t('si.title'), 'payables');
   </tbody></table>
 </div>
 
+<?php elseif ($tab === 'open'): $of = ['q' => trim((string)($_GET['q'] ?? '')), 'overdue' => !empty($_GET['overdue']) ? 1 : 0, 'cur' => preg_match('/^[A-Z]{3}$/', (string)($_GET['cur'] ?? '')) ? (string)$_GET['cur'] : '']; $O = si_open_report($of); $n2 = fn(float $v) => number_format($v, 2, ',', '.'); $curs = array_column(all("SELECT DISTINCT currency FROM si_invoices WHERE status IN ('checked','disputed','requested','approved') ORDER BY currency"), 'currency'); [$rows, $pg] = page_list($O['sups'], 'payables', array_filter($of + ['tab' => 'open'])); $one = count($O['tot']) <= 1; ?>
+<div class="kpi kpi--3" style="margin-bottom:10px;">
+  <div class="stat"><b><?= count($O['sups']) ?></b><?= tt('sis.k_sups') ?><span class="s"><?= e(t('sis.k_docs', ['n' => $O['n_docs']])) ?></span></div>
+  <?php foreach ($O['tot'] as $c => $t0): ?><div class="stat gold"><b><?= e($n2($t0['o'])) ?> <small><?= e($c) ?></small></b><?= tt('sis.k_open') ?><span class="s"><?= e(t('sis.k_docs', ['n' => $t0['n']])) ?></span></div>
+  <div class="stat<?= $t0['overdue'] > 0.005 ? ' red' : '' ?>"><b><?= e($n2($t0['overdue'])) ?> <small><?= e($c) ?></small></b><?= tt('sis.k_overdue') ?></div><?php endforeach; ?>
+</div>
+<form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1.6fr 1fr 1fr auto auto;">
+  <input type="hidden" name="p" value="payables"><input type="hidden" name="tab" value="open">
+  <div class="field"><label><?= tt('pr.search') ?></label><input name="q" value="<?= e($of['q']) ?>" maxlength="80" placeholder="<?= tt('sis.q_ph') ?>"></div>
+  <div class="field"><label><?= tt('sis.f_show') ?></label><select name="overdue" data-nosearch><option value="0"><?= tt('sis.f_all') ?></option><option value="1"<?= $of['overdue'] ? ' selected' : '' ?>><?= tt('sis.f_overdue') ?></option></select></div>
+  <div class="field"><label><?= tt('sis.c_cur') ?></label><select name="cur" data-nosearch><option value=""><?= tt('flt.any') ?></option><?php foreach ($curs as $c): ?><option<?= $of['cur'] === $c ? ' selected' : '' ?>><?= e($c) ?></option><?php endforeach; ?></select></div>
+  <div class="field"><label>&nbsp;</label><button class="btn btn--sm" type="submit"><?= tt('btn.apply') ?></button></div>
+  <div class="field"><label>&nbsp;</label><span class="btn-row"><a class="btn btn--gold btn--sm" target="_blank" rel="noopener" href="<?= url('payables', array_filter($of) + ['tab' => 'open', 'format' => 'pdf']) ?>">⤓ PDF</a><a class="btn btn--ghost btn--sm" href="<?= url('payables', array_filter($of) + ['tab' => 'open', 'format' => 'xlsx']) ?>">⤓ Excel</a></span></div>
+</form>
+<?= function_exists('flt_hint') ? flt_hint('payables', ['tab' => 'open']) : '' ?>
+<?php $pick = (string)($_GET['sup'] ?? ''); $G1 = null; foreach ($O['sups'] as $g) if ($pick !== '' && $pick === $g['id'] . '-' . $g['cur']) $G1 = $g; if ($G1): ?>
+<div class="card" id="docs" style="margin-bottom:12px;">
+  <h2><?= e($G1['name']) ?> — <?= tt('sis.c_docs') ?> <small class="hint"><?= e($G1['code']) ?><?= $G1['vat'] !== '' ? ' · VAT ' . e($G1['vat']) : '' ?> · <?= e($G1['cur']) ?></small> <a class="btn btn--ghost btn--sm" href="<?= url('payables', array_filter($of) + ['tab' => 'open']) ?>">✕</a></h2>
+  <table class="tbl tbl--wrap"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('sis.c_supno') ?></th><th><?= tt('sis.c_ourno') ?></th><th><?= tt('sis.c_po') ?></th><th><?= tt('sis.c_project') ?></th><th><?= tt('si.due') ?></th><th class="num"><?= tt('soa.days_overdue') ?></th><th class="num"><?= tt('fr.gross') ?></th><th class="num"><?= tt('pi.paid_lbl') ?></th><th class="num"><?= tt('fr.open') ?></th><th><?= tt('sis.c_step') ?></th></tr></thead><tbody>
+  <?php foreach ($G1['docs'] as $X): ?><tr><td><?= fmt_date($X['issue_date']) ?></td><td><a href="<?= url('payable', ['id' => (int)$X['id']]) ?>"><b><?= e($X['inv_no']) ?></b></a><br><small class="hint"><?= e($X['kind_label']) ?></small></td><td style="font-family:var(--mono);"><?= e($X['si_no']) ?></td><td><?= e((string)($X['po_no'] ?? '')) ?: '—' ?></td><td><?= $X['works'] !== '' ? e($X['works']) . '<br>' : '' ?><small class="hint"><?= e($X['code']) ?: '—' ?></small></td><td<?= $X['state'] === 'overdue' ? ' style="color:var(--red)"' : '' ?>><?= $X['due_date'] ? fmt_date($X['due_date']) : '—' ?></td><td class="num"<?= $X['age'] ? ' style="color:var(--red)"' : '' ?>><?= $X['age'] ?: '—' ?></td><td class="num"><?= e($n2($X['g'])) ?></td><td class="num"><?= e($n2($X['pd'])) ?></td><td class="num"><b><?= e($n2($X['o'])) ?></b></td><td><?= si_pill($X['status']) ?></td></tr><?php endforeach; ?>
+  <tr><td colspan="7"><b><?= e(t('sis.sup_total', ['n' => $G1['n']])) ?></b></td><td class="num"><b><?= e($n2($G1['g'])) ?></b></td><td class="num"><b><?= e($n2($G1['p'])) ?></b></td><td class="num"><b><?= e($n2($G1['o'])) ?></b></td><td></td></tr>
+  </tbody></table>
+</div>
+<?php endif; ?>
+<div class="card">
+  <h2><?= tt('sis.rep_title') ?> <small class="hint"><?= e(t('soa.as_of', ['d' => fmt_date($O['as_of'])])) ?></small></h2><p class="hint"><?= tt('sis.lede') ?></p>
+  <table class="tbl tbl--wrap"><thead><tr><th><?= tt('po.supplier') ?></th><th><?= tt('sis.c_code') ?></th><th class="num"><?= tt('sis.c_docs') ?></th><th class="num"><?= tt('fr.gross') ?></th><th class="num"><?= tt('pi.paid_lbl') ?></th><th class="num"><?= tt('fr.open') ?></th><th class="num"><?= tt('sis.c_overdue') ?></th><th><?= tt('sis.c_oldest') ?></th><th class="num"><?= tt('soa.days_overdue') ?></th><th></th></tr></thead><tbody>
+  <?php if (!$rows): ?><tr><td colspan="10" class="hint"><?= tt('sis.none') ?></td></tr><?php endif; ?>
+  <?php foreach ($rows as $g): $od = $g['overdue'] > 0.005; ?><tr>
+    <td><a href="<?= url('payables', array_filter($of) + ['tab' => 'open', 'sup' => $g['id'] . '-' . $g['cur'], 'page' => (int)($_GET['page'] ?? 0) ?: null]) ?>#docs"><b><?= e($g['name']) ?></b></a><?= $one ? '' : ' <small class="hint">' . e($g['cur']) . '</small>' ?></td>
+    <td><?= e($g['code']) ?: '—' ?></td><td class="num"><?= (int)$g['n'] ?></td><td class="num"><?= e($n2($g['g'])) ?></td><td class="num"><?= e($n2($g['p'])) ?></td><td class="num"><b><?= e($n2($g['o'])) ?></b></td><td class="num"<?= $od ? ' style="color:var(--red);font-weight:600"' : '' ?>><?= $od ? e($n2($g['overdue'])) : '—' ?></td><td><?= $g['oldest'] ? fmt_date($g['oldest']) : '—' ?></td><td class="num"<?= $od ? ' style="color:var(--red)"' : '' ?>><?= $g['max_age'] ?: '—' ?></td>
+    <td style="white-space:nowrap;"><a class="btn btn--ghost btn--sm" href="<?= url('payables', ['tab' => 'statement', 'supplier_id' => $g['id']]) ?>"><?= tt('sis.b_statement') ?></a></td></tr><?php endforeach; ?>
+  <?php foreach ($O['tot'] as $c => $t0): ?><tr><td colspan="2"><b><?= e(t('sis.grand', ['c' => $c, 'n' => $t0['sup'], 'm' => $t0['n']])) ?></b></td><td class="num"><b><?= (int)$t0['n'] ?></b></td><td class="num"><b><?= e($n2($t0['g'])) ?></b></td><td class="num"><b><?= e($n2($t0['p'])) ?></b></td><td class="num"><b><?= e($n2($t0['o'])) ?></b></td><td class="num"><b><?= e($n2($t0['overdue'])) ?></b></td><td colspan="3"></td></tr><?php endforeach; ?>
+  </tbody></table><?= $pg ?>
+</div>
+
 <?php elseif ($tab === 'aging'): $A = si_aging(); $m = fn(float $v) => $v == 0.0 ? '—' : number_format($v, 2, ',', '.'); ?>
 <div class="card">
   <h2><?= tt('si.aging') ?></h2><p class="hint"><?= tt('si.aging_lede') ?></p>
@@ -121,11 +164,15 @@ layout_head(t('si.title'), 'payables');
 <div class="card">
   <?php if (!$ST): ?><p class="hint"><?= tt('si.st_pick') ?></p><?php else: $cur = $S['sup_currency'] ?: 'EUR'; ?>
   <h2><?= e($S['name']) ?> — <?= tt('si.statement') ?> <small class="hint"><?= $from ? fmt_date($from) . ' – ' : '' ?><?= fmt_date($to) ?></small></h2>
-  <table class="tbl tbl--wrap"><thead><tr><th><?= tt('si.date') ?></th><th><?= tt('si.kind') ?></th><th><?= tt('si.ref') ?></th><th><?= tt('po.no') ?></th><th><?= tt('si.due') ?></th><th class="num"><?= tt('si.debit') ?></th><th class="num"><?= tt('si.credit_col') ?></th><th class="num"><?= tt('si.balance') ?></th></tr></thead><tbody>
-  <?php if ($from): ?><tr><td><?= fmt_date($from) ?></td><td colspan="6"><i><?= tt('si.opening') ?></i></td><td class="num"><?= e(number_format((float)$ST['opening'], 2, ',', '.')) ?></td></tr><?php endif; ?>
-  <?php foreach ($ST['rows'] as $r): ?><tr><td><?= fmt_date($r['d']) ?></td><td><?= tt('si.st_' . $r['kind']) ?></td><td><?= $r['kind'] === 'payment' ? e($r['ref']) . ' <small class="hint">' . e($r['inv_no']) . '</small>' : '<a href="' . url('payable', ['id' => $r['id']]) . '">' . e($r['ref']) . '</a>' ?></td><td><?= e($r['po'] ?? '') ?></td><td><?= fmt_date($r['due']) ?></td><td class="num"><?= $r['debit'] ? e(number_format($r['debit'], 2, ',', '.')) : '' ?></td><td class="num"><?= $r['credit'] ? e(number_format($r['credit'], 2, ',', '.')) : '' ?></td><td class="num"><?= e(number_format((float)$r['balance'], 2, ',', '.')) ?></td></tr><?php endforeach; ?>
-  <tr><td colspan="7" class="num"><b><?= tt('si.balance_due') ?></b></td><td class="num"><b><?= e(si_money((float)$ST['balance'], $cur)) ?></b></td></tr>
-  </tbody></table>
+  <?php $DD = si_statement_doc($sid, $from, $to); $n2 = fn(float $v) => number_format($v, 2, ',', '.'); $bal = $DD ? (float)$DD['bf']['o'] : 0.0; $its = []; foreach ($DD['items'] ?? [] as $X) { $bal += $X['o']; $X['bal'] = $bal; $its[] = $X; } [$its, $stPg] = page_list($its, 'payables', array_filter(['tab' => 'statement', 'supplier_id' => $sid, 'from' => $from ?? '', 'to' => $to])); ?>
+  <table class="tbl tbl--wrap"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('sis.c_supno') ?></th><th><?= tt('sis.c_ourno') ?></th><th><?= tt('sis.c_po') ?></th><th><?= tt('sis.c_project') ?></th><th><?= tt('si.due') ?></th><th class="num"><?= tt('fr.gross') ?></th><th class="num"><?= tt('pi.paid_lbl') ?></th><th class="num"><?= tt('fr.open') ?></th><th class="num"><?= tt('soa.c_balance') ?></th><th><?= tt('th.status') ?></th></tr></thead><tbody>
+  <?php if ($DD && $from): ?><tr><td colspan="6"><i><?= e(t('sis.before', ['d' => fmt_date($from)])) ?> (<?= (int)$DD['bf']['n'] ?>)</i></td><td class="num"><?= e($n2($DD['bf']['g'])) ?></td><td class="num"><?= e($n2($DD['bf']['p'])) ?></td><td class="num"><?= e($n2($DD['bf']['o'])) ?></td><td class="num"><?= e($n2((float)$DD['bf']['o'])) ?></td><td></td></tr><?php endif; ?>
+  <?php if ($DD && !$DD['items'] && !$from): ?><tr><td colspan="11" class="hint"><?= tt('si.none') ?></td></tr><?php endif; ?>
+  <?php foreach ($its as $X): ?><tr><td><?= fmt_date($X['issue_date']) ?></td><td><a href="<?= url('payable', ['id' => (int)$X['id']]) ?>"><b><?= e($X['inv_no']) ?></b></a><br><small class="hint"><?= e($X['kind_label']) ?></small></td><td style="font-family:var(--mono);"><?= e($X['si_no']) ?></td><td><?= e((string)($X['po_no'] ?? '')) ?: '—' ?></td><td><?= $X['works'] !== '' ? '<b>' . e($X['works']) . '</b><br>' : '' ?><small class="hint"><?= e($X['code']) ?: '—' ?></small></td><td<?= $X['state'] === 'overdue' ? ' style="color:var(--red)"' : '' ?>><?= $X['due_date'] ? fmt_date($X['due_date']) : '—' ?></td><td class="num"><?= e($n2($X['g'])) ?></td><td class="num"><?= e($n2($X['pd'])) ?></td><td class="num"><?= abs($X['o']) > 0.005 ? '<b>' . e($n2($X['o'])) . '</b>' : '—' ?></td><td class="num"><?= e($n2($X['bal'])) ?></td><td><?= pill(['overdue' => 'bad', 'settled' => 'ok', 'notdue' => 'gold', 'credit' => 'ok'][$X['state']], $X['label']) ?></td></tr>
+  <?php foreach ($X['pays'] as $p): ?><tr><td style="color:var(--green);"><?= fmt_date($p['pay_date']) ?></td><td colspan="6" style="color:var(--green);">» <?= tt('sis.our_payment') ?><?= $p['method'] ? ' · ' . tt('si.pm_' . $p['method']) : '' ?><?= !empty($p['ref']) ? ' · ' . e($p['ref']) : '' ?></td><td class="num" style="color:var(--green);">−<?= e($n2((float)$p['amount'])) ?></td><td colspan="3"></td></tr><?php endforeach; ?><?php endforeach; ?>
+  <?php if ($DD): ?><tr><td colspan="6"><b><?= e(t('sis.total', ['n' => $DD['tot']['n']])) ?></b></td><td class="num"><b><?= e($n2($DD['tot']['g'])) ?></b></td><td class="num"><b><?= e($n2($DD['tot']['p'])) ?></b></td><td class="num"><b><?= e($n2($DD['tot']['o'])) ?></b></td><td colspan="2"></td></tr>
+  <tr><td colspan="9" class="num"><b><?= tt('si.balance_due') ?></b></td><td class="num" colspan="2"><b><?= e(si_money((float)$DD['ST']['balance'], $cur)) ?></b></td></tr><?php endif; ?>
+  </tbody></table><?= $stPg ?>
   <?php endif; ?>
 </div>
 <?php if ($ST && function_exists('em_card_html')): $stKey = 'ss:' . $sid . ':' . ($from ?: '-') . ':' . $to . ':%s';
