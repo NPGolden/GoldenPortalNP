@@ -48,7 +48,7 @@ final class PortalHRDemo {
             'hours' => null, 'days' => $days, 'reason' => $reason, 'status' => $status, 'doc' => null, 'created_at' => self::at(-3),
             'manager' => $status === 'pending_mgr' ? ['name' => $mgr, 'at' => null, 'note' => ''] : ['name' => $mgr, 'at' => self::at(-2, '11:10:00'), 'note' => ''],
             'hr' => in_array($status, ['approved', 'rejected'], true) ? ['name' => 'Elena Markou', 'at' => self::at(-1, '15:40:00'), 'note' => (string)$hrNote] : null,
-            'stage' => $status === 'pending_mgr' ? 'manager' : ($status === 'pending_hr' ? 'hr' : 'done'), 'decidable' => in_array($status, ['pending_mgr', 'pending_hr'], true)];
+            'stage' => $status === 'pending_mgr' ? 'manager' : ($status === 'pending_hr' ? 'hr' : 'done'), 'decidable' => in_array($status, ['pending_pd','pending_mgr','pending_hr'], true)];
     }
     private static function inboxAll(): array {
         return ['requests' => [self::req(501, 102, 1, 12, 16, 5, 'pending_hr', 'Family trip'), self::req(502, 106, 1, 20, 21, 2, 'pending_hr'), self::req(503, 104, 3, 5, 5, 1, 'pending_hr', 'Waiting for a delivery at home'), self::req(504, 111, 1, 30, 32, 3, 'pending_mgr')],

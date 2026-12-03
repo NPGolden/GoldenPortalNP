@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.301.2** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.302.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.302.0 | GAS-CP-R97-337 | 2026-12-03 | Approvals — first the Project Director, then the manager, then HR: leave requests, timesheets and overtime of In / Out; staff role Project Director | `install/migrate_cp_r97_337_project_director_approvals.sql` |
 | 1.301.2 | GAS-CP-R97-336 | 2026-12-03 | Leave requests — details asked only when the reason is «Other»; not enough days left: contact HR | — |
 | 1.301.1 | GAS-CP-R97-335 | 2026-12-03 | Suppliers – Notes — the supplier of a new record is chosen from the supplier register (pick list); particulars come from the register | — |
 | 1.301.0 | GAS-CP-R97-334 | 2026-12-03 | Suppliers – Notes — confidential record per supplier for Purchasing only (encrypted notes, search, filters, Excel import); light / dark switch keeps the page (month of Planning, unsaved forms) | `install/migrate_cp_r97_334_supplier_notes.sql` |

@@ -176,7 +176,7 @@ layout_head(t('ts.title'), 'timesheets');
         <td class="num"><?= ts_fmt((float)$r['h_normal']) ?></td><td class="num ts-ot"><?= ts_fmt((float)$r['h_overtime']) ?></td><td class="num ts-hol"><?= ts_fmt((float)$r['h_holiday']) ?></td>
         <td class="num"><b><?= ts_fmt($total) ?></b></td>
         <td><?= ts_status_pill($r['status']) ?></td>
-        <td><?= e($r['status'] === 'submitted' ? ($r['approver_name'] ?: '—') : ($r['approved_name'] ?: ($r['approver_name'] ?: '—'))) ?><?= $r['approved_at'] ? '<br><span class="hint">' . e(fmt_datetime($r['approved_at'])) . '</span>' : '' ?></td>
+        <td><?= e($r['status'] === 'submitted' ? (function_exists('ts_pd_waiting') && ts_pd_waiting($r) ? t('pjd.role') : ($r['approver_name'] ?: '—')) : ($r['approved_name'] ?: ($r['approver_name'] ?: '—'))) ?><?= $r['approved_at'] ? '<br><span class="hint">' . e(fmt_datetime($r['approved_at'])) . '</span>' : '' ?></td>
         <td><?= $r['invoice_ref'] ? e($r['invoice_ref']) . '<br><span class="hint">' . e(fmt_date($r['invoiced_at'])) . '</span>' : '—' ?></td>
         <td class="row-actions"><a class="btn <?= $r['status'] === 'submitted' && ts_can_approve($r) ? 'btn--gold' : 'btn--ghost' ?> btn--sm" href="<?= url('timesheet', ['id' => $r['id']]) ?>"><?= $r['status'] === 'submitted' && ts_can_approve($r) ? tt('ts.review') : tt('fsr.open') ?></a></td>
       </tr>

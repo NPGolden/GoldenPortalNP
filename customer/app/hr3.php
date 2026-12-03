@@ -254,7 +254,7 @@ function hr_leaver_release(int $pid): array {
         try { $n = q("DELETE FROM plan_entries WHERE user_id = ? AND plan_date > ?", [$uid, $left])->rowCount(); if ($n) $done['planning'] = $n; } catch (Throwable $e) {}
         foreach (['qh_team', 'ism_team', 'ism_mteam'] as $k) { try { $v = json_decode((string) cp_setting($k, '[]'), true); if (is_array($v) && in_array($uid, array_map('intval', $v), true)) { cp_setting_set($k, json_encode(array_values(array_diff(array_map('intval', $v), [$uid])))); $done['teams'] = ($done['teams'] ?? 0) + 1; } } catch (Throwable $e) {} }
     }
-    try { $n = q("UPDATE hr_requests SET status = 'cancelled' WHERE person_id = ? AND status IN ('pending_mgr','pending_hr') AND date_from > ?", [$pid, $left])->rowCount(); if ($n) $done['requests'] = $n; } catch (Throwable $e) {}
+    try { $n = q("UPDATE hr_requests SET status = 'cancelled' WHERE person_id = ? AND status IN ('pending_pd','pending_mgr','pending_hr') AND date_from > ?", [$pid, $left])->rowCount(); if ($n) $done['requests'] = $n; } catch (Throwable $e) {}
     if ($done && function_exists('hr_audit')) { try { hr_audit($pid, 'employment', 'release', null, json_encode($done), 'released from the portal after leaving'); } catch (Throwable $e) {} }
     return $done;
 }

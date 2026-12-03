@@ -48,6 +48,7 @@ function ts_can_approve(array $t): bool {
     $u = current_user();
     if (!is_staff()) return false;
     if ((int)$t['user_id'] === (int)$u['id'] && !is_cp_admin()) return false;        // never your own sheet
+    if (function_exists('ts_pd_waiting') && ts_pd_waiting($t)) return is_cp_admin() || pjd_is((int)$u['id']);   // R97-337: the Project Director first
     return is_cp_admin() || ((int)$t['approver_id'] && (int)$t['approver_id'] === (int)$u['id']);
 }
 /** May the current person mark sheets as invoiced? Administrators and the project's PM. */
@@ -73,7 +74,8 @@ function ts_load(int $id): ?array {
     if (!$t) return null;
     $u = current_user();
     // visible to: the engineer, the approver, administrators, the project's PM
-    if (!is_cp_admin() && (int)$t['user_id'] !== (int)$u['id'] && (int)$t['approver_id'] !== (int)$u['id'] && (int)$t['pm_user_id'] !== (int)$u['id']) return null;
+    $asPd = function_exists('ts_pd_has') && ts_pd_has() && pjd_is((int)$u['id']) && ((isset($t['pd_state']) && (int)$t['pd_state'] === 0) || (int)($t['pd_by'] ?? 0) === (int)$u['id']);   // R97-337: the Project Director — sheets that wait for him and those he decided
+    if (!is_cp_admin() && !$asPd && (int)$t['user_id'] !== (int)$u['id'] && (int)$t['approver_id'] !== (int)$u['id'] && (int)$t['pm_user_id'] !== (int)$u['id']) return null;
     $t['lines']  = all('SELECT l.*, s.code AS sub_code, s.name AS sub_name FROM timesheet_lines l LEFT JOIN subprojects s ON s.id = l.subproject_id
                         WHERE l.timesheet_id = ? ORDER BY l.work_date, l.id', [$id]);
     $t['events'] = all('SELECT * FROM ts_events WHERE timesheet_id = ? ORDER BY id', [$id]);
@@ -83,9 +85,14 @@ function ts_load(int $id): ?array {
 function ts_list(array $f = []): array {
     if (!ts_has()) return [];
     $u = current_user(); $w = []; $args = [];
-    if (!is_cp_admin()) { $w[] = '(t.user_id = ? OR t.approver_id = ? OR p.pm_user_id = ?)'; array_push($args, (int)$u['id'], (int)$u['id'], (int)$u['id']); }
+    $pdS = function_exists('ts_pd_has') && ts_pd_has(); $isPd = $pdS && pjd_is((int)$u['id']);   // R97-337: the Project Director sees the sheets that wait for him and those he accepted
+    if (!is_cp_admin()) { $w[] = '(t.user_id = ? OR t.approver_id = ? OR p.pm_user_id = ?' . ($isPd ? ' OR t.pd_state = 0 OR t.pd_by = ' . (int)$u['id'] : '') . ')'; array_push($args, (int)$u['id'], (int)$u['id'], (int)$u['id']); }
     if (!empty($f['mine']))      { $w[] = 't.user_id = ?';     $args[] = (int)$u['id']; }
-    if (!empty($f['toapprove'])) { $w[] = "t.status = 'submitted' AND " . (is_cp_admin() ? '1 = 1' : 't.approver_id = ?'); if (!is_cp_admin()) $args[] = (int)$u['id']; }
+    if (!empty($f['toapprove'])) {
+        if (is_cp_admin()) $w[] = "t.status = 'submitted'";
+        elseif (!$pdS) { $w[] = "t.status = 'submitted' AND t.approver_id = ?"; $args[] = (int)$u['id']; }
+        else { $w[] = "t.status = 'submitted' AND ((COALESCE(t.pd_state, 1) = 1 AND t.approver_id = ?)" . ($isPd ? ' OR (t.pd_state = 0 AND t.user_id <> ' . (int)$u['id'] . ')' : '') . ')'; $args[] = (int)$u['id']; }   // first the Project Director, then the manager
+    }
     if (!empty($f['project']))   { $w[] = 't.project_id = ?';  $args[] = (int)$f['project']; }
     if (!empty($f['vessel']))    { $w[] = 'p.vessel_id = ?';   $args[] = (int)$f['vessel']; }
     if (!empty($f['user']))      { $w[] = 't.user_id = ?';     $args[] = (int)$f['user']; }
@@ -214,7 +221,9 @@ function ts_submit(int $id): void { if (function_exists('eng_rows_reset')) eng_r
     if (!$mgr && !is_cp_admin()) throw new RuntimeException(t('ts.no_manager'));
     q('UPDATE timesheets SET status = "submitted", submitted_at = NOW(), approver_id = ?, approved_by = NULL, approved_name = NULL, approved_at = NULL, approval_note = NULL WHERE id = ?',
       [$mgr['id'] ?? null, $id]);
-    ts_event($id, 'submitted', $mgr ? t('ts.ev_to', ['name' => $mgr['full_name']]) : null);
+    $viaPd = function_exists('ts_pd_has') && ts_pd_has() && pjd_step_for((int)$t['user_id']);   // R97-337: Project Director, then the manager
+    if (function_exists('ts_pd_has') && ts_pd_has()) q('UPDATE timesheets SET pd_state = ?, pd_by = NULL, pd_name = NULL, pd_at = NULL, pd_note = NULL WHERE id = ?', [$viaPd ? 0 : null, $id]);
+    ts_event($id, 'submitted', $viaPd ? t('ts.ev_to', ['name' => t('pjd.role')]) : ($mgr ? t('ts.ev_to', ['name' => $mgr['full_name']]) : null));
 }
 function ts_decide(int $id, bool $approve, string $note): void { if (function_exists('eng_rows_reset')) eng_rows_reset(); cache_bump_later('eng');
     $t = ts_load($id); $u = current_user();
@@ -223,6 +232,11 @@ function ts_decide(int $id, bool $approve, string $note): void { if (function_ex
     if (!ts_can_approve($t)) { http_response_code(403); exit(t('err.noaccess')); }
     $note = mb_substr(trim($note), 0, 1000);
     if (!$approve && $note === '') throw new RuntimeException(t('ts.note_req'));
+    if (function_exists('ts_pd_waiting') && ts_pd_waiting($t)) {   // R97-337: the step of the Project Director
+        q('UPDATE timesheets SET pd_state = ?, pd_by = ?, pd_name = ?, pd_at = NOW(), pd_note = ? WHERE id = ?', [$approve ? 1 : 0, (int)$u['id'], $u['full_name'], mb_substr($note, 0, 300) ?: null, $id]);
+        if ($approve && (int)$t['approver_id'] !== (int)$u['id'] && (int)$t['approver_id']) { ts_event($id, 'pd_approved', $note ?: null); return; }   // now the manager; when the Project Director is the manager too, his acceptance is final
+        if ($approve) ts_event($id, 'pd_approved', null);
+    }
     q('UPDATE timesheets SET status = ?, approved_by = ?, approved_name = ?, approved_at = NOW(), approval_note = ? WHERE id = ?',
       [$approve ? 'approved' : 'rejected', (int)$u['id'], $u['full_name'], $note ?: null, $id]);
     ts_event($id, $approve ? 'approved' : 'rejected', $note ?: null);

@@ -18,7 +18,7 @@ function io_ot_min(): int { return io_set('io_ot_min', 30); }          // overti
 function io_diff_min(): int { return io_set('io_diff_min', 30); }      // difference to timesheet / service report that is shown as a mismatch
 
 /** Everyone who may decide on punches and overtime: HR and management for all, a manager for his people, a project manager for all field punches. */
-function io_can_all(): bool { return is_staff() && ((function_exists('hr_can') && hr_can()) || (function_exists('mgmt_can') && mgmt_can()) || is_cp_admin() || (function_exists('pm_is_pm') && pm_is_pm())); }
+function io_can_all(): bool { return is_staff() && ((function_exists('hr_can') && hr_can()) || (function_exists('mgmt_can') && mgmt_can()) || is_cp_admin() || (function_exists('pm_is_pm') && pm_is_pm()) || (function_exists('pjd_is') && pjd_is())); }
 function io_can_decide(int $uid): bool {
     if (!is_staff()) return false; if (io_can_all()) return true;
     $me = (int)(current_user()['id'] ?? 0); if ($me === $uid) return false;
@@ -169,6 +169,7 @@ function io_ot_decide(int $uid, string $day, string $status, string $note, strin
     if ($v2 && $status === 'approved' && !in_array($settle, IO_SETTLE, true)) throw new RuntimeException(t('io.ot_e_settle'));
     if ($status === 'approved' && (int)$s['ot_min'] <= 0) throw new RuntimeException(t('io.ot_e_none'));
     if ($uid === (int)$me['id']) throw new RuntimeException(t('io.ot_e_own'));   // nobody accepts his own overtime
+    if ($status === 'approved' && !($old && $old['status'] === 'approved') && function_exists('io_ot_pd_needed') && io_ot_pd_needed($uid, $day) && !is_cp_admin()) throw new RuntimeException(t('pjd.io_e_first'));   // R97-337: the Project Director agrees first
     $oldTs = $v2 ? (int)($old['timesheet_id'] ?? 0) : 0; $oldSt = $oldTs ? (string) scalar('SELECT status FROM timesheets WHERE id = ?', [$oldTs]) : ''; $tsKept = in_array($oldSt, ['approved', 'invoiced'], true);
     if ($status === 'rejected' && $tsKept) throw new RuntimeException(t('io.ot_e_ts_done'));   // checked before anything is written
     q('INSERT INTO io_overtime (user_id, day, minutes, status, decided_by, decided_at, note) VALUES (?,?,?,?,?,UTC_TIMESTAMP(),?) ON DUPLICATE KEY UPDATE minutes = VALUES(minutes), status = VALUES(status), decided_by = VALUES(decided_by), decided_at = VALUES(decided_at), note = VALUES(note)',

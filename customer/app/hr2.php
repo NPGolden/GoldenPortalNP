@@ -7,7 +7,7 @@
 declare(strict_types=1);
 
 const HR_HOURS_PER_DAY = 8.0;
-const HR_REQ_STATUS = ['pending_mgr', 'pending_hr', 'approved', 'rejected', 'cancelled'];
+const HR_REQ_STATUS = ['pending_pd','pending_mgr','pending_hr', 'approved', 'rejected', 'cancelled'];
 
 function hr2_has(): bool { static $h = null; if ($h === null) { try { $h = hr_has() && (bool) scalar("SHOW TABLES LIKE 'hr_requests'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** Employee scope: a staff role with scope "employee" sees My leave and the account only. */
@@ -99,7 +99,7 @@ function hr_manager_of(array $p): ?int {
 }
 function hr_hr_user_ids(): array { try { return array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE r.scope IN ('hr', 'owner') AND cu.is_active = 1 UNION SELECT id FROM customer_users WHERE role = 'admin' AND is_active = 1"), 'id')); } catch (Throwable $e) { return []; } }
 /** Is the current user a manager of anyone (discipline manager or department head)? */
-function hr_is_manager(): bool { static $v = null; if ($v === null) { $me = (int)(current_user()['id'] ?? 0); $v = $me > 0 && is_staff() && hr2_has() && ((bool) scalar('SELECT COUNT(*) FROM disciplines WHERE manager_user_id = ?', [$me]) || (bool) scalar('SELECT COUNT(*) FROM customer_users WHERE manager_user_id = ? AND is_active = 1', [$me])); } return $v; }
+function hr_is_manager(): bool { static $v = null; if ($v === null) { $me = (int)(current_user()['id'] ?? 0); $v = $me > 0 && is_staff() && hr2_has() && ((bool) scalar('SELECT COUNT(*) FROM disciplines WHERE manager_user_id = ?', [$me]) || (bool) scalar('SELECT COUNT(*) FROM customer_users WHERE manager_user_id = ? AND is_active = 1', [$me]) || (function_exists('pjd_is') && pjd_is($me))); } return $v; }
 
 /* ------------------------------------------------------------ balances */
 /** Working days between two dates for a person (calendar of the account; weekends / holidays skipped). */
@@ -123,19 +123,19 @@ function hr_ent_row(int $pid, int $uid, int $tid, int $year): ?array {
 }
 /** SUM(days|hours) of a person's requests of a type in a year — $group approved | pending; $counted = only counted rows; $cfR = the counted_from clause (forces a direct query). */
 function hr_req_sum(int $pid, int $tid, int $year, string $group, string $field, bool $counted, string $cfR = ''): float {
-    $st = $group === 'approved' ? "status = 'approved'" : "status IN ('pending_mgr','pending_hr')";
+    $st = $group === 'approved' ? "status = 'approved'" : "status IN ('pending_pd','pending_mgr','pending_hr')";
     // R97-295: a person with a cut-over date («counted from») forced one statement per person, type and figure — on the HR dashboard that is nearly everybody.
     // On a read the requests of the year are loaded once, per day, and added up from the day after the cut-over; the clause itself is still used for a direct statement (POST, or a clause not recognised).
     if ($cfR !== '' && hr_bulk_ok() && preg_match("/^ AND date_from > '(\d{4}-\d{2}-\d{2})'$/", $cfR, $cfM)) {
         static $D = []; if (!isset($D[$year])) { $D[$year] = []; $hasC = hr_counted_sql() !== '';
-            foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, date_from, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c, date_from", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) $D[$year][(int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending')][] = [(string)$r['date_from'], (int)$r['c'], (float)$r['d'], (float)$r['h']]; }
+            foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, date_from, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_pd','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c, date_from", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) $D[$year][(int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending')][] = [(string)$r['date_from'], (int)$r['c'], (float)$r['d'], (float)$r['h']]; }
         $only = $counted && hr_counted_sql() !== ''; $i = $field === 'hours' ? 3 : 2; $sum = 0.0;
         foreach ($D[$year][$pid . ':' . $tid . ':' . $group] ?? [] as $x) if ($x[0] > $cfM[1] && (!$only || $x[1] === 1)) $sum += $x[$i];
         return round($sum, 4);
     }
     if (!hr_bulk_ok() || $cfR !== '') return (float) scalar("SELECT COALESCE(SUM($field),0) FROM hr_requests WHERE person_id = ? AND type_id = ? AND date_from >= ? AND date_from < ? AND $st" . ($counted ? hr_counted_sql() : '') . $cfR, [$pid, $tid, $year . '-01-01', ($year + 1) . '-01-01']);   // R97-079: a range, the index on the date is used
     static $Y = []; if (!isset($Y[$year])) { $Y[$year] = []; $hasC = hr_counted_sql() !== '';
-        foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) { $k = (int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending'); $Y[$year][$k]['all_d'] = ($Y[$year][$k]['all_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['all_h'] = ($Y[$year][$k]['all_h'] ?? 0) + (float)$r['h']; if ((int)$r['c'] === 1) { $Y[$year][$k]['c_d'] = ($Y[$year][$k]['c_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['c_h'] = ($Y[$year][$k]['c_h'] ?? 0) + (float)$r['h']; } } }
+        foreach (all("SELECT person_id, type_id, status = 'approved' ap, " . ($hasC ? 'counted' : '1') . " c, COALESCE(SUM(days),0) d, COALESCE(SUM(hours),0) h FROM hr_requests WHERE date_from >= ? AND date_from < ? AND status IN ('approved','pending_pd','pending_mgr','pending_hr') GROUP BY person_id, type_id, ap, c", [$year . '-01-01', ($year + 1) . '-01-01']) as $r) { $k = (int)$r['person_id'] . ':' . (int)$r['type_id'] . ':' . ((int)$r['ap'] ? 'approved' : 'pending'); $Y[$year][$k]['all_d'] = ($Y[$year][$k]['all_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['all_h'] = ($Y[$year][$k]['all_h'] ?? 0) + (float)$r['h']; if ((int)$r['c'] === 1) { $Y[$year][$k]['c_d'] = ($Y[$year][$k]['c_d'] ?? 0) + (float)$r['d']; $Y[$year][$k]['c_h'] = ($Y[$year][$k]['c_h'] ?? 0) + (float)$r['h']; } } }
     $k = $pid . ':' . $tid . ':' . $group; $f = ($counted && hr_counted_sql() !== '' ? 'c_' : 'all_') . ($field === 'hours' ? 'h' : 'd'); return (float)($Y[$year][$k][$f] ?? 0);
 }
 /** Board days typed outside the request flow (request_id IS NULL) for an account-year-type. */
@@ -180,7 +180,7 @@ function hr_balance_breakdown(array $p, int $tid, int $year): array {
     $pid = (int)$p['id']; $uid = (int)($p['user_id'] ?? 0); $b = hr_balance($p, $tid, $year); $t = hr_type($tid) ?: [];
     $e = one('SELECT * FROM hr_entitlements WHERE year = ? AND type_id = ? AND (person_id = ? OR (user_id = ? AND ? > 0)) LIMIT 1', [$year, $tid, $pid, $uid, $uid]);
     $cf = !empty($e['counted_from']) ? (string)$e['counted_from'] : null; $hasC = hr_counted_sql() !== '';
-    $reqs = all("SELECT r.*, " . ($hasC ? 'r.counted' : '1 AS counted') . " FROM hr_requests r WHERE r.person_id = ? AND r.type_id = ? AND (YEAR(r.date_from) = ? OR YEAR(r.date_to) = ?) AND r.status IN ('approved','pending_mgr','pending_hr') ORDER BY r.date_from", [$pid, $tid, $year, $year]);
+    $reqs = all("SELECT r.*, " . ($hasC ? 'r.counted' : '1 AS counted') . " FROM hr_requests r WHERE r.person_id = ? AND r.type_id = ? AND (YEAR(r.date_from) = ? OR YEAR(r.date_to) = ?) AND r.status IN ('approved','pending_pd','pending_mgr','pending_hr') ORDER BY r.date_from", [$pid, $tid, $year, $year]);
     $items = []; foreach ($reqs as $r) {
         $why = null; $counts = true;
         if ((int)substr((string)$r['date_from'], 0, 4) !== $year) { $why = 'other_year'; $counts = false; }
@@ -225,7 +225,7 @@ function hr_reason_from_post(array $t, bool $required = true): array {
 function hr_request_reason_set(int $id, string $code, ?string $text, bool $bySelfAllowed = false): void {
     $r = one('SELECT r.*, t.kind, t.needs_reason, t.name FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.id = ?', [$id]); $u = current_user(); if (!$r || !$u || !hr_req_has_reasons()) throw new RuntimeException(t('err.notfound'));
     $t = ['kind' => $r['kind'], 'needs_reason' => $r['needs_reason'], 'name' => $r['name']];
-    $isMgr = (int)$r['manager_user_id'] === (int)$u['id'] && $r['status'] === 'pending_mgr';
+    $isMgr = ((int)$r['manager_user_id'] === (int)$u['id'] && $r['status'] === 'pending_mgr') || ($r['status'] === 'pending_pd' && function_exists('pjd_may') && pjd_may((int)$r['user_id']));
     if (!(hr_can() || $isMgr || ($bySelfAllowed && (int)$r['user_id'] === (int)$u['id']))) throw new RuntimeException(t('err.noaccess'));
     if (!in_array($code, hr_reasons_for($t), true)) throw new RuntimeException(t('hr.need_reason_code'));
     $text = mb_substr(trim((string)$text), 0, 300) ?: null; if ($code === 'other' && $text === null) throw new RuntimeException(t('hr.need_reason', ['t' => $r['name']]));
@@ -246,11 +246,11 @@ function hr_request_doc_upload(int $id, ?array $file): void {
 /** R77-008: requests of a person that still lack their supporting document — a medical certificate with a due date, or a type that requires a document filed without one. */
 function hr_missing_docs(int $personId): array {
     if (!$personId) return []; $due = hr_req_has_reasons() ? ', r.doc_due' : ', NULL AS doc_due';
-    return all("SELECT r.id, r.type_id, r.date_from, r.date_to, r.status, r.reason_code{$due}, t.code, t.name AS type_name, DATEDIFF(COALESCE(" . (hr_req_has_reasons() ? 'r.doc_due' : 'NULL') . ", CURDATE()), CURDATE()) AS days_left FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.doc_path IS NULL AND r.status IN ('pending_mgr','pending_hr','approved') AND (" . (hr_req_has_reasons() ? 'r.doc_due IS NOT NULL OR ' : '') . "t.needs_doc = 1) AND r.date_from >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) ORDER BY r.date_from DESC", [$personId]);
+    return all("SELECT r.id, r.type_id, r.date_from, r.date_to, r.status, r.reason_code{$due}, t.code, t.name AS type_name, DATEDIFF(COALESCE(" . (hr_req_has_reasons() ? 'r.doc_due' : 'NULL') . ", CURDATE()), CURDATE()) AS days_left FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.doc_path IS NULL AND r.status IN ('pending_pd','pending_mgr','pending_hr','approved') AND (" . (hr_req_has_reasons() ? 'r.doc_due IS NOT NULL OR ' : '') . "t.needs_doc = 1) AND r.date_from >= DATE_SUB(CURDATE(), INTERVAL 1 YEAR) ORDER BY r.date_from DESC", [$personId]);
 }
 /** Certificates still due (for the HR dashboard and the daily reminder). */
 function hr_doc_due_rows(?int $personId = null): array {
-    if (!hr_req_has_reasons()) return []; $w = "r.doc_path IS NULL AND r.doc_due IS NOT NULL AND r.status IN ('pending_mgr','pending_hr','approved')"; $a = []; if ($personId) { $w .= ' AND r.person_id = ?'; $a[] = $personId; }
+    if (!hr_req_has_reasons()) return []; $w = "r.doc_path IS NULL AND r.doc_due IS NOT NULL AND r.status IN ('pending_pd','pending_mgr','pending_hr','approved')"; $a = []; if ($personId) { $w .= ' AND r.person_id = ?'; $a[] = $personId; }
     return all("SELECT r.*, p.name_en, t.code, t.name AS type_name, DATEDIFF(r.doc_due, CURDATE()) AS days_left FROM hr_requests r JOIN hr_people p ON p.id = r.person_id JOIN hr_leave_types t ON t.id = r.type_id WHERE {$w} ORDER BY r.doc_due, r.id", $a);
 }
 /** Daily (hk_tick): remind the employee the day before the certificate is due and HR + employee when it is overdue — once each. */
@@ -283,12 +283,12 @@ function hr_request_create_from_post(?array $forPerson = null): int {
     $year = (int) substr($from, 0, 4); $chk = $t['unit'] === 'hour' && $t['consumes_annual'] ? hr_annual_type_id() : (int)$t['id'];
     if ($chk) { $b = hr_balance($p, $chk, $year); $need = $t['unit'] === 'hour' && $t['consumes_annual'] ? $days : ($t['unit'] === 'hour' ? $hours : $days); if ($b['available'] !== null && $need > $b['available'] + 0.001) { if ($over) $excess = round($need - max(0.0, (float)$b['available']), 2); else throw new RuntimeException(t('hr.not_enough', ['t' => hr_type($chk)['name'], 'a' => rtrim(rtrim(number_format($b['available'], 2, '.', ''), '0'), '.'), 'u' => $b['unit'] === 'hour' ? 'h' : t('hr.days')]) . ($forPerson ? '' : ' ' . t('hr.not_enough_hr'))); } }
     // overlap with existing requests of the person
-    if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND status IN ('pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$p['id'], $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
+    if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND status IN ('pending_pd','pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$p['id'], $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
     // document
     $doc = hr_store_doc($_FILES['doc'] ?? null); $medical = hr_req_has_reasons() && hr_reason_medical($t, $rcode);
     if ($t['needs_doc'] && !$doc && !hr_can() && !$medical) throw new RuntimeException(t('hr.need_doc', ['t' => $t['name']]));   // R77-007: a medical certificate may follow within 5 working days
     $docDue = $medical && !$doc ? hr_doc_due($p, $from) : null;
-    $mgr = $t['hr_only'] && !(function_exists('hr_is_contractor') && hr_is_contractor($p)) ? null : hr_manager_of($p); $status = $mgr ? 'pending_mgr' : 'pending_hr';
+    [$status, $mgr] = hr_req_route($p, $t);   /* R97-337: Project Director, then the manager, then HR */
     $auto = !empty($t['no_approval']); if ($auto) { $status = 'approved'; $mgr = hr_manager_of($p) ?: null; }   // R97-235: a type registered without approval (strike) — final at once; the manager is kept only to be informed
     $byHr = $forPerson && hr_can() && (int)($p['user_id'] ?? 0) !== (int)$u['id'];   // R97-245: what HR enters for an employee (illness, strike … not entered by the person) is final at once and the employee is told
     q('INSERT INTO hr_requests (person_id, user_id, type_id, date_from, date_to, time_from, time_to, hours, days, reason, doc_name, doc_path, doc_sha, status, manager_user_id, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -333,6 +333,7 @@ function hr_request_decide(int $id, bool $approve, string $note): void {
     if (hr_req_has_reasons() && trim((string)($_POST['reason_code'] ?? '')) !== '') hr_request_reason_set($id, trim((string)$_POST['reason_code']), (string)($_POST['reason'] ?? ($r['reason'] ?? '')));   // R77-007: corrected at the approval stage
     $r = one('SELECT * FROM hr_requests WHERE id = ?', [$id]);
     $me = (int)$u['id']; $note = mb_substr(trim($note), 0, 300) ?: null;
+    if ($r['status'] === 'pending_pd') { hr_request_decide_pd($r, $approve, $note); return; }   // R97-337
     if ($r['status'] === 'pending_mgr') {
         if (!((int)$r['manager_user_id'] === $me || hr_can())) throw new RuntimeException(t('err.noaccess'));
         $contractor = (function_exists('hr_is_contractor') && hr_is_contractor(hr_person((int)$r['person_id']) ?? [])) || !empty($r['period_id']);   // R55-002: the manager's word is final for external contractors; R61-001: and for joining a leave period
@@ -376,7 +377,7 @@ function hr_corr_has(): bool { static $h = null; if ($h === null) { try { $h = (
 function hr_request_can_correct(array $r): bool {
     $u = current_user(); if (!$u || in_array($r['status'], ['cancelled', 'rejected'], true)) return false; if (hr_can()) return true;
     if ((int)$r['user_id'] !== (int)$u['id'] || !empty($r['period_id'])) return false;
-    if (in_array($r['status'], ['pending_mgr', 'pending_hr'], true)) return true;
+    if (in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)) return true;
     return $r['status'] === 'approved' && !empty(hr_type((int)$r['type_id'])['no_approval']) && (string)$r['date_from'] >= date('Y-m-d');   // as for taking it back (R97-235)
 }
 /** "ANN 01 Dec 2026 – 05 Dec 2026 · 3 d" — the entry in one line, for the log and the notices. */
@@ -399,14 +400,14 @@ function hr_request_correct_from_post(int $id): string {
         $tf = preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_from'] ?? '')) ? $_POST['time_from'] . ':00' : ($t0 && $t0['unit'] === 'hour' ? $r['time_from'] : null); $tt = preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_to'] ?? '')) ? $_POST['time_to'] . ':00' : ($t0 && $t0['unit'] === 'hour' ? $r['time_to'] : null);
         $to = $from; $days = $t['consumes_annual'] ? round($hours / HR_HOURS_PER_DAY, 2) : 0.0;
     } else { $days = (float) hr_working_days($p, $from, $to); if ($days <= 0) throw new RuntimeException(t('hr.no_workdays')); }
-    $live = in_array($r['status'], ['pending_mgr', 'pending_hr', 'approved'], true) && (!isset($r['counted']) || (int)$r['counted'] === 1);
+    $live = in_array($r['status'], ['pending_pd','pending_mgr','pending_hr', 'approved'], true) && (!isset($r['counted']) || (int)$r['counted'] === 1);
     $over = $isHr && !empty($_POST['over_balance']) && hr_over_can(); $year = (int) substr($from, 0, 4);
     $chkOf = fn(array $x) => $x['unit'] === 'hour' && $x['consumes_annual'] ? (int)hr_annual_type_id() : (int)$x['id']; $chk = $chkOf($t);
     $needOf = fn(array $x, $h, $d) => $x['unit'] === 'hour' && !$x['consumes_annual'] ? (float)$h : (float)$d; $need = $needOf($t, $hours, $days);
     if ($chk && (!isset($r['counted']) || (int)$r['counted'] === 1)) { $b = hr_balance($p, $chk, $year);
         $credit = $live && $t0 && $chkOf($t0) === $chk && (int) substr((string)$r['date_from'], 0, 4) === $year ? $needOf($t0, $r['hours'], $r['days']) : 0.0;   // what the entry holds now is free again
         if ($b['available'] !== null && $need > $b['available'] + $credit + 0.001 && !$over) throw new RuntimeException(t('hr.not_enough', ['t' => hr_type($chk)['name'], 'a' => rtrim(rtrim(number_format($b['available'] + $credit, 2, '.', ''), '0'), '.'), 'u' => $b['unit'] === 'hour' ? 'h' : t('hr.days')]) . ($isHr ? '' : ' ' . t('hr.not_enough_ask'))); }
-    if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND id <> ? AND status IN ('pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$r['person_id'], $id, $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
+    if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND id <> ? AND status IN ('pending_pd','pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$r['person_id'], $id, $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
     // reason: kept when it still fits the type; the text may be rewritten
     $rcode = $r['reason_code'] ?? null; $reason = array_key_exists('reason', $_POST) ? (mb_substr(trim((string)$_POST['reason']), 0, 300) ?: null) : $r['reason'];
     if (hr_req_has_reasons()) { $ok = hr_reasons_for($t); $pc = trim((string)($_POST['reason_code'] ?? '')); if ($pc !== '' && in_array($pc, $ok, true)) $rcode = $pc; elseif (!in_array((string)$rcode, $ok, true)) $rcode = count($ok) === 1 ? $ok[0] : (in_array('other', $ok, true) ? 'other' : $ok[0]); }
@@ -415,7 +416,7 @@ function hr_request_correct_from_post(int $id): string {
     $was = hr_request_text($r); $status = (string)$r['status']; $mgr = $r['manager_user_id'] ? (int)$r['manager_user_id'] : null; $reset = false;
     if (!$isHr) {   // the employee changed it: what needs approval is decided again from the start
         if (!empty($t['no_approval'])) { $status = 'approved'; $mgr = hr_manager_of($p) ?: null; }
-        else { $mgr = $t['hr_only'] && !(function_exists('hr_is_contractor') && hr_is_contractor($p)) ? null : hr_manager_of($p); $status = $mgr ? 'pending_mgr' : 'pending_hr'; $reset = true; }
+        else { [$status, $mgr] = hr_req_route($p, $t);   /* R97-337: Project Director, then the manager, then HR */ $reset = true; }
     }
     q('UPDATE hr_requests SET type_id = ?, date_from = ?, date_to = ?, time_from = ?, time_to = ?, hours = ?, days = ?, reason = ?, status = ?, manager_user_id = ? WHERE id = ?', [(int)$t['id'], $from, $to, $tf, $tt, $hours, $days, $reason, $status, $mgr, $id]);
     if ($reset) q('UPDATE hr_requests SET manager_at = NULL, manager_note = NULL, hr_user_id = NULL, hr_at = NULL, hr_note = NULL WHERE id = ?', [$id]);
@@ -442,8 +443,9 @@ function hr_notify(int $id, string $ev, ?string $body = null): void {
     if (!function_exists('nf_push')) return; $r = one('SELECT r.*, p.name_en, t.name AS type_name, t.code FROM hr_requests r JOIN hr_people p ON p.id = r.person_id JOIN hr_leave_types t ON t.id = r.type_id WHERE r.id = ?', [$id]); if (!$r) return;
     $me = (int)(current_user()['id'] ?? 0); $title = $r['name_en'] . ' · ' . $r['code'] . ' ' . fmt_date($r['date_from']) . ($r['date_to'] !== $r['date_from'] ? ' – ' . fmt_date($r['date_to']) : '') . ($r['hours'] ? ' · ' . $r['hours'] . ' h' : '');
     $to = []; $url = url('hr_requests');
-    if ($ev === 'new' || $ev === 'changed') { $to = $r['status'] === 'pending_mgr' ? [(int)$r['manager_user_id']] : ($r['status'] === 'approved' ? array_merge(hr_hr_user_ids(), [(int)$r['manager_user_id']]) : hr_hr_user_ids()); }   // R97-245: changed by the employee
+    if ($ev === 'new' || $ev === 'changed') { $to = $r['status'] === 'pending_pd' ? array_diff(pjd_user_ids(), [(int)$r['user_id']]) : ($r['status'] === 'pending_mgr' ? [(int)$r['manager_user_id']] : ($r['status'] === 'approved' ? array_merge(hr_hr_user_ids(), [(int)$r['manager_user_id']]) : hr_hr_user_ids())); }   // R97-245: changed by the employee
     elseif ($ev === 'mgr_ok' || $ev === 'doc') { $to = hr_hr_user_ids(); }
+    elseif ($ev === 'pd_ok') { $to = [(int)$r['manager_user_id']]; }   // R97-337: accepted by the Project Director — now the manager
     elseif ($ev === 'registered') { $to = array_merge(hr_hr_user_ids(), [(int)$r['manager_user_id']]); }   // R97-235: for information
     else { $to = [(int)$r['user_id']]; $url = url('my_leave'); }
     $to = array_values(array_filter(array_unique(array_map('intval', $to)), fn($i) => $i && $i !== $me)); if (!$to) return;
@@ -453,12 +455,12 @@ function hr_notify(int $id, string $ev, ?string $body = null): void {
 function hr_requests_for(string $scope, int $year = 0): array {
     $u = current_user(); $me = (int)($u['id'] ?? 0); $w = []; $a = [];
     if ($scope === 'mine') { $w[] = 'r.user_id = ?'; $a[] = $me; }
-    elseif ($scope === 'manager') { $w[] = "(r.manager_user_id = ? OR (r.status = 'pending_mgr' AND p.department_id IN (SELECT id FROM disciplines WHERE manager_user_id = ?)))"; $a[] = $me; $a[] = $me; }
+    elseif ($scope === 'manager') { $pdq = function_exists('pjd_is') && pjd_is($me) ? " OR (r.status = 'pending_pd' AND r.user_id <> " . $me . ") OR r.pd_user_id = " . $me : '';   /* R97-337: the Project Director sees what waits for him and what he decided */ $w[] = "(r.manager_user_id = ? OR (r.status = 'pending_mgr' AND p.department_id IN (SELECT id FROM disciplines WHERE manager_user_id = ?))" . $pdq . ")"; $a[] = $me; $a[] = $me; }
     elseif ($scope !== 'hr' || !hr_can()) return [];
     if ($year) { $w[] = 'YEAR(r.date_from) = ?'; $a[] = $year; }
-    return all('SELECT r.*, p.name_en, p.name_el, t.code, t.name AS type_name, t.unit, m.full_name AS manager_name, h.full_name AS hr_name FROM hr_requests r JOIN hr_people p ON p.id = r.person_id JOIN hr_leave_types t ON t.id = r.type_id LEFT JOIN customer_users m ON m.id = r.manager_user_id LEFT JOIN customer_users h ON h.id = r.hr_user_id' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY FIELD(r.status, 'pending_mgr', 'pending_hr') DESC, r.date_from DESC, r.id DESC", $a);
+    return all('SELECT r.*, p.name_en, p.name_el, t.code, t.name AS type_name, t.unit, m.full_name AS manager_name, h.full_name AS hr_name FROM hr_requests r JOIN hr_people p ON p.id = r.person_id JOIN hr_leave_types t ON t.id = r.type_id LEFT JOIN customer_users m ON m.id = r.manager_user_id LEFT JOIN customer_users h ON h.id = r.hr_user_id' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY FIELD(r.status, 'pending_pd','pending_mgr','pending_hr') DESC, r.date_from DESC, r.id DESC", $a);
 }
-function hr_status_pill(string $s): string { $m = ['pending_mgr' => 'gold', 'pending_hr' => 'gold', 'approved' => 'green', 'rejected' => 'bad', 'cancelled' => 'mute']; return pill($m[$s] ?? 'mute', t('hr.s_' . $s)); }
+function hr_status_pill(string $s): string { $m = ['pending_pd' => 'gold', 'pending_mgr' => 'gold', 'pending_hr' => 'gold', 'approved' => 'green', 'rejected' => 'bad', 'cancelled' => 'mute']; return pill($m[$s] ?? 'mute', t('hr.s_' . $s)); }
 
 /* ------------------------------------------------------------ Excel import of opening balances + name matching */
 function hr_translit(string $s): string {

@@ -98,13 +98,13 @@ final class PortalHR {
     private static function shapeRequest(array $r, int $me): array {
         $t = function_exists('hr_type') ? hr_type((int)$r['type_id']) : null;
         return ['id' => (int)$r['id'], 'person_id' => (int)$r['person_id'], 'person' => (string)$r['name_en'], 'type_id' => (int)$r['type_id'], 'code' => (string)$r['code'], 'type' => $t && function_exists('hr_type_name') ? hr_type_name($t) : (string)$r['type_name'], 'unit' => (string)($r['unit'] ?? 'days'),
-            'from' => self::d($r['date_from']), 'to' => self::d($r['date_to']), 'reason_label' => !empty($r['reason_code']) && function_exists('hr_reason_label') ? hr_reason_label($r['reason_code']) : null, 'doc_due' => !$r['doc_path'] && !empty($r['doc_due']) ? self::d($r['doc_due']) : null, 'time_from' => $r['time_from'] ?? null, 'time_to' => $r['time_to'] ?? null, 'hours' => self::num($r['hours']), 'days' => self::num($r['days']), 'reason' => (string)($r['reason'] ?? ''), 'status' => (string)$r['status'], 'doc' => !empty($r['doc_path']) ? ['name' => (string)$r['doc_name']] : null, 'created_at' => (string)$r['created_at'],
+            'from' => self::d($r['date_from']), 'to' => self::d($r['date_to']), 'reason_label' => !empty($r['reason_code']) && function_exists('hr_reason_label') ? hr_reason_label($r['reason_code']) : null, 'doc_due' => !$r['doc_path'] && !empty($r['doc_due']) ? self::d($r['doc_due']) : null, 'time_from' => $r['time_from'] ?? null, 'time_to' => $r['time_to'] ?? null, 'hours' => self::num($r['hours']), 'days' => self::num($r['days']), 'reason' => (string)($r['reason'] ?? ''), 'status' => pjd_app_status((string)$r['status']), 'doc' => !empty($r['doc_path']) ? ['name' => (string)$r['doc_name']] : null, 'created_at' => (string)$r['created_at'],
             'manager' => $r['manager_at'] ? ['name' => (string)$r['manager_name'], 'at' => (string)$r['manager_at'], 'note' => (string)($r['manager_note'] ?? '')] : ['name' => (string)($r['manager_name'] ?? ''), 'at' => null, 'note' => ''], 'hr' => $r['hr_at'] ? ['name' => (string)($r['hr_name'] ?? ''), 'at' => (string)$r['hr_at'], 'note' => (string)($r['hr_note'] ?? '')] : null,
-            'stage' => $r['status'] === 'pending_mgr' ? 'manager' : ($r['status'] === 'pending_hr' ? 'hr' : 'done'), 'decidable' => in_array($r['status'], ['pending_mgr', 'pending_hr'], true)];
+            'stage' => in_array($r['status'], ['pending_pd', 'pending_mgr'], true) ? 'manager' : ($r['status'] === 'pending_hr' ? 'hr' : 'done'), 'decidable' => in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)];
     }
     public static function inbox(array $u): array {
         $me = (int)$u['id']; $reqs = []; $tr = []; $ts = [];
-        if (function_exists('hr_requests_for')) foreach (hr_requests_for('hr') as $r) { if (!in_array($r['status'], ['pending_mgr', 'pending_hr'], true)) continue; $reqs[] = self::shapeRequest($r, $me); if (count($reqs) >= self::INBOX_MAX) break; }
+        if (function_exists('hr_requests_for')) foreach (hr_requests_for('hr') as $r) { if (!in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)) continue; $reqs[] = self::shapeRequest($r, $me); if (count($reqs) >= self::INBOX_MAX) break; }
         if (function_exists('hr_training_queue')) foreach (hr_training_queue() as $m) $tr[] = ['id' => (int)$m['id'], 'training_id' => (int)$m['training_id'], 'person_id' => (int)$m['person_id'], 'person' => (string)$m['name_en'], 'title' => (string)$m['title'], 'kind' => (string)($m['kind'] ?? ''), 'date' => self::d($m['date_from'] ?? null), 'note' => (string)($m['note'] ?? ''), 'applied_at' => (string)($m['applied_at'] ?? '')];
         if (function_exists('ts_to_approve')) foreach (ts_to_approve() as $t) $ts[] = ['id' => (int)$t['id'], 'ts_no' => (string)$t['ts_no'], 'user_id' => (int)$t['user_id'], 'user' => (string)($t['user_name'] ?? ''), 'project_code' => (string)($t['project_code'] ?? ''), 'project' => (string)($t['project_name'] ?? ''), 'period_start' => self::d($t['period_start'] ?? null), 'period_end' => self::d($t['period_end'] ?? null),
             'hours_normal' => (float)($t['h_normal'] ?? 0), 'hours_overtime' => (float)($t['h_overtime'] ?? 0), 'hours_holiday' => (float)($t['h_holiday'] ?? 0), 'submitted_at' => (string)($t['submitted_at'] ?? '')];
@@ -112,7 +112,7 @@ final class PortalHR {
     }
     /** Decided requests of the year (history), newest first, max 300. */
     public static function history(int $year): array {
-        $out = []; if (function_exists('hr_requests_for')) foreach (hr_requests_for('hr', $year) as $r) { if (in_array($r['status'], ['pending_mgr', 'pending_hr'], true)) continue; $out[] = self::shapeRequest($r, 0); if (count($out) >= 300) break; }
+        $out = []; if (function_exists('hr_requests_for')) foreach (hr_requests_for('hr', $year) as $r) { if (in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)) continue; $out[] = self::shapeRequest($r, 0); if (count($out) >= 300) break; }
         return ['year' => $year, 'requests' => $out];
     }
 
@@ -120,7 +120,7 @@ final class PortalHR {
     public static function decideRequest(array $u, array $p): array {
         PortalPM::stepUp($u, isset($p['totp']) ? (string)$p['totp'] : null);
         $id = (int)($p['request_id'] ?? 0); $r = one('SELECT id, person_id, status, type_id, date_from FROM hr_requests WHERE id = ?', [$id]); if (!$r) throw new ApiException(404, 'Request not found');
-        if (!in_array($r['status'], ['pending_mgr', 'pending_hr'], true)) throw new ApiException(409, 'Request is no longer pending');
+        if (!in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)) throw new ApiException(409, 'Request is no longer pending');
         $approve = !empty($p['approve']); $note = mb_substr(trim((string)($p['note'] ?? '')), 0, 300);
         try { hr_request_decide($id, $approve, $note); } catch (RuntimeException $e) { throw new ApiException(422, $e->getMessage()); }
         if (function_exists('hr_audit')) hr_audit((int)$r['person_id'], 'request', (hr_type((int)$r['type_id'])['code'] ?? '') . ' ' . $r['date_from'], (string)$r['status'], $approve ? 'approved' : 'rejected', trim($note . ' (Golden HR app)'));

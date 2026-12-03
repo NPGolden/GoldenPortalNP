@@ -30,7 +30,7 @@ function apr_waiting(): array {
     // Leave and absence requests — the manager's step, then HR
     if (function_exists('hr2_has') && hr2_has()) apr_try($o, function () {
         $r = []; $seen = [];
-        if (function_exists('hr_is_manager') && hr_is_manager()) foreach (hr_requests_for('manager') as $x) if ($x['status'] === 'pending_mgr') { $seen[(int)$x['id']] = 1; $r[] = apr_row('leave', (string)$x['code'], $x['type_name'] . ' · ' . fmt_date($x['date_from']) . ' – ' . fmt_date($x['date_to']), $x['name_en'], $x['created_at'], url('hr_requests'), ['with' => t('apr.w_manager')]); }
+        if (function_exists('hr_is_manager') && hr_is_manager()) foreach (hr_requests_for('manager') as $x) if (hr_req_mine($x)) { $seen[(int)$x['id']] = 1; $r[] = apr_row('leave', (string)$x['code'], $x['type_name'] . ' · ' . fmt_date($x['date_from']) . ' – ' . fmt_date($x['date_to']), $x['name_en'], $x['created_at'], url('hr_requests'), ['with' => $x['status'] === 'pending_pd' ? t('pjd.role') : t('apr.w_manager')]); }
         if (hr_can()) foreach (hr_requests_for('hr') as $x) if ($x['status'] === 'pending_hr' && empty($seen[(int)$x['id']])) $r[] = apr_row('leave', (string)$x['code'], $x['type_name'] . ' · ' . fmt_date($x['date_from']) . ' – ' . fmt_date($x['date_to']), $x['name_en'], $x['manager_at'] ?: $x['created_at'], url('hr_requests'), ['with' => t('apr.w_hr')]);
         return $r;
     });
@@ -92,9 +92,9 @@ function apr_mine(): array {
     $st = fn(string $s, array $ok, array $bad) => in_array($s, $ok, true) ? 'approved' : (in_array($s, $bad, true) ? 'rejected' : 'pending');
     if (function_exists('hr2_has') && hr2_has()) apr_try($o, function () use ($since, $me, $st) {
         return array_map(fn($x) => apr_row('leave', (string)$x['code'], $x['type_name'] . ' · ' . fmt_date($x['date_from']) . ' – ' . fmt_date($x['date_to']), '', $x['created_at'], url('my_leave'),
-            ['state' => $st($x['status'], ['approved'], ['rejected']), 'with' => $x['status'] === 'pending_mgr' ? ($x['manager_name'] ?: t('apr.w_manager')) : ($x['status'] === 'pending_hr' ? t('apr.w_hr') : ''), 'decided_at' => $x['hr_at'] ?: $x['manager_at']]),
+            ['state' => $st($x['status'], ['approved'], ['rejected']), 'with' => $x['status'] === 'pending_pd' ? t('pjd.role') : ($x['status'] === 'pending_mgr' ? ($x['manager_name'] ?: t('apr.w_manager')) : ($x['status'] === 'pending_hr' ? t('apr.w_hr') : '')), 'decided_at' => $x['hr_at'] ?: $x['manager_at']]),
             all("SELECT r.id, r.status, r.date_from, r.date_to, r.created_at, r.manager_at, r.hr_at, t.code, t.name AS type_name, m.full_name AS manager_name FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id LEFT JOIN customer_users m ON m.id = r.manager_user_id
-                 WHERE r.user_id = ? AND (r.status IN ('pending_mgr','pending_hr') OR (r.status IN ('approved','rejected') AND COALESCE(r.hr_at, r.manager_at, r.created_at) >= {$since})) ORDER BY r.created_at DESC", [$me]));
+                 WHERE r.user_id = ? AND (r.status IN ('pending_pd','pending_mgr','pending_hr') OR (r.status IN ('approved','rejected') AND COALESCE(r.hr_at, r.manager_at, r.created_at) >= {$since})) ORDER BY r.created_at DESC", [$me]));
     });
     if (function_exists('rcr_offer_appr_has') && rcr_offer_appr_has() && rcr_offer_can()) apr_try($o, fn() => array_map(fn($x) => apr_row('rcoffer', (string)$x['offer_no'], (string)$x['position'], '', $x['appr_req_at'], url('rcr_application', ['id' => (int)$x['application_id']]) . '#offer',
             ['state' => $st((string)$x['appr_status'], ['approved'], ['rejected']), 'with' => $x['appr_status'] === 'pending' ? t('apr.w_mgmt') : '', 'decided_at' => $x['appr_at']]),

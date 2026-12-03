@@ -86,6 +86,7 @@ require __DIR__ . '/app/wl.php';         // R97-194 wellness
 require __DIR__ . '/app/rem.php';   // R97-310 personal reminders
 require __DIR__ . '/app/eqs.php';   // R97-311 equipment: service agreements, visits, free manhours
 require __DIR__ . '/app/itk.php';
+require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step of the approvals
 require __DIR__ . '/app/supn.php';   // R97-334: Suppliers – Notes (Purchasing only)   // R97-328 IT tickets of the personnel, IT department scope
 require __DIR__ . '/app/isd.php';   // R97-325 ISO 27001 incidents sent to users / departments, answers within the incident, several owners
 require __DIR__ . '/app/hro.php';   // R97-321 HR: onboarding / leaving checklist across departments

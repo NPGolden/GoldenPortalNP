@@ -41,7 +41,7 @@ final class PortalPM {
     /* ------------------------------------------------------------------ §1 /me additions */
     public static function meExtra(array $u): array {
         $me = (int)$u['id']; $hrm = self::hrManager(); $tsa = self::tsApprover($me);
-        $hrPending = 0; if ($hrm && function_exists('hr_requests_for')) foreach (hr_requests_for('manager') as $r) if ($r['status'] === 'pending_mgr' && (int)$r['manager_user_id'] === $me) $hrPending++;
+        $hrPending = 0; if ($hrm && function_exists('hr_requests_for')) foreach (hr_requests_for('manager') as $r) if (self::leaveMine($r, $me)) $hrPending++;
         $tsPending = function_exists('ts_to_approve') ? count(ts_to_approve()) : 0;
         $dr = count(array_filter(self::drawings(null), fn($d) => $d['overdue_days'] > 0)); $sb = count(array_filter(self::submittals(null), fn($s) => $s['open']));
         return ['pm' => pm_is_pm($me), 'hr_manager' => $hrm, 'ts_approver' => $tsa, 'admin' => is_cp_admin(), 'totp_enabled' => !empty($u['totp_enabled']), 'min_app_version' => api_setting('api_min_version_pm', '1.0.0'),
@@ -166,8 +166,8 @@ final class PortalPM {
             $out[] = ['person_id' => (int)$p['id'], 'user_id' => (int)($p['user_id'] ?? 0) ?: null, 'name' => (string)$p['name_en'], 'discipline' => (string)($p['discipline'] ?: $p['department'] ?: ''), 'annual' => $bal, 'away_today' => $away[(int)$p['id']] ?? null]; }
         $reqs = [];
         foreach (hr_requests_for('manager', $year) as $r) $reqs[] = ['id' => (int)$r['id'], 'person_id' => (int)$r['person_id'], 'person' => (string)$r['name_en'], 'type_id' => (int)$r['type_id'], 'code' => $r['code'], 'type' => hr_type((int)$r['type_id']) ? hr_type_name(hr_type((int)$r['type_id'])) : (string)$r['type_name'], 'unit' => $r['unit'], 'date_from' => $r['date_from'], 'date_to' => $r['date_to'], 'time_from' => $r['time_from'] ? substr((string)$r['time_from'], 0, 5) : null, 'time_to' => $r['time_to'] ? substr((string)$r['time_to'], 0, 5) : null,
-            'hours' => self::num($r['hours']), 'days' => self::num($r['days']), 'reason' => (string)$r['reason'], 'status' => $r['status'], 'doc' => $r['doc_path'] ? ['name' => (string)$r['doc_name']] : null, 'created_at' => (string)$r['created_at'],
-            'manager' => $r['manager_at'] ? ['name' => (string)$r['manager_name'], 'at' => (string)$r['manager_at'], 'note' => (string)$r['manager_note']] : null, 'hr' => $r['hr_at'] ? ['at' => (string)$r['hr_at'], 'note' => (string)$r['hr_note']] : null, 'decidable' => $r['status'] === 'pending_mgr' && (int)$r['manager_user_id'] === $me];
+            'hours' => self::num($r['hours']), 'days' => self::num($r['days']), 'reason' => (string)$r['reason'], 'status' => pjd_app_status((string)$r['status']), 'doc' => $r['doc_path'] ? ['name' => (string)$r['doc_name']] : null, 'created_at' => (string)$r['created_at'],
+            'manager' => $r['manager_at'] ? ['name' => (string)$r['manager_name'], 'at' => (string)$r['manager_at'], 'note' => (string)$r['manager_note']] : null, 'hr' => $r['hr_at'] ? ['at' => (string)$r['hr_at'], 'note' => (string)$r['hr_note']] : null, 'decidable' => self::leaveMine($r, $me)];
         $ts = [];
         if (function_exists('ts_to_approve')) foreach (ts_to_approve() as $t) { $full = ts_load((int)$t['id']); if (!$full) continue;
             $ts[] = ['id' => (int)$t['id'], 'ts_no' => (string)$t['ts_no'], 'user_id' => (int)$t['user_id'], 'user' => (string)($t['user_name'] ?? ''), 'project_id' => (int)$t['project_id'], 'project_code' => (string)($t['project_code'] ?? ''), 'project' => (string)($t['project_name'] ?? ''), 'period_start' => $t['period_start'], 'period_end' => $t['period_end'],
@@ -250,13 +250,15 @@ final class PortalPM {
         $secret = (string)($u['totp_secret'] ?? ''); $code = preg_replace('/\D/', '', (string)($totp ?? ''));
         if ($secret === '' || strlen($code) !== 6 || !function_exists('totp_verify') || !totp_verify($secret, $code)) throw new ApiException(401, 'Authenticator code required', ['totp' => true]);
     }
+    /** R97-337: may this account decide the request at the step it is on — the manager (pending_mgr) or the Project Director (pending_pd)? */
+    private static function leaveMine(array $r, int $me): bool { return ($r['status'] === 'pending_mgr' && (int)$r['manager_user_id'] === $me) || ($r['status'] === 'pending_pd' && function_exists('pjd_may') && pjd_may((int)($r['user_id'] ?? 0))); }
     /** Manager-stage leave decision (pending_mgr, manager_user_id = me) through hr_request_decide + hr_audit; HR-stage decisions stay in the portal. */
     public static function hrDecide(array $u, array $p): array {
         if (!function_exists('hr2_has') || !hr2_has()) throw new ApiException(503, 'HR module not installed');
         self::stepUp($u, isset($p['totp']) ? (string)$p['totp'] : null);
-        $id = (int)($p['request_id'] ?? 0); $r = one('SELECT id, person_id, status, type_id, date_from, manager_user_id FROM hr_requests WHERE id = ?', [$id]); if (!$r) throw new ApiException(404, 'Request not found');
-        if ($r['status'] !== 'pending_mgr') throw new ApiException(409, 'Request is no longer pending');
-        if ((int)$r['manager_user_id'] !== (int)$u['id']) throw new ApiException(403, 'Not the approver of this request');
+        $id = (int)($p['request_id'] ?? 0); $r = one('SELECT id, user_id, person_id, status, type_id, date_from, manager_user_id FROM hr_requests WHERE id = ?', [$id]); if (!$r) throw new ApiException(404, 'Request not found');
+        if (!in_array($r['status'], ['pending_pd', 'pending_mgr'], true)) throw new ApiException(409, 'Request is no longer pending');
+        if (!self::leaveMine($r, (int)$u['id'])) throw new ApiException(403, 'Not the approver of this request');   // R97-337: the manager at his step, the Project Director at his
         $approve = !empty($p['approve']); $note = mb_substr(trim((string)($p['note'] ?? '')), 0, 280);
         try { hr_request_decide($id, $approve, $note); } catch (RuntimeException $e) { throw new ApiException(422, $e->getMessage()); }
         if (function_exists('hr_audit')) hr_audit((int)$r['person_id'], 'request', (hr_type((int)$r['type_id'])['code'] ?? '') . ' ' . $r['date_from'], (string)$r['status'], $approve ? 'approved' : 'rejected', trim($note . ' (mobile app)'));

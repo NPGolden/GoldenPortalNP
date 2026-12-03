@@ -9,7 +9,7 @@ $fq = mb_strtolower(trim((string)($_GET['q'] ?? ''))); $fs = (string)($_GET['fs'
 $people = array_values(array_filter(hr_people(), fn($p) => $p['is_active'])); $byUser = []; foreach ($people as $p) if ($p['user_id']) $byUser[(int)$p['user_id']] = $p;
 $away = all("SELECT e.user_id, e.plan_date, e.kind, e.hours, t.code, t.name AS tname, e.request_id FROM plan_entries e LEFT JOIN hr_leave_types t ON t.id = e.leave_type_id WHERE e.kind <> 'work' AND e.plan_date BETWEEN ? AND ? ORDER BY e.plan_date, e.user_id", [$wk0, $wk1]);
 $todayAway = []; $weekAway = []; foreach ($away as $a) { $p = $byUser[(int)$a['user_id']] ?? null; if (!$p) continue; $weekAway[(int)$p['id']][$a['plan_date']] = $a; if ($a['plan_date'] === $today) $todayAway[] = ['p' => $p, 'a' => $a]; }
-$pending = array_filter(hr_requests_for('hr', 0), fn($r) => in_array($r['status'], ['pending_mgr', 'pending_hr'], true));
+$pending = array_filter(hr_requests_for('hr', 0), fn($r) => in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true));
 $alerts = function_exists('hr_contract_alerts') ? hr_contract_alerts(90) : []; $unread = function_exists('hr_messages_unread') ? hr_messages_unread() : 0; $ann = hr_annual_type_id();
 $listAll = $fs === 'active' ? $people : array_values(array_filter(hr_people(false), fn($p) => $fs === 'all' || !$p['is_active']));
 $list = $fq === '' ? $listAll : array_values(array_filter($listAll, fn($p) => str_contains(mb_strtolower(($p['name_en'] ?? '') . ' ' . ($p['name_el'] ?? '') . ' ' . ($p['emp_code'] ?? '') . ' ' . ($p['email'] ?? '') . ' ' . ($p['job_title'] ?? '') . ' ' . ($p['department'] ?? '')), $fq)));

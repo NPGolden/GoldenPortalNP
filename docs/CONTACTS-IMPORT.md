@@ -5628,3 +5628,22 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new input or right; the server check stays (the browser mark is a convenience). No proposal.
 
+## §615 Approvals — Project Director, then the manager, then HR (GAS-CP-R97-337, v1.302.0)
+
+**Requested.** Approvals for leaves etc. for all staff, Sales, Accounting and the General Manager included, pass first from the Project Director, then their manager and last HR. Confirmed: the Project Director is a new staff role; the route covers all leave requests, the overtime of In / Out and timesheets.
+
+**Database.** `migrate_cp_r97_337_project_director_approvals.sql` (key r9ax): staff role «Project Director» (settings of the Project Manager role; nobody is given it); `hr_requests.pd_user_id / pd_at / pd_note`; `timesheets.pd_state` (NULL no step, 0 waiting, 1 accepted) `/ pd_by / pd_name / pd_at / pd_note`; table `io_overtime_pd`.
+
+**Code.** New `app/pjd.php` (the name `pd` belongs to production orders): `pjd_user_ids()`, `pjd_is()`, `pjd_step_for($requester)` (false while nobody else holds the role), `pjd_may($requester)` (never one's own).
+- Leave: status `pending_pd` before `pending_mgr`. `hr_req_route()` decides where a new or changed request starts (types of HR only and kind sick: unchanged). `hr_request_decide()` → `hr_request_decide_pd()`: the Project Director or HR; acceptance goes to the manager, or straight on when he is the manager himself or there is none; rejection is final. `hr_requests_for('manager')`, `hr_is_manager()`, `hr_req_mine()`, badge, My approvals, notifications (`new` to the Project Directors, `pd_ok` to the manager). Every list of open requests (`pending_mgr`, `pending_hr`) now holds `pending_pd` too — balances, overlap check, cancel, dashboards.
+- Timesheets: `ts_submit()` sets `pd_state`; `ts_can_approve()`, `ts_decide()`, `ts_list()` (To approve), `ts_load()`; event `pd_approved`. The status stays `submitted` until the manager approves.
+- Overtime: `io_ot_pd_agree()` (action `io_ot_pd_agree`), `io_ot_decide()` refuses an acceptance before the agreement; the Project Director may reject; `io_can_all()` includes him so that he sees the days of everybody.
+- Apps: the interface reports `pending_pd` as `pending_mgr` (the screens know two steps); in the PM app an account with the role decides its step; `leaveMine()`.
+- Thirteen texts in six languages.
+
+**Tests (bench, invented people).** Nobody with the role: request starts at the manager as before. With the role: request waits for the Project Director; manager refused; requester refused; Project Director accepts → manager; Project Director refused at the manager step; manager → HR → approved. Rejection by the Project Director: closed. Project Director who is the manager: one acceptance, on to HR. HR in place of the Project Director: recorded, on to the manager. Sick leave: straight to HR. Timesheet: manager cannot approve first; Project Director accepts, status stays submitted; then only the manager approves; rejection by the Project Director. Overtime: acceptance refused before the agreement; agreement refused for an account without the role; after it the manager accepts. Pages rendered for the three roles without warnings.
+
+**Not done.** Timesheets have no HR step (they never had); overtime timesheets made by an accepted overtime go to the project manager as before. The apps were not rebuilt.
+
+**Security.** The role opens: all leave requests that wait for the first step with their reason (sick leave excluded), the timesheets that wait for it, and the In / Out days of all staff. Every decision checks the role and the step on the server; nobody decides his own. Proposed: (1) keep the role to one or two accounts and require two-step sign-in for it; (2) a deputy with dates instead of a second permanent holder; (3) a reminder after n days when a request waits at the first step, so that the new step does not slow approvals down.
+

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Approvals — Project Director first (v1.302.0). Leave requests, timesheets and overtime of your people reach you after the Project Director has accepted them; until then the lists show Waiting for the Project Director and you cannot decide. An account with the role Project Director finds the first step in Work, HR requests, in Timesheets, To approve, and in In / Out, Overtime (button Agree), also in My approvals.',
       'Leave requests (v1.301.2): the details field is needed only when the reason is Other. Someone without enough days left is told to contact HR.',
       'Suppliers – Notes (v1.301.1): a change for Purchasing only - the supplier of a new record is chosen from the supplier register.',
       'Light / dark switch (v1.301.0): changing the theme no longer loads the page again - the month chosen in Planning, filters and unsaved text in a form such as Portal Requests stay as they are.',

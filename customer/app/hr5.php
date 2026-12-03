@@ -8,7 +8,7 @@ function hr_lv_has(): bool { static $h = null; if ($h === null) { try { $h = (bo
 function hr_lv_matrix(string $from, string $to, array $people): array {
     $m = []; $ids = array_map(fn($p) => (int)$p['id'], $people); if (!$ids) return $m;
     $in = implode(',', $ids); $types = hr_types(false);
-    foreach (all("SELECT r.person_id, r.type_id, r.date_from, r.date_to, r.status, r.hours FROM hr_requests r WHERE r.person_id IN ($in) AND r.status IN ('approved','pending_mgr','pending_hr') AND r.date_from <= ? AND r.date_to >= ?", [$to, $from]) as $r) {
+    foreach (all("SELECT r.person_id, r.type_id, r.date_from, r.date_to, r.status, r.hours FROM hr_requests r WHERE r.person_id IN ($in) AND r.status IN ('approved','pending_pd','pending_mgr','pending_hr') AND r.date_from <= ? AND r.date_to >= ?", [$to, $from]) as $r) {
         $t = $types[(int)$r['type_id']] ?? null; if (!$t) continue;
         for ($d = max(strtotime($r['date_from']), strtotime($from)); $d <= min(strtotime($r['date_to']), strtotime($to)); $d += 86400) { $k = date('Y-m-d', $d); $m[(int)$r['person_id']][$k] = ['code' => $t['code'], 'kind' => $t['kind'], 'status' => $r['status'], 'hours' => $r['hours'], 'name' => $t['name']]; }
     }
@@ -61,7 +61,7 @@ function hr_period_apply(int $id): array {
     try {
         foreach (hr_period_people($lp) as $p) {
             if (function_exists('hr_type_enabled') && !hr_type_enabled($p, $t)) { $skipped[] = $p['name_en']; continue; }
-            if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND type_id = ? AND status IN ('pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ?", [(int)$p['id'], (int)$t['id'], $lp['date_to'], $lp['date_from']])) { $skipped[] = $p['name_en']; continue; }
+            if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND type_id = ? AND status IN ('pending_pd','pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ?", [(int)$p['id'], (int)$t['id'], $lp['date_to'], $lp['date_from']])) { $skipped[] = $p['name_en']; continue; }
             $days = $t['unit'] === 'day' ? (float) hr_working_days($p, $lp['date_from'], $lp['date_to']) : 0.0; if ($t['unit'] === 'day' && $days <= 0) { $skipped[] = $p['name_en']; continue; }
             q('INSERT INTO hr_requests (person_id, user_id, type_id, date_from, date_to, days, reason, status, hr_user_id, hr_at, hr_note, created_by, period_id) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?,?,?)', [(int)$p['id'], (int)($p['user_id'] ?? 0) ?: null, (int)$t['id'], $lp['date_from'], $lp['date_to'], $days, $lp['name'], 'approved', $me, $lp['note'] ?: t('hr.period_note', ['n' => $lp['name']]), $me, $id]);
             hr_request_to_board((int) db()->lastInsertId()); $n++;
@@ -137,7 +137,7 @@ function hr_lvm_report(string $ym, int $disc = 0, bool $pending = false, string 
     $ym = hr_lvm_ok($ym); $from = $ym . '-01'; $to = date('Y-m-t', strtotime($from)); $types = hr_types(false);
     $people = []; foreach (hr_people(false) as $p) if ((!$disc || (int)($p['department_id'] ?? 0) === $disc || (int)($p['discipline_id'] ?? 0) === $disc) && ($jur === '' || (function_exists('hr_jurisdiction') ? hr_jurisdiction($p) : 'GR') === $jur)) $people[(int)$p['id']] = $p;
     $E = []; $covered = []; if (!$people) return ['entries' => [], 'people' => [], 'codes' => [], 'tot' => ['n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0, 'days' => 0.0, 'hours' => 0.0], 'from' => $from, 'to' => $to];
-    $in = implode(',', array_keys($people)); $st = $pending ? "'approved','pending_mgr','pending_hr'" : "'approved'"; $hasR = hr_req_has_reasons();
+    $in = implode(',', array_keys($people)); $st = $pending ? "'approved','pending_pd','pending_mgr','pending_hr'" : "'approved'"; $hasR = hr_req_has_reasons();
     foreach (all("SELECT r.* FROM hr_requests r WHERE r.person_id IN ($in) AND r.status IN ($st) AND r.date_from <= ? AND r.date_to >= ? ORDER BY r.date_from, r.id", [$to, $from]) as $r) {
         $t = $types[(int)$r['type_id']] ?? null; if (!$t) continue; $p = $people[(int)$r['person_id']];
         $a = max((string)$r['date_from'], $from); $b = min((string)$r['date_to'], $to); $whole = $r['date_from'] >= $from && $r['date_to'] <= $to; $hour = ($t['unit'] ?? 'day') === 'hour';

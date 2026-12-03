@@ -65,6 +65,7 @@ layout_head($t['ts_no'], 'timesheets');
       <div class="card">
         <h2><?= tt('ts.approval') ?></h2>
         <p class="hint"><?= e(t('ts.approval_hint', ['name' => $t['user_name']])) ?></p>
+        <?php if (function_exists('ts_pd_waiting') && ts_pd_waiting($t)): ?><p class="hint"><b><?= tt('pjd.ts_step1') ?></b></p><?php elseif (!empty($t['pd_at'])): ?><p class="hint"><?= e(t('pjd.ts_done', ['n' => (string)$t['pd_name'], 'd' => fmt_date((string)$t['pd_at'])])) ?><?= !empty($t['pd_note']) ? ' — ' . e((string)$t['pd_note']) : '' ?></p><?php endif; ?>
         <form method="post" action="<?= url('timesheet', ['id' => $id]) ?>" data-lock>
           <?= csrf_field() ?><input type="hidden" name="action" value="ts_decide"><input type="hidden" name="id" value="<?= $id ?>">
           <div class="field"><label for="note"><?= tt('ts.approval_note') ?></label><textarea id="note" name="note" rows="3" placeholder="<?= tt('ts.approval_note_ph') ?>"></textarea></div>
@@ -76,7 +77,7 @@ layout_head($t['ts_no'], 'timesheets');
         </form>
       </div>
     <?php elseif ($t['status'] === 'submitted'): ?>
-      <div class="card"><p class="hint" style="margin:0;"><?= e(t('ts.awaiting', ['name' => $t['approver_name'] ?: '—'])) ?></p>
+      <div class="card"><p class="hint" style="margin:0;"><?= e(t('ts.awaiting', ['name' => function_exists('ts_pd_waiting') && ts_pd_waiting($t) ? t('pjd.role') : ($t['approver_name'] ?: '—')])) ?></p>
         <?php if ($mine || is_cp_admin()): ?>
           <form method="post" action="<?= url('timesheet', ['id' => $id]) ?>" style="margin-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="ts_withdraw"><input type="hidden" name="id" value="<?= $id ?>">
             <button class="btn btn--ghost btn--sm" type="submit"><?= tt('ts.withdraw') ?></button></form>
