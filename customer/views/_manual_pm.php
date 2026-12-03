@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Acceptance by e-mail (v1.302.2): one valid link per address. A second Send for acceptance to the same address is refused while the first is valid; the message names who sent it and when. Cancel link, then send, if the customer really needs a new one.',
       'Project Director (v1.302.1): the button Agree on overtime also works for accounts limited to the HR or employee pages.',
       'Approvals — Project Director first (v1.302.0). Leave requests, timesheets and overtime of your people reach you after the Project Director has accepted them; until then the lists show Waiting for the Project Director and you cannot decide. An account with the role Project Director finds the first step in Work, HR requests, in Timesheets, To approve, and in In / Out, Overtime (button Agree), also in My approvals.',
       'Leave requests (v1.301.2): the details field is needed only when the reason is Other. Someone without enough days left is told to contact HR.',

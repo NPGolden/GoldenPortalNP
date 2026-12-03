@@ -12,7 +12,7 @@ if (function_exists('dl_has') && dl_has() && is_staff() && ($dlI = dl_info($dlDo
   <form method="post" action="<?= e($dlI['back']) ?>#dl" class="form-grid" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="dl_send"><input type="hidden" name="doc" value="<?= e($dlDoc) ?>"><input type="hidden" name="id" value="<?= (int)$dlId ?>">
     <div class="field"><label for="dl_email"><?= tt('dl.f_email') ?></label><input id="dl_email" name="email" type="email" required maxlength="190" list="dl_people" autocomplete="off" value="<?= e((string)($dlI['to_email'] ?? '')) ?>"<?= isset($dlI['to_email']) ? ' readonly' : '' ?>><datalist id="dl_people"><?php foreach ($dlPeople as $p): ?><option value="<?= e((string)$p['e']) ?>"><?= e((string)$p['n']) ?></option><?php endforeach; ?></datalist></div>
     <div class="field"><label for="dl_name"><?= tt('dl.f_name') ?></label><input id="dl_name" name="name" maxlength="120" value="<?= e((string)($dlI['to_name'] ?? '')) ?>"></div>
-    <div class="span2 btn-row"><button class="btn btn--gold btn--sm" type="submit" data-confirm="<?= tt('dl.send_q') ?>">✉ <?= tt('dl.send') ?></button><span class="hint"><?= tt('dl.send_hint') ?></span></div>
+    <div class="span2 btn-row"><button class="btn btn--gold btn--sm" type="submit" data-confirm="<?= tt('dl.send_q') ?>">✉ <?= tt('dl.send') ?></button><span class="hint"><?= tt('dl.send_hint2') ?></span></div>
   </form>
   <?php endif; ?>
   <?php if ($dlRows): ?><div class="table-scroll" style="margin-top:10px;"><table class="tbl"><thead><tr><th><?= tt('dl.c_to') ?></th><th><?= tt('dl.c_sent') ?></th><th><?= tt('dl.c_until') ?></th><th><?= tt('dl.c_state') ?></th><th></th></tr></thead><tbody>

@@ -5655,3 +5655,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Tests.** Scope check: HR ok. **Security.** The lists only let the action reach its function; the right is checked there. No proposal.
 
+## §617 Acceptance by e-mail — one valid link per address (GAS-CP-R97-339, v1.302.2)
+
+**Reported.** People press «Send for acceptance» more than once; the customer receives several messages and links and is confused (example: two links to the same address 18 minutes apart, and others on earlier days by different people).
+
+**Before.** `dl_create()` always made a new link and marked the earlier one «replaced by a newer link»: every press was a new e-mail, and the link of the earlier e-mail stopped working.
+
+**Change.** `app/dl.php`, `dl_create()` when it sends: if the address already has a link for the document that is not used, not cancelled and not expired, and that link has no delivery problem (`dl_problem()`), the call is refused with `dl.e_already` (address, when sent or last reminded, by whom, valid until) before anything is written or mailed. Sending again on purpose: «Cancel link», then send. Unchanged: other addresses; a link that expired; the button «Send again» of a link whose mail failed or bounced; the automatic reminder; the limit of ten links per hour; links made without mail. One place serves the portal card, the Service app (`fsrSend`, answer 422 with the message) and the delivery notes of a transfer. Hint of the card `dl.send_hint2`. Two texts in six languages. No migration.
+
+**Tests (bench).** Valid link exists: second send to the same address (also typed with capitals and a space) refused, one open link remains, no mail attempted. Other address, expired link, link with a failed mail, cancelled link: the check lets them through to the mail step.
+
+**Security.** Fewer e-mails with live links in the customer's mailbox, and a working link is no longer invalidated by an accidental second press. No new input or right. No proposal.
+

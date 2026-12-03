@@ -203,6 +203,10 @@ function dl_create(string $doc, int $id, string $email, string $name, bool $send
     if ($doc === 'rcoffer' && $email !== (string)$I['to_email']) throw new RuntimeException(t('rc.of_dl_only'));   // an employment offer is accepted by the candidate, at the address of the application
     $name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name)), 0, 120);
     if ((int) scalar('SELECT COUNT(*) FROM doc_links WHERE doc = ? AND doc_id = ? AND created_at > NOW() - INTERVAL 1 HOUR', [$doc, $id]) >= 10) throw new RuntimeException(t('dl.too_many'));
+    if ($send) {   // R97-339: one valid link per address — a second press, or a second person, does not mail the recipient again
+        $prev = one('SELECT l.*, 0 AS is_expired, 0 AS superseded FROM doc_links l WHERE l.doc = ? AND l.doc_id = ? AND l.email = ? AND l.used_at IS NULL AND l.cancelled_at IS NULL AND l.expires_at > NOW() ORDER BY l.id DESC LIMIT 1', [$doc, $id, $email]);
+        if ($prev && !dl_problem($prev)) throw new RuntimeException(t('dl.e_already', ['e' => $email, 'd' => fmt_datetime((string)($prev['last_remind_at'] ?: $prev['created_at'])), 'by' => (string)$prev['created_name'], 'u' => fmt_datetime((string)$prev['expires_at'])]));
+    }
     q("UPDATE doc_links SET cancelled_at = NOW(), cancel_note = 'replaced' WHERE doc = ? AND doc_id = ? AND email = ? AND used_at IS NULL AND cancelled_at IS NULL", [$doc, $id, $email]);
     $token = dl_token();
     q('INSERT INTO doc_links (doc, doc_id, doc_no, doc_title, token_hash, email, name, lang, created_by, created_name, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?, NOW() + INTERVAL ? SECOND)',
