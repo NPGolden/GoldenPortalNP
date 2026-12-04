@@ -5779,3 +5779,25 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new input, page or right: the date is derived on the server from receipts that only warehouse and procurement accounts can book. Nothing to propose beyond the items of the last releases.
 
+## §624 Health and safety incidents reported to the customer; ISO 27001 incident record (GAS-CP-R97-346, v1.306.0)
+
+**Requested.** (1) Incidents in health and safety are reported and sent to customers through the e-mail function and accepted through the e-mail acceptance, as all documents. (2) ISO 27001 incidents: the time with the date, several categories together, and the further fields initial impact, business impact, root, actions taken, actions taken by, residual risk, and a link to a risk of the risk register.
+
+**Database.** `migrate_cp_r97_346_hs_incident_reports_to_customer.sql` (key r9bb): `hsr_docs` (source `qhsinc` or `sf`, source id and code, stage notice / final, number GAS-HSR-yy-nnnn, title, kind, date, customer, vessel, project, language, the PDF as sent, state, answer with name / role / e-mail / IP / remark, follow-up), `hsr_log`. The new incident fields live in the JSON of `ism_records` — no table change.
+
+**Code.**
+- `app/hsr.php`: `hsr_source()` (the incident as the report reads it, from `ism_records` register `qhsinc` or from `pm_safety`; customer from the project, else from the vessel; the field of the persons involved is never read), `hsr_pdf()` (portrait, house layout, language of the customer), `hsr_make_from_post()` (one awaiting report per incident), `hsr_recipients()` (`em_people()`, nobody ticked), `hsr_send_from_post()`, `hsr_decided()`, `hsr_followup_from_post()`, `hsr_withdraw_from_post()`, `hsr_list()` / `hsr_counts()` / `hsr_where()`, access `hsr_all()`, `hsr_can()`, `hsr_can_project()`, `hsr_can_doc()`.
+- `app/dl.php`: document kind `hsr` (`dl_info`, `dl_doc_bytes`, attachment, decision accepted with the read tick / disputed with a remark, page map); `dl_handle_action` refuses `acd` and `hsr` for accounts that may not open the document.
+- `sign.php`: buttons «I acknowledge the report» / «I have remarks», own lede.
+- Views `hsr_list.php` (counters, filters, paging, the confirmation card `?src=&sid=`), `hsr_doc.php`, `_hsr_card.php` (on the incident record of register `qhsinc`), column and button on the safety log of `project_ms.php`; menu entry in the QHSE group.
+- `app/ism.php`: field types `time`, `msel:` (several choices, kept comma-separated in list order; an older single value stays valid), `rec:<register>` (id of a record of another register); `ism_rec_opts()`, `ism_fval()`; save, Excel export, import template and import know them. Incident fields: `occurred_time`, `category` (now `msel`), `risk_id`, `initial_impact`, `business_impact`, `actions_taken`, `actions_by`, `root`, `residual_risk`. `isms_rec.php` draws them; a risk lists the incidents related to it.
+- Texts `hsr.*` and `ism.*`, English / Greek / Italian (bg, uk, ka hold the English text).
+
+**Decisions taken where no answer was given** (they can be changed): both the QHSE register and the project safety log can be reported; two stages, first notice and final report; the customer answers «acknowledged» or «remarks»; no names of persons in the report; nobody is ticked beforehand among the recipients; «Root» is a choice list of the origin (human error, technical failure, process gap, third party, malicious act, not known yet) next to the free text «Root cause»; residual risk is low / medium / high / critical; one related risk per incident.
+
+**Tests (bench, invented data).** Incident record: time, two categories with an unknown one dropped, risk link, new fields kept; wrong time and unknown risk dropped; an old single category accepted. Report: source of a QHSE incident with project gives customer and vessel and no names; report made with number, PDF kept; a second press gives the same report; `dl_info` open with the PDF; recipients none ticked; a wrong decision refused; remarks recorded, second answer ignored, notification written; new final report after remarks, acknowledged; follow-up; withdrawal; report of a safety log entry; incident without customer refused; counters and filters. Pages for management, project manager, employee scope (refused) and IT role (refused) without warnings.
+
+**Not done.** The public page was not opened through a real e-mail on the bench (no mail there) — its decision branch is the one of the accounting documents. Photos or files of the incident are not attached to the report. The apps do not have the report. A report is not sent automatically when an incident is recorded — a person decides. Older incidents are not reported in bulk.
+
+**Security.** See the IT handbook entry. Proposed: (1) the same server check of `dl_handle_action` per document kind for offers, service reports and approvals; (2) a rule in the QHSE procedure for who approves a report before it leaves (four eyes) — the portal can hold it as a second step if wanted.
+

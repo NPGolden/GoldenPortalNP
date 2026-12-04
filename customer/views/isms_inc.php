@@ -16,7 +16,7 @@ if ($r): isd_mark_read($id); $d = ism_data($r); $msgs = isd_thread($id); $self =
 <div class="card">
   <h2><?= tt('isd.facts') ?></h2>
   <table class="tbl tbl--wrap"><tbody>
-    <?php foreach ([['ism.f_occurred_on', !empty($d['occurred_on']) ? fmt_date((string)$d['occurred_on']) : ''], ['ism.f_category', !empty($d['category']) ? t('ism.o_' . $d['category']) : ''], ['ism.f_affected', (string)($d['affected'] ?? '')], ['ism.owner', (string)($r['owner_name'] ?? '')]] as [$k_, $v_]): if ($v_ === '') continue; ?><tr><td class="hint" style="width:34%;"><?= tt($k_) ?></td><td><?= e($v_) ?></td></tr><?php endforeach; ?>
+    <?php foreach ([['ism.f_occurred_on', !empty($d['occurred_on']) ? fmt_date((string)$d['occurred_on']) . (!empty($d['occurred_time']) ? ' ' . $d['occurred_time'] : '') : ''], ['ism.f_category', ism_fval(ism_reg('incident')['f']['category'], $d['category'] ?? '')], ['ism.f_affected', (string)($d['affected'] ?? '')], ['ism.owner', (string)($r['owner_name'] ?? '')]] as [$k_, $v_]): if ($v_ === '') continue; ?><tr><td class="hint" style="width:34%;"><?= tt($k_) ?></td><td><?= e($v_) ?></td></tr><?php endforeach; ?>
   </tbody></table>
   <?php foreach (['description' => 'ism.f_description', 'containment' => 'ism.f_containment'] as $k_ => $lab_): if (trim((string)($d[$k_] ?? '')) === '') continue; ?><h3 style="margin-top:12px;"><?= tt($lab_) ?></h3><div style="white-space:pre-wrap;"><?= e((string)$d[$k_]) ?></div><?php endforeach; ?>
   <p class="hint" style="margin-top:12px;"><?= tt('isd.facts_hint') ?></p>

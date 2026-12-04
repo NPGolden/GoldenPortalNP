@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Health and safety incidents reported to customers (v1.306.0): the report to the customer never carries the names of the persons involved and no personal data of employees. No change to HR pages.',
       'Purchase orders (v1.305.1): the delivered date comes from the goods receipt. No change to HR pages or to personal data.',
       'Project dashboard (v1.305.0): a new page for projects. No change to HR pages or to personal data.',
       'Requisitions and quotations (v1.304.0): a change for Procurement and for the people who raise requisitions. No change to HR pages or to personal data.',

@@ -12,7 +12,7 @@
  */
 declare(strict_types=1);
 
-const DL_DOCS = ['fsr', 'fc', 'offer', 'oa', 'rcoffer', 'dn', 'acd'];   // R97-341: acd = an accounting document (statement of account, proforma, invoice, credit note)   // R97-246: rcoffer = the employment offer to a candidate (recruiting)
+const DL_DOCS = ['fsr', 'fc', 'offer', 'oa', 'rcoffer', 'dn', 'acd', 'hsr'];   // R97-346: hsr = a health and safety incident report to the customer   // R97-341: acd = an accounting document (statement of account, proforma, invoice, credit note)   // R97-246: rcoffer = the employment offer to a candidate (recruiting)
 const DL_CODE_MIN = 15;          // minutes a code is valid
 const DL_CODE_TRIES = 5;         // wrong attempts per code
 const DL_CODE_SENDS = 6;         // codes per link
@@ -104,6 +104,10 @@ function dl_info(string $doc, int $id): ?array {
         if (!function_exists('acd_has') || !acd_has()) return null; $d = acd_load($id); if (!$d) return null; $lc = $d['kind'] !== 'ssoa' && function_exists('et_customer_locale') && $d['customer_id'] ? et_customer_locale((int)$d['customer_id']) : locale(); $lc = in_array($lc, ['en', 'el', 'it'], true) ? $lc : 'en';
         $r = ['customer_name' => (string)$d['customer_name'], 'vessel' => (string)$d['vessel'], 'project_code' => '', 'project_name' => '', 'title' => (string)$d['title'], 'doc_no' => (string)$d['doc_no'], 'revision' => '', 'due_at' => null];
         return ['doc' => $doc, 'id' => $id, 'r' => $r, 'd' => $d, 'no' => (string)$d['doc_no'], 'title' => acd_kind_label((string)$d['kind'], $lc), 'open' => $d['status'] === 'awaiting', 'file' => 0, 'gen' => 'acd', 'customer_id' => (int)$d['customer_id'], 'customer' => (string)$d['customer_name'], 'vessel' => (string)$d['vessel'], 'valid_until' => null, 'back' => url('acd_doc', ['id' => $id]), 'lang' => $lc]; }
+    if ($doc === 'hsr') {   // R97-346: the incident report is the PDF kept when it was made — the customer reads exactly that
+        if (!function_exists('hsr_has') || !hsr_has()) return null; $d = hsr_load($id); if (!$d) return null; $lc = in_array((string)$d['lang'], ['en', 'el', 'it'], true) ? (string)$d['lang'] : 'en';
+        $r = ['customer_name' => (string)$d['customer_name'], 'vessel' => (string)$d['vessel'], 'project_code' => '', 'project_name' => '', 'title' => (string)$d['title'], 'doc_no' => (string)$d['doc_no'], 'revision' => '', 'due_at' => null];
+        return ['doc' => $doc, 'id' => $id, 'r' => $r, 'd' => $d, 'no' => (string)$d['doc_no'], 'title' => t_in('hsr.pdf_title', $lc), 'open' => $d['status'] === 'awaiting', 'file' => 0, 'gen' => 'hsr', 'customer_id' => (int)$d['customer_id'], 'customer' => (string)$d['customer_name'], 'vessel' => (string)$d['vessel'], 'valid_until' => null, 'back' => url('hsr_doc', ['id' => $id]), 'lang' => $lc]; }
     $r = oa_load($id); if (!$r) return null;
     return ['doc' => $doc, 'id' => $id, 'r' => $r, 'no' => trim((string)$r['doc_no'] . ' ' . (string)$r['revision']), 'title' => t('oa.one'), 'open' => in_array($r['status'], oa_open_statuses(), true), 'file' => (int)($r['file_id'] ?? 0), 'customer_id' => (int)$r['customer_id'], 'customer' => (string)($r['customer_name'] ?? ''), 'vessel' => (string)($r['vessel'] ?? ''), 'valid_until' => null, 'back' => url('approval', ['id' => $id])];
 }
@@ -124,12 +128,12 @@ function dl_mail(string $to, string $subject, string $body, ?string $replyTo = n
 function dl_att(int $fileId, string $fallback): array { if (!$fileId) return []; $b = cp_file_bytes($fileId); if ($b === null || strlen($b) > 3 * 1024 * 1024) return []; $f = one('SELECT original_name, mime_type FROM sp_files WHERE id = ?', [$fileId]); return [['name' => (string)(($f['original_name'] ?? '') ?: $fallback), 'bytes' => $b, 'mime' => (string)(($f['mime_type'] ?? '') ?: 'application/pdf')]]; }
 /** The document for the mail: the stored file, or the PDF made now for a document that has none (delivery note). */
 function dl_doc_att(array $I, string $lang = 'en'): array {
-    if (in_array($I['gen'] ?? '', ['dn', 'acd'], true)) { $b = dl_doc_bytes($I); return $b === null ? [] : [['name' => $I['no'] . '.pdf', 'bytes' => $b, 'mime' => 'application/pdf']]; }
+    if (in_array($I['gen'] ?? '', ['dn', 'acd', 'hsr'], true)) { $b = dl_doc_bytes($I); return $b === null ? [] : [['name' => $I['no'] . '.pdf', 'bytes' => $b, 'mime' => 'application/pdf']]; }
     $a = dl_att((int)$I['file'], $I['no'] . '.pdf');
     if ($I['doc'] === 'offer' && !empty($I['form']) && function_exists('of_acc_pdf')) { try { $a[] = ['name' => of_acc_name($I['r']), 'bytes' => of_acc_pdf($I['r'], null, $lang), 'mime' => 'application/pdf']; } catch (Throwable $e) { error_log('[dl] form: ' . $e->getMessage()); } }   // R97-283
     return $a;
 }
-function dl_doc_bytes(array $I): ?string { if (($I['gen'] ?? '') === 'acd') return acd_pdf((int)$I['id']); if (($I['gen'] ?? '') !== 'dn') return null; $d = dn_load((int)$I['id']); return $d ? dn_pdf($d) : null; }
+function dl_doc_bytes(array $I): ?string { if (($I['gen'] ?? '') === 'acd') return acd_pdf((int)$I['id']); if (($I['gen'] ?? '') === 'hsr') return hsr_pdf_of((int)$I['id']); if (($I['gen'] ?? '') !== 'dn') return null; $d = dn_load((int)$I['id']); return $d ? dn_pdf($d) : null; }
 function dl_valid_text(array $L, string $lang): string { return fmt_datetime((string)$L['expires_at']); }
 function dl_mail_link(array $L, string $token, bool $reminder = false, array $atts = []): bool {
     $lg = (string)$L['lang']; $v = ['t' => (string)$L['doc_title'], 'no' => (string)$L['doc_no'], 'u' => (string)$L['created_name'], 'n' => (string)($L['name'] ?: ''), 'url' => dl_url($token), 'd' => fmt_datetime((string)$L['expires_at'])];
@@ -218,6 +222,7 @@ function dl_create(string $doc, int $id, string $email, string $name, bool $send
     $lid = (int) db()->lastInsertId(); $L = one('SELECT * FROM doc_links WHERE id = ?', [$lid]);
     if ($send && !dl_mail_link($L, $token, false, dl_doc_att($I, (string)$L['lang']))) { q('DELETE FROM doc_links WHERE id = ?', [$lid]); throw new RuntimeException(t('dl.mail_failed') . ' (' . dl_mail_reason() . ')'); }
     if ($doc === 'dn') dn_link_sent($id, $email);
+    if ($doc === 'hsr' && $send) hsr_log($id, 'sent', $email . ($name !== '' ? ' · ' . $name : ''));   // R97-346
     if ($doc === 'acd' && $send) acd_log($id, 'sent', $email . ($name !== '' ? ' · ' . $name : ''));   // R97-341   // R97-279: the note shows "sent for acceptance" and keeps it in its log
     return [$lid, $token];
 }
@@ -284,6 +289,10 @@ function dl_decide(array $L, array $I, string $decision, string $name, string $r
         if ($decision === 'disputed' && $remark === '') throw new RuntimeException(t('dl.remark_needed'));
         if ($decision === 'accepted' && !$read) throw new RuntimeException(t('sgn.read_needed'));
         $n = acd_decided($id, $decision, $name, $role, (string)$L['email'], $remark, (string)$ip);
+    } elseif ($doc === 'hsr') {   // R97-346: an incident report is acknowledged, or answered with remarks
+        if ($decision === 'disputed' && $remark === '') throw new RuntimeException(t('dl.remark_needed'));
+        if ($decision === 'accepted' && !$read) throw new RuntimeException(t('sgn.read_needed'));
+        $n = hsr_decided($id, $decision, $name, $role, (string)$L['email'], $remark, (string)$ip);
     } elseif ($doc === 'rcoffer') {
         if (!in_array($decision, ['accepted', 'declined'], true)) throw new RuntimeException(t('err.notfound'));
         if ($decision === 'declined' && $remark === '') throw new RuntimeException(t('dl.remark_needed'));
@@ -324,7 +333,7 @@ function dl_after(array $L, string $decision, string $who, string $remark): void
     if ($staffMail !== '') dl_mail($staffMail, $ttl, $body . "\n\n" . dl_base() . '/' . ($I ? $I['back'] : ''));
     $lg = (string)$L['lang']; $v = ['t' => (string)$L['doc_title'], 'no' => (string)$L['doc_no']];
     $ofForm = $ok && $doc === 'offer' && function_exists('of_acc_file') ? of_acc_file($id) : 0;   // R97-283
-    $sent = dl_mail((string)$L['email'], t_in($ok ? 'dl.m_done_s' : 'dl.m_back_s', $lg, $v), t_in($ok ? ($ofForm ? 'dl.m_done_of' : 'dl.m_done_b') : 'dl.m_back_b', $lg, $v) . "\n\n" . t_in('dl.m_sign', $lg, $v), $staffMail ?: null, $ofForm ? dl_att($ofForm, 'acceptance-form.pdf') : ($ok && $I && in_array($doc, ['fsr', 'fc', 'dn', 'acd'], true) ? dl_doc_att($I) : []));
+    $sent = dl_mail((string)$L['email'], t_in($ok ? 'dl.m_done_s' : 'dl.m_back_s', $lg, $v), t_in($ok ? ($ofForm ? 'dl.m_done_of' : 'dl.m_done_b') : 'dl.m_back_b', $lg, $v) . "\n\n" . t_in('dl.m_sign', $lg, $v), $staffMail ?: null, $ofForm ? dl_att($ofForm, 'acceptance-form.pdf') : ($ok && $I && in_array($doc, ['fsr', 'fc', 'dn', 'acd', 'hsr'], true) ? dl_doc_att($I) : []));
     if (!$sent && dl_err_has()) { q('UPDATE doc_links SET mail_error = ?, mail_error_at = NOW() WHERE id = ?', [mb_substr('confirmation: ' . dl_mail_reason(), 0, 255), (int)$L['id']]); dl_tell($L, t('dl.nf_mail', $v), t('dl.st_confirmation') . ' → ' . $L['email'] . ' — ' . dl_mail_reason()); }
 }
 
@@ -345,7 +354,8 @@ function dl_handle_action(string $action): bool {
     if ($action !== 'dl_send' && $action !== 'dl_cancel') return false; require_staff();
     $doc = (string)($_POST['doc'] ?? ''); $id = (int)($_POST['id'] ?? 0); if ($doc !== 'rcoffer' && function_exists('hr_only') && hr_only()) throw new RuntimeException(t('err.noaccess'));   // R97-246: the HR role sends links for employment offers only
     $I = dl_info($doc, $id); if (!$I) throw new RuntimeException(t('err.notfound'));
-    $page = ['fsr' => 'fsr', 'fc' => 'fc', 'offer' => 'offer', 'oa' => 'approval', 'rcoffer' => 'rcr_application', 'dn' => 'delivery_note', 'acd' => 'acd_doc'][$doc]; $backId = $doc === 'rcoffer' ? (int)$I['r']['application_id'] : $id;
+    if (($doc === 'acd' && !(function_exists('acd_can') && acd_can())) || ($doc === 'hsr' && !(function_exists('hsr_can_doc') && hsr_can_doc($I['d'])))) throw new RuntimeException(t('err.noaccess'));   // R97-346: a link for an accounting document or an incident report is sent or cancelled only by those who may open it
+    $page = ['fsr' => 'fsr', 'fc' => 'fc', 'offer' => 'offer', 'oa' => 'approval', 'rcoffer' => 'rcr_application', 'dn' => 'delivery_note', 'acd' => 'acd_doc', 'hsr' => 'hsr_doc'][$doc]; $backId = $doc === 'rcoffer' ? (int)$I['r']['application_id'] : $id;
     try {
         if ($action === 'dl_send') { dl_create($doc, $id, (string)($_POST['email'] ?? ''), (string)($_POST['name'] ?? '')); flash('good', t('dl.sent', ['e' => strtolower(trim((string)$_POST['email']))])); }
         else { dl_cancel((int)($_POST['link'] ?? 0)); flash('good', t('dl.cancelled')); }

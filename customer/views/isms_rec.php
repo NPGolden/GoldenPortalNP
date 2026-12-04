@@ -57,10 +57,13 @@ layout_head(($r ? $r['code'] . ' · ' : '') . ism_reg_title($reg), $PG);
     <?php if ($r && ($r['x_vessel'] || $r['x_sub'])): ?><p class="hint" style="margin:4px 0 0;"><?= $r['x_vessel'] ? '⚓ <a href="' . url('vessel', ['id' => (int)$r['x_vessel']]) . '#mcs">' . e((string)$r['vessel_name']) . '</a>' : '' ?><?= $r['x_sub'] ? ' · 📁 <a href="' . url('subproject', ['id' => (int)$r['x_sub']]) . '#mcs">' . e(trim((string)$r['sub_code'] . ' ' . (string)$r['sub_name'])) . '</a>' : '' ?></p><?php endif; ?>
     <?php endif; ?>
     <div class="grid grid-2" style="margin-top:6px;">
-      <?php foreach ($R['f'] as $fk => $type): $v = $d[$fk] ?? ''; $full = $type === 'area'; ?>
+      <?php foreach ($R['f'] as $fk => $type): $v = $d[$fk] ?? ''; $full = $type === 'area' || str_starts_with($type, 'msel:'); ?>
       <div class="field"<?= $full ? ' style="grid-column: 1 / -1;"' : '' ?>><label><?= tt('ism.f_' . $fk) ?></label>
         <?php if ($type === 'area'): ?><textarea name="d[<?= $fk ?>]" rows="3" maxlength="6000"><?= e((string)$v) ?></textarea>
         <?php elseif ($type === 'date'): ?><input type="date" name="d[<?= $fk ?>]" value="<?= e((string)$v) ?>">
+        <?php elseif ($type === 'time'): ?><input type="time" name="d[<?= $fk ?>]" value="<?= e((string)$v) ?>">
+        <?php elseif (str_starts_with($type, 'msel:')): $on_ = explode(',', (string)$v); ?><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;"><?php foreach (ism_opts($type) as $o): ?><label style="display:flex;gap:6px;align-items:center;font-weight:400;"><input type="checkbox" name="d[<?= $fk ?>][]" value="<?= $o ?>"<?= in_array($o, $on_, true) ? ' checked' : '' ?> style="width:16px;height:16px;"> <?= tt('ism.o_' . $o) ?></label><?php endforeach; ?></div>
+        <?php elseif (str_starts_with($type, 'rec:')): $ro_ = ism_rec_opts($type); ?><select name="d[<?= $fk ?>]"><option value="">—</option><?php foreach ($ro_ as $rid_ => $rl_): ?><option value="<?= $rid_ ?>"<?= $sel($rid_, (int)$v) ?>><?= e($rl_) ?></option><?php endforeach; ?></select><?php if ((int)$v && isset($ro_[(int)$v]) && ism_can_reg(substr($type, 4))): ?><span class="hint"><a href="<?= url('isms_rec', ['id' => (int)$v]) ?>">↗ <?= e($ro_[(int)$v]) ?></a></span><?php endif; ?>
         <?php elseif ($type === 'num'): ?><input type="number" step="any" name="d[<?= $fk ?>]" value="<?= e((string)$v) ?>">
         <?php elseif ($type === 'score'): ?><select name="d[<?= $fk ?>]" data-nosearch><option value="">—</option><?php for ($i = 1; $i <= 5; $i++): ?><option value="<?= $i ?>"<?= $sel($i, $v) ?>><?= $i ?> — <?= tt($reg === 'risk' ? (str_ends_with($fk, 'likelihood') ? 'ism.lk_' : 'ism.im_') . $i : 'ism.sc_' . $i) ?></option><?php endfor; ?></select>
         <?php elseif (str_starts_with($type, 'sel:')): ?><select name="d[<?= $fk ?>]" data-nosearch><option value="">—</option><?php foreach (ism_opts($type) as $o): ?><option value="<?= $o ?>"<?= $sel($o, $v) ?>><?= tt('ism.o_' . $o) ?></option><?php endforeach; ?></select>
@@ -68,6 +71,7 @@ layout_head(($r ? $r['code'] . ' · ' : '') . ism_reg_title($reg), $PG);
       </div>
       <?php endforeach; ?>
     </div>
+    <?php if ($reg === 'risk' && $r): $li_ = all("SELECT id, code, title, status FROM ism_records WHERE reg = 'incident' AND JSON_VALUE(data, '$.risk_id') = ? ORDER BY id DESC LIMIT 50", [$id]); if ($li_): ?><p class="hint">🚨 <?= tt('ism.risk_incidents') ?>: <?php foreach ($li_ as $i_ => $x_): ?><?= $i_ ? ' · ' : '' ?><a href="<?= url('isms_rec', ['id' => (int)$x_['id']]) ?>"><span class="mono"><?= e((string)$x_['code']) ?></span> <?= e((string)$x_['title']) ?></a> <?= ism_status_pill('incident', (string)$x_['status']) ?><?php endforeach; ?></p><?php endif; endif;   /* R97-346 */ ?>
     <?php if ($reg === 'qequip' && $r && function_exists('eqp_of_ism')): $eu_ = eqp_of_ism([$id])[$id] ?? null; ?><p class="hint">🧰 <?= tt('eqp.title') ?>: <?php if ($eu_): ?><?php if (eqp_can_view()): ?><a class="mono" href="<?= url('inv_equipment_unit', ['id' => (int)$eu_['id']]) ?>"><b><?= e(eqp_no($eu_)) ?></b></a><?php else: ?><b class="mono"><?= e(eqp_no($eu_)) ?></b><?php endif; ?> · <?= e(eqp_where($eu_)) ?><?php else: ?><?= tt('eqp.iso_nolink') ?><?php endif; ?></p><?php endif; ?>
     <?php if ($reg === 'qequip' && $r): [$cs, $ct] = ism_cal_state($r); ?><p class="hint"><?= tt('qh.cal') ?>: <?= pill($ct, t('qh.cal_' . $cs)) ?><?= !empty($d['last_cal']) ? ' · ' . tt('ism.f_last_cal') . ' ' . e(fmt_date($d['last_cal'])) . ' · ' . tt('ism.f_cert_no') . ' ' . e((string)($d['cert_no'] ?? '')) . (!empty($d['lab']) ? ' · ' . e($d['lab']) : '') . (!empty($d['cal_result']) ? ' · ' . tt('ism.o_' . $d['cal_result']) : '') : '' ?> — <?= tt('qh.cal_rule') ?></p><?php endif; ?>
     <?php if (!empty($R['score'])): $p1 = ism_level_pill($reg, $d); $p2 = ism_level_pill($reg, $d, 'res_'); ?><p class="hint"><?= tt('ism.score') ?>: <?= $p1 ?: '—' ?> · <?= tt('ism.res_score') ?>: <?= $p2 ?: '—' ?> — <?= tt($reg === 'risk' ? 'ism.score_hint_matrix' : 'ism.score_hint') ?></p><?php endif; ?>
@@ -123,6 +127,7 @@ layout_head(($r ? $r['code'] . ' · ' : '') . ism_reg_title($reg), $PG);
 </div>
 <?php endif; ?>
 <?php if ($r && $reg === 'incident' && function_exists('isd_has') && isd_has()) include __DIR__ . '/_isd_card.php'; /* R97-325 */ ?>
+<?php if ($r && $reg === 'qhsinc') { $hsrSrc = 'qhsinc'; $hsrId = $id; include __DIR__ . '/_hsr_card.php'; } /* R97-346: the incident reported to the customer */ ?>
 <?php if ($r): ?>
 <div class="card" id="files">
   <h2>📎 <?= tt('ism.files') ?> <span class="count"><?= count($files) ?></span></h2>

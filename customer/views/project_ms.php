@@ -57,13 +57,15 @@ layout_head(t('ms.title') . ' · ' . ($p['project_code'] ?: $p['name']), 'projec
 </div>
 
 <div class="card" id="sf">
+  <?php $hsrOn = function_exists('hsr_can_project') && hsr_can_project($pid); $hsrMap = []; if ($hsrOn && $sf) foreach (all("SELECT id, src_id, status FROM hsr_docs WHERE src = 'sf' AND project_id = ? ORDER BY id", [$pid]) as $hx_) $hsrMap[(int)$hx_['src_id']] = $hx_;   /* R97-346: the report of each entry to the customer */ ?>
   <div class="card-head"><h2>🦺 <?= tt('sf.title') ?> <span class="count"><?= count($sf) ?></span></h2><span class="hint"><?= e(t('sf.hint', ['n' => $lti])) ?></span></div>
   <?php if (!$sf): ?><p class="hint"><?= tt('sf.none') ?></p><?php else: ?>
-  <div class="table-scroll"><table class="tbl" data-nosort><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('sf.kind') ?></th><th><?= tt('sf.event') ?></th><th><?= tt('sf.action') ?></th><th class="num"><?= tt('sf.lost_days') ?></th><th><?= tt('th.by') ?></th><?php if ($can): ?><th></th><?php endif; ?></tr></thead><tbody>
+  <div class="table-scroll"><table class="tbl" data-nosort><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('sf.kind') ?></th><th><?= tt('sf.event') ?></th><th><?= tt('sf.action') ?></th><th class="num"><?= tt('sf.lost_days') ?></th><th><?= tt('th.by') ?></th><?php if ($hsrOn): ?><th><?= tt('hsr.c_customer') ?></th><?php endif; ?><?php if ($can): ?><th></th><?php endif; ?></tr></thead><tbody>
   <?php foreach ($sf as $f): ?><tr>
     <td class="date"><?= e(fmt_date($f['event_date'])) ?></td><td><span class="xs-pill xs-<?= $f['kind'] === 'lti' ? 'red' : ($f['kind'] === 'medical' || $f['kind'] === 'first_aid' ? 'amber' : 'blue') ?>"><?= e(sf_kinds()[$f['kind']] ?? $f['kind']) ?></span></td>
     <td><b><?= e($f['title']) ?></b><?= $f['sub_code'] ? ' <span class="hint">· ' . e($f['sub_code']) . '</span>' : '' ?><?= $f['description'] ? '<br><span class="hint">' . nl2br(e((string)$f['description'])) . '</span>' : '' ?></td>
     <td class="hint"><?= nl2br(e((string)($f['action_taken'] ?? ''))) ?></td><td class="num"><?= $f['kind'] === 'lti' ? (int)$f['lost_days'] : '—' ?></td><td class="hint"><?= e((string)$f['created_name']) ?></td>
+    <?php if ($hsrOn): $hx_ = $hsrMap[(int)$f['id']] ?? null; ?><td style="white-space:nowrap;"><?php if ($hx_): ?><a href="<?= url('hsr_doc', ['id' => (int)$hx_['id']]) ?>"><?= hsr_pill((string)$hx_['status']) ?></a> <?php endif; ?><?php if (!$hx_ || $hx_['status'] !== 'awaiting'): ?><a class="btn btn--ghost btn--sm" href="<?= url('hsr_list', ['src' => 'sf', 'sid' => (int)$f['id']]) ?>#make" title="<?= tt('hsr.report_btn') ?>">📣</a><?php endif; ?></td><?php endif;   /* R97-346 */ ?>
     <?php if ($can): ?><td class="row-actions"><form method="post" action="<?= $self ?>" class="inline" data-lock data-confirm="<?= tt('sf.delete_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('btn.delete') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>" data-confirm-danger><?= csrf_field() ?><input type="hidden" name="action" value="sf_delete"><input type="hidden" name="id" value="<?= (int)$f['id'] ?>"><button class="btn btn--ghost btn--sm" type="submit">✕</button></form></td><?php endif; ?>
   </tr><?php endforeach; ?>
   </tbody></table></div>

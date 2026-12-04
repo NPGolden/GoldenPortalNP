@@ -90,7 +90,7 @@ function ism_regs(?string $grp = null): array {
         'asset'     => ['icon' => '🖥', 'clause' => 'A 5.9',          'prefix' => 'AST', 'st' => ['in_use' => 'green', 'retired' => 'mute'], 'closed' => ['in_use', 'retired'],
                         'f' => ['type' => 'sel:hardware,software,information,service,site,people', 'classification' => 'sel:public,internal,confidential,restricted', 'location' => 'text', 'criticality' => 'score', 'notes' => 'area'], 'ref' => false, 'due' => false, 'review' => true],
         'incident'  => ['icon' => '🚨', 'clause' => 'A 5.24 – 5.28',  'prefix' => 'INC', 'st' => ['reported' => 'bad', 'assessing' => 'gold', 'contained' => 'navy', 'closed' => 'green'], 'closed' => ['closed'],
-                        'f' => ['occurred_on' => 'date', 'reported_by' => 'text', 'category' => 'sel:malware,phishing,access,data,availability,physical,policy,other', 'severity' => 'sel:low,medium,high,critical', 'affected' => 'text', 'description' => 'area', 'containment' => 'area', 'root_cause' => 'area', 'lessons' => 'area', 'notified' => 'text', 'closed_on' => 'date'], 'ref' => false, 'due' => true, 'review' => false],
+                        'f' => ['occurred_on' => 'date', 'occurred_time' => 'time', 'reported_by' => 'text', 'category' => 'msel:malware,phishing,access,data,availability,physical,policy,other', 'severity' => 'sel:low,medium,high,critical', 'affected' => 'text', 'risk_id' => 'rec:risk', 'description' => 'area', 'initial_impact' => 'area', 'business_impact' => 'area', 'containment' => 'area', 'actions_taken' => 'area', 'actions_by' => 'text', 'root' => 'sel:root_human,root_technical,root_process,root_third,root_malicious,root_unknown', 'root_cause' => 'area', 'residual_risk' => 'sel:low,medium,high,critical', 'lessons' => 'area', 'notified' => 'text', 'closed_on' => 'date']   /* R97-346: time, several categories, impact, actions, origin, residual risk, link to a risk */, 'ref' => false, 'due' => true, 'review' => false],
         'audit'     => ['icon' => '🔍', 'clause' => '9.2 · 9.3',      'prefix' => 'AUD', 'st' => ['planned' => 'gold', 'done' => 'green', 'cancelled' => 'mute'], 'closed' => ['done', 'cancelled'],
                         'f' => ['kind' => 'sel:internal_audit,management_review,external_audit,supplier_audit,access_review,restore_test,continuity_test', 'done_on' => 'date', 'scope' => 'area', 'auditor' => 'text', 'result' => 'area', 'findings' => 'num'], 'ref' => true, 'due' => true, 'review' => false],
         'nc'        => ['icon' => '🛠', 'clause' => '10.2',           'prefix' => 'NC',  'st' => ['open' => 'bad', 'action' => 'gold', 'verify' => 'navy', 'closed' => 'green'], 'closed' => ['closed'],
@@ -169,7 +169,17 @@ const ISM_E27_DOCS = [['3.1.1', 'CBS asset inventory'], ['3.1.2', 'Topology diag
 function ism_reg(string $k): ?array { $r = ism_regs()[$k] ?? null; if ($r) $r['key'] = $k; return $r; }
 function ism_reg_title(string $k): string { return t('ism.r_' . $k); }
 function ism_status_pill(string $reg, string $st): string { $R = ism_reg($reg); return pill($R['st'][$st] ?? 'mute', t('ism.s_' . $st)); }
-function ism_opts(string $type): array { return str_starts_with($type, 'sel:') ? explode(',', substr($type, 4)) : []; }
+function ism_opts(string $type): array { return str_starts_with($type, 'sel:') ? explode(',', substr($type, 4)) : (str_starts_with($type, 'msel:') ? explode(',', substr($type, 5)) : []); }
+/** R97-346: the records of another register a field may point at (type 'rec:<register>'): id => 'CODE Title'. */
+function ism_rec_opts(string $type): array { static $c = []; $reg = substr($type, 4); if (isset($c[$reg])) return $c[$reg]; $o = []; if (ism_reg($reg)) foreach (all('SELECT id, code, title FROM ism_records WHERE reg = ? ORDER BY code LIMIT 3000', [$reg]) as $x) $o[(int)$x['id']] = trim((string)$x['code'] . ' ' . (string)$x['title']); return $c[$reg] = $o; }
+/** R97-346: a field value as people read it — the label of a choice, the labels of several choices, the record a link points at. */
+function ism_fval(string $type, $v): string {
+    $v = (string)$v; if ($v === '') return '';
+    if (str_starts_with($type, 'sel:')) return t('ism.o_' . $v);
+    if (str_starts_with($type, 'msel:')) return implode(', ', array_map(fn($o) => t('ism.o_' . $o), array_values(array_intersect(ism_opts($type), explode(',', $v)))));
+    if (str_starts_with($type, 'rec:')) return (string)(ism_rec_opts($type)[(int)$v] ?? '');
+    return $v;
+}
 function ism_data(array $r): array { $d = json_decode((string)($r['data'] ?? ''), true); return is_array($d) ? $d : []; }
 function ism_score(array $d, string $pre = ''): int { return (int)($d[$pre . 'likelihood'] ?? 0) * (int)($d[$pre . 'impact'] ?? 0); }
 function ism_level(int $score): array { return $score >= 15 ? ['bad', t('ism.lv_high')] : ($score >= 8 ? ['gold', t('ism.lv_medium')] : ($score > 0 ? ['green', t('ism.lv_low')] : ['mute', '—'])); }
@@ -248,8 +258,12 @@ function ism_save_from_post(): int {
     $owner = (int)($_POST['owner_user_id'] ?? 0); $ownerName = $owner ? (string) scalar("SELECT full_name FROM customer_users WHERE id = ? AND role <> 'customer'", [$owner]) : ''; if ($ownerName === '') $owner = 0;
     $data = [];
     foreach ($R['f'] as $k => $type) {
-        $v = trim((string)($_POST['d'][$k] ?? ''));
-        if ($type === 'date') $v = preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
+        $raw = $_POST['d'][$k] ?? '';
+        if (str_starts_with($type, 'msel:')) { $raw = is_array($raw) ? $raw : preg_split('/\s*[,;]\s*/', (string)$raw); $v = implode(',', array_values(array_intersect(ism_opts($type), array_map('strval', $raw)))); if ($v !== '') $data[$k] = $v; continue; }   // R97-346: several choices, kept in the order of the list
+        $v = is_array($raw) ? '' : trim((string)$raw);
+        if (str_starts_with($type, 'rec:')) { $v = (int)$v > 0 && scalar('SELECT COUNT(*) FROM ism_records WHERE id = ? AND reg = ?', [(int)$v, substr($type, 4)]) ? (string)(int)$v : ''; if ($v !== '') $data[$k] = (int)$v; continue; }
+        if ($type === 'time') $v = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : '';
+        elseif ($type === 'date') $v = preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : '';
         elseif ($type === 'score') $v = in_array($v, ['1', '2', '3', '4', '5'], true) ? (int)$v : '';
         elseif ($type === 'num') $v = is_numeric($v) ? 0 + $v : '';
         elseif (str_starts_with($type, 'sel:')) $v = in_array($v, ism_opts($type), true) ? $v : '';
@@ -379,7 +393,7 @@ function ism_export(): void {
     $sheets[] = ['name' => 'Summary', 'first' => true, 'header' => [t('ism.register'), t('ism.clause'), t('ism.n_records'), t('ism.n_open'), t('ism.n_due')], 'rows' => $sum, 'widths' => [38, 20, 12, 12, 12]];
     foreach (ism_regs('iso') as $k => $R) {
         $h = [t('ism.code'), t('ism.title_f'), t('ism.ref'), t('th.status'), t('ism.owner'), t('ism.due_date'), t('ism.review_date')]; foreach ($R['f'] as $fk => $_) $h[] = t('ism.f_' . $fk); if ($k === 'risk') { $h[] = t('ism.score'); $h[] = t('ism.res_score'); } $h[] = t('ism.files'); $rows = [];
-        foreach (ism_list($k) as $r) { $d = ism_data($r); $row = [$r['code'], $r['title'], (string)$r['ref'], t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']]; foreach ($R['f'] as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = str_starts_with($type, 'sel:') && $v !== '' ? t('ism.o_' . $v) : $v; } if ($k === 'risk') { $row[] = ism_score($d) ?: ''; $row[] = ism_score($d, 'res_') ?: ''; } $row[] = (int)$r['n_files']; $rows[] = $row; }
+        foreach (ism_list($k) as $r) { $d = ism_data($r); $row = [$r['code'], $r['title'], (string)$r['ref'], t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']]; foreach ($R['f'] as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = ism_fval($type, $v); } if ($k === 'risk') { $row[] = ism_score($d) ?: ''; $row[] = ism_score($d, 'res_') ?: ''; } $row[] = (int)$r['n_files']; $rows[] = $row; }
         $sheets[] = ['name' => mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', ' ', ism_reg_title($k)), 0, 31), 'header' => $h, 'rows' => $rows, 'widths' => array_merge([12, 46, 16, 16, 22, 12, 12], array_fill(0, count($h) - 7, 24))];
     }
     xlsx_download('GAS-ISMS-registers_' . date('Y-m-d') . '.xlsx', $sheets);
@@ -567,7 +581,7 @@ function qh_export(string $std): void {
         $h = [t('ism.code'), t('ism.title_f')]; if (!empty($R['parent'])) $h[] = t('ism.par_' . $R['parent']); if (!empty($R['links'])) { $h[] = t('ism.vessel'); $h[] = t('ism.project'); }
         array_push($h, t('th.status'), t('ism.owner'), t('ism.due_date'), t('ism.review_date')); $F = array_merge($R['f'], array_fill_keys($R['auto'] ?? [], 'text')); foreach ($F as $fk => $_) $h[] = t('ism.f_' . $fk); $h[] = t('ism.files'); $rows = [];
         foreach (ism_list($k) as $r) { $d = ism_data($r); $row = [$r['code'], $r['title']]; if (!empty($R['parent'])) $row[] = trim((string)$r['parent_code'] . ' ' . (string)$r['parent_title']); if (!empty($R['links'])) { $row[] = (string)$r['vessel_name']; $row[] = trim((string)$r['project_code'] . ' ' . (string)$r['project_name']); }
-            array_push($row, t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']); foreach ($F as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = (str_starts_with($type, 'sel:') || $fk === 'cal_result') && $v !== '' ? t('ism.o_' . $v) : $v; } $row[] = (int)$r['n_files']; $rows[] = $row; }
+            array_push($row, t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']); foreach ($F as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = $fk === 'cal_result' && $v !== '' ? t('ism.o_' . $v) : ism_fval($type, $v); } $row[] = (int)$r['n_files']; $rows[] = $row; }
         $sheets[] = ['name' => mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', ' ', ism_reg_title($k)), 0, 31), 'header' => $h, 'rows' => $rows, 'widths' => array_merge([14, 40], array_fill(0, count($h) - 2, 20))];
     }
     xlsx_download('GAS-QHSE_' . ($std === 'all' ? 'all' : $std) . '_' . date('Y-m-d') . '.xlsx', $sheets);
@@ -645,7 +659,7 @@ function ism_importable(string $reg): bool { $R = ism_reg($reg); return $R && em
 function ism_soa_code(string $c): string { return preg_match('/^\s*(?:A)?[\s.]*([5-8])\s*\.\s*(\d{1,2})\s*$/i', $c, $m) ? 'A ' . $m[1] . '.' . (int)$m[2] : trim($c); }   // R97-089: the ISO 27001 supplier register can be imported (the link to the supplier list is chosen afterwards)
 function ism_template(string $reg): void {
     if (!ism_importable($reg)) throw new RuntimeException(t('err.noaccess')); require_once __DIR__ . '/xlsxw.php'; $R = ism_reg($reg); $C = ism_import_cols($reg); $lists = [[t('th.status'), implode(' · ', array_map(fn($s) => t('ism.s_' . $s), array_keys($R['st'])))]];
-    foreach ($R['f'] as $k => $type) { if (str_starts_with($type, 'sel:')) $lists[] = [t('ism.f_' . $k), implode(' · ', array_map(fn($o) => t('ism.o_' . $o), ism_opts($type)))]; elseif ($type === 'score') $lists[] = [t('ism.f_' . $k), '1 – 5']; }
+    foreach ($R['f'] as $k => $type) { if (str_starts_with($type, 'sel:') || str_starts_with($type, 'msel:')) $lists[] = [t('ism.f_' . $k), implode(' · ', array_map(fn($o) => t('ism.o_' . $o), ism_opts($type))) . (str_starts_with($type, 'msel:') ? ' — ' . t('ism.imp_msel') : '')]; elseif (str_starts_with($type, 'rec:')) $lists[] = [t('ism.f_' . $k), t('ism.imp_rec')]; elseif ($type === 'time') $lists[] = [t('ism.f_' . $k), 'hh:mm']; elseif ($type === 'score') $lists[] = [t('ism.f_' . $k), '1 – 5']; }
     foreach ([t('ism.imp_n1'), t('ism.imp_n2'), t('ism.imp_n3'), t('ism.imp_n4')] as $n) $lists[] = ['', $n]; if ($reg === 'qequip') $lists[] = ['', t('ism.imp_n_eq')]; if ($reg === 'soa') $lists[] = ['', t('ism.imp_n_soa')];
     $rows = []; if ($reg === 'soa') { $un = []; foreach (ism_users() as $x) $un[(int)$x['id']] = (string)$x['full_name'];   // the template of the Statement of Applicability is the list of the controls as it stands
         foreach (all("SELECT * FROM ism_records WHERE reg = 'soa' ORDER BY sort, id") as $r) { $d = ism_data($r); $row = []; foreach ($C as [$k]) $row[] = match (true) { $k === 'code' => $r['code'], $k === 'title' => $r['title'], $k === 'status' => t('ism.s_' . $r['status']), $k === 'owner' => $un[(int)$r['owner_user_id']] ?? '', $k === 'due_date' => (string)$r['due_date'], $k === 'review_date' => (string)$r['review_date'], str_starts_with($k, 'd:') => (string)($d[substr($k, 2)] ?? ''), default => '' }; $rows[] = $row; } }
@@ -676,7 +690,11 @@ function ism_import(string $reg, array $file): array {
         if (scalar('SELECT COUNT(*) FROM ism_records WHERE reg = ? AND LOWER(title) = LOWER(?)', [$reg, $title])) { $skip++; continue; }   // the same title is already in the register — the file was probably imported before
         $P = ['reg' => $reg, 'title' => $title, 'code' => $code, 'status' => $stMap[$norm($get('status'))] ?? array_key_first($R['st']), 'owner_user_id' => $users[$norm($get('owner'))] ?? 0, 'ref' => $get('ref'), 'due_date' => $date($get('due_date')), 'review_date' => $date($get('review_date')), 'd' => []];
         foreach ($R['f'] as $k => $type) { $v = $get('d:' . $k); if ($v === '') continue;
-            if (str_starts_with($type, 'sel:')) { $hit = ''; foreach (ism_opts($type) as $o) if ($norm(t('ism.o_' . $o)) === $norm($v) || $o === $norm($v)) { $hit = $o; break; } $v = $hit; } elseif ($type === 'date') $v = $date($v); elseif ($type === 'num' || $type === 'score') $v = str_replace(',', '.', $v);
+            if (str_starts_with($type, 'sel:')) { $hit = ''; foreach (ism_opts($type) as $o) if ($norm(t('ism.o_' . $o)) === $norm($v) || $o === $norm($v)) { $hit = $o; break; } $v = $hit; }
+            elseif (str_starts_with($type, 'msel:')) { $hit = []; foreach (preg_split('/\s*[;,]\s*/', $v) as $one) foreach (ism_opts($type) as $o) if ($norm(t('ism.o_' . $o)) === $norm($one) || $o === $norm($one)) { $hit[] = $o; break; } $v = implode(',', $hit); }   // R97-346
+            elseif (str_starts_with($type, 'rec:')) { $c0 = strtoupper(trim(explode(' ', trim($v))[0])); $v = (string)((int) scalar('SELECT id FROM ism_records WHERE reg = ? AND UPPER(code) = ? LIMIT 1', [substr($type, 4), $c0]) ?: ''); }
+            elseif ($type === 'time') { $v = preg_match('/^(\d{1,2})[:.](\d{2})/', $v, $m_) ? sprintf('%02d:%02d', $m_[1], $m_[2]) : ''; }
+            elseif ($type === 'date') $v = $date($v); elseif ($type === 'num' || $type === 'score') $v = str_replace(',', '.', $v);
             if ($v !== '') $P['d'][$k] = $v; }
         try { $_POST = $P; $id = ism_save_from_post(); $n++;
             if ($reg === 'qequip' && ($cd = $date($get('c:cal_date'))) !== '' && $get('c:cert_no') !== '') { $_POST = ['reg' => 'qcal', 'parent_id' => $id, 'title' => '', 'code' => '', 'status' => 'done', 'd' => array_filter(['cal_date' => $cd, 'cert_no' => $get('c:cert_no'), 'lab' => $get('c:lab'), 'valid_until' => $date($get('c:valid_until')), 'cal_result' => 'cal_pass', 'notes' => t('ism.imp_cal_note')])]; ism_save_from_post(); }

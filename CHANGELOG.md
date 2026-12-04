@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.305.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.306.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.306.0 | GAS-CP-R97-346 | 2026-12-04 | Health and safety incidents reported to the customer by e-mail with acknowledgement through the link; ISO 27001 incidents: time, several categories, impact, actions, origin, residual risk, link to a risk | `install/migrate_cp_r97_346_hs_incident_reports_to_customer.sql` |
 | 1.305.1 | GAS-CP-R97-345 | 2026-12-04 | Purchase orders: the step Delivered takes its date from the goods receipt automatically; received orders show the day they came in the list | — |
 | 1.305.0 | GAS-CP-R97-344 | 2026-12-04 | Project dashboard per main project: board of sub-projects by subject with links to the filtered lists, delivery and forecast dates, foreseen delays | `install/migrate_cp_r97_344_project_dashboard.sql` |
 | 1.304.0 | GAS-CP-R97-343 | 2026-12-04 | Requisitions: progress bar and stage filter in the list; quotations asked from the requisition; follow-up of the suppliers asked; the supplier quotation read from Excel, PDF or scan into the RFQ, with Excel output | `install/migrate_cp_r97_343_requisition_flow_rfq_followup_quote_reading.sql` |
