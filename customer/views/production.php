@@ -5,7 +5,7 @@ require __DIR__ . '/_layout.php';
 $u = require_staff();
 if (!function_exists('pd_has') || !pd_has()) { layout_head(t('pd.title'), 'equipment'); echo '<div class="flash flash--warn">' . tt('pd.need_db') . '</div>'; layout_foot(); return; }
 $view = ($_GET['view'] ?? '') === 'sub' && function_exists('ps_has') && ps_has() ? 'sub' : 'orders';
-$f = ['status' => (string)($_GET['status'] ?? 'open'), 'pm' => (int)($_GET['pm'] ?? 0), 'manager' => (int)($_GET['manager'] ?? 0), 'vessel' => (int)($_GET['vessel'] ?? 0), 'q' => trim((string)($_GET['q'] ?? ''))];
+$f = ['status' => (string)($_GET['status'] ?? 'open'), 'pm' => (int)($_GET['pm'] ?? 0), 'manager' => (int)($_GET['manager'] ?? 0), 'vessel' => (int)($_GET['vessel'] ?? 0), 'q' => trim((string)($_GET['q'] ?? '')), 'project' => (int)($_GET['project'] ?? 0), 'subproject' => (int)($_GET['subproject'] ?? 0)];
 $rows = pd_list($f); $keep = array_filter($f); $counts = pd_counts();
 $open = 0; foreach (PD_OPEN as $st) $open += $counts[$st] ?? 0;
 $pms = all("SELECT DISTINCT cu.id, cu.full_name FROM production_orders o JOIN projects p ON p.id = o.project_id JOIN customer_users cu ON cu.id = p.pm_user_id ORDER BY cu.full_name");
@@ -26,8 +26,9 @@ layout_head(t('pd.title'), 'equipment');
   <a class="stat" href="<?= url('production', ['status' => 'fat']) ?>"><b><?= (int)($counts['fat'] ?? 0) + (int)($counts['hat'] ?? 0) + (int)($counts['sat'] ?? 0) ?></b><span class="s"><?= tt('pd.k_tests') ?></span></a>
   <a class="stat green" href="<?= url('production', ['status' => 'closed']) ?>"><b><?= (int)($counts['closed'] ?? 0) ?></b><span class="s"><?= tt('pd.s_closed') ?></span></a>
 </div>
+<?= function_exists('pjb_scope_banner') ? pjb_scope_banner($f['project'], $f['subproject'], url('production', ['status' => $f['status']])) : '' ?>
 <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto;">
-  <input type="hidden" name="p" value="production">
+  <input type="hidden" name="p" value="production"><?= function_exists('pjb_scope_fields') ? pjb_scope_fields(['project' => $f['project'], 'subproject' => $f['subproject']]) : '' ?>
   <div class="field"><label><?= tt('pr.search') ?></label><input name="q" value="<?= e($f['q']) ?>" placeholder="<?= tt('pd.search_ph') ?>"></div>
   <div class="field"><label><?= tt('th.status') ?></label><select name="status" data-nosearch><option value="open"<?= $sel('open', $f['status']) ?>><?= tt('pd.k_open') ?></option><?php foreach (PD_STATUSES as $st): ?><option value="<?= $st ?>"<?= $sel($st, $f['status']) ?>><?= e(pd_status_label($st)) ?></option><?php endforeach; ?><option value="all"<?= $sel('all', $f['status']) ?>><?= tt('flt.all') ?></option></select></div>
   <div class="field"><label>PM</label><select name="pm"><option value=""><?= tt('flt.any') ?></option><?php foreach ($pms as $x): ?><option value="<?= (int)$x['id'] ?>"<?= $sel($x['id'], $f['pm']) ?>><?= e($x['full_name']) ?></option><?php endforeach; ?></select></div>

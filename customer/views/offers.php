@@ -5,10 +5,10 @@ require __DIR__ . '/_layout.php';
 $u = require_login(); $staff = is_staff();
 if (!of_has()) { layout_head(t('of.title'), 'offers'); echo '<h1>' . tt('of.title') . '</h1><div class="flash flash--warn">' . tt('of.need_r15') . '</div>'; layout_foot(); return; }
 $brOn = $staff && function_exists('br_has') && br_has() && br_multi();   // R96-002: branch filter (staff, when more than one branch is active)
-$f = ['project' => (int)($_GET['project'] ?? 0), 'vessel' => (int)($_GET['vessel'] ?? 0), 'status' => (string)($_GET['status'] ?? ''), 'q' => trim((string)($_GET['q'] ?? '')), 'branch' => $brOn ? (int)($_GET['branch'] ?? 0) : 0];
+$f = ['project' => (int)($_GET['project'] ?? 0), 'sub' => (int)($_GET['sub'] ?? 0), 'vessel' => (int)($_GET['vessel'] ?? 0), 'status' => (string)($_GET['status'] ?? ''), 'q' => trim((string)($_GET['q'] ?? '')), 'branch' => $brOn ? (int)($_GET['branch'] ?? 0) : 0];
 if ($f['branch'] && !isset(br_all(true)[$f['branch']])) $f['branch'] = 0;
 $rows = of_list($f);
-$all = of_list(array_filter(['project' => $f['project'], 'vessel' => $f['vessel'], 'branch' => $f['branch']]));
+$all = of_list(array_filter(['project' => $f['project'], 'sub' => $f['sub'], 'vessel' => $f['vessel'], 'branch' => $f['branch']]));
 $k = ['sent' => 0, 'sent_amount' => 0.0, 'approved' => 0, 'approved_amount' => 0.0, 'tbi' => 0, 'tbi_amount' => 0.0, 'rejected' => 0, 'oldest' => 0, 'ages' => []];
 foreach ($all as $o) {
     $a = (float)$o['amount'];
@@ -38,9 +38,10 @@ layout_head(t('of.title'), 'offers');
   <a class="stat" href="<?= url('offers', ['status' => 'rejected'] + $keep) ?>"><b><?= $k['rejected'] ?></b><?= tt('of.st_rejected') ?></a>
 </div>
 
+<?= $f['sub'] && function_exists('pjb_scope_banner') ? pjb_scope_banner($f['project'], $f['sub'], url('offers', ['status' => $f['status']])) : '' ?>
 <div class="card card--tight">
   <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1.6fr 1fr 1fr 1fr <?= $brOn ? '1fr ' : '' ?>auto;">
-    <input type="hidden" name="p" value="offers">
+    <input type="hidden" name="p" value="offers"><?= function_exists('pjb_scope_fields') ? pjb_scope_fields(['sub' => $f['sub']]) : '' ?>
     <div class="field"><label for="q"><?= tt('pr.search') ?></label><input id="q" name="q" value="<?= e($f['q']) ?>" placeholder="<?= tt('of.search_ph') ?>"></div>
     <div class="field"><label for="vessel"><?= tt('v.one') ?></label><select id="vessel" name="vessel"><option value=""><?= tt('flt.any') ?></option><?php foreach ($vessels as $v): ?><option value="<?= $v['id'] ?>"<?= $sel($v['id'], $f['vessel']) ?>><?= e($v['name']) ?></option><?php endforeach; ?></select></div>
     <div class="field"><label for="project"><?= tt('pr.one') ?></label><select id="project" name="project"><option value=""><?= tt('flt.any') ?></option><?php foreach ($projects as $pr): ?><option value="<?= $pr['id'] ?>"<?= $sel($pr['id'], $f['project']) ?>><?= e(($pr['project_code'] ?: '') . ' ' . $pr['name']) ?></option><?php endforeach; ?></select></div>

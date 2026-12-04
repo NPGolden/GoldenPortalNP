@@ -5742,3 +5742,26 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed, none slowing the portal: (1) a line in the IT review each month of who read supplier documents with the assistant (the log holds it); (2) removal of readings older than a year by the nightly job; (3) two-step sign-in for Procurement accounts (repeated).
 
+## §622 Project dashboard per main project (GAS-CP-R97-344, v1.305.0)
+
+**Requested.** A summary dashboard per main project with purchase order status, offer status, open items, production process, RFQ status, status per sub-project, budget status per sub-project and overall for parts and labour, foreseen delays, project delivery date and forecast delivery date. Of three layouts shown, option C (traffic-light board) was chosen, with a click on a cell leading to the purchase orders, offers, requisitions and production orders in question.
+
+**Decisions taken where no answer was given** (they can be changed): the forecast is calculated and may be overruled by the project manager with a reason; foreseen delays are found from the documents and the project manager adds notes; all staff who may see the project see the board, the budget columns only accounts that see budgets; customers do not see it.
+
+**Database.** `migrate_cp_r97_344_project_dashboard.sql` (key r9ba): `pj_forecast` (project, date, reason, who, when), `pj_delays` (project, sub-project, days, text, open / closed, who, when).
+
+**Code.**
+- `app/pjb.php`: `pjb_project()` (project within `scope_sql()`), `pjb_can_edit()`, `pjb_projects()`, `pjb_stage()`, `pjb_data()` (offers, requisitions with `prf_flows()`, requests for quotation with their suppliers, purchase orders, production orders, open items, budgets through `bg_prime()` / `bg_calc()`; one grouped statement per subject; delay causes with their document), `pjb_total_cells()`, `pjb_forecast_from_post()`, `pjb_delay_from_post()`, `pjb_scope_banner()`, `pjb_scope_fields()`.
+- `views/project_dash.php` (`?p=project_dash&project=N`; without a project: the picker). Board table `data-nosort`.
+- Lists take the project and the sub-project: `purchase_orders` (`project_id`, `subproject_id`, both tabs and the tab links), `requisitions` (`subproject_id`), `offers` (`sub`), `production` (`project`, `subproject`); each shows the banner «Showing only …» with the way back.
+- Links: button on each project in `projects.php`, menu entry under the projects group, actions `pjb_forecast`, `pjb_delay`.
+- 108 texts `pjb.*`, English / Greek / Italian (bg, uk, ka hold the English text).
+
+**Forecast rule.** Sub-project: deadline + the largest of — days a purchase order is past its expected date; days its expected date was moved beyond the agreed one; days an answer to an RFQ is past its date; days a requisition with lines to buy is past its needed-by date; days a production order in design, production or FAT is past its planned end; days the deadline itself has passed. Never earlier than today for work not complete. Project: the latest sub-project forecast, not earlier than the project delivery date (the project's deadline, else the latest sub-project deadline); the date set by hand replaces it.
+
+**Tests (bench, invented data).** Board of a project with two sub-projects: late order, production past its end, late RFQ answers, overdue item, offer past validity, parts over budget shown red; accepted offer and awarded RFQs green; totals row; data read in about 45 ms. Cells link to the lists with project and sub-project; the order list filtered returns the three orders of the sub-project. Forecast: refused without reason, with a date out of range, for a project out of scope; set by hand shown with the calculated one beside it; back to calculated. Note: added, a sub-project of another project not taken, settled, empty refused. Accounts: employee sees the board without budgets and cannot change; HR account cannot change; a project manager can. Pages rendered without warnings: dashboard, picker, and the four lists with the banner.
+
+**Not done.** No programme chart (option B) on the page. No PDF or Excel of the dashboard. The apps do not have it. Customers have no version of it. The delay of a late RFQ answer and of a late requisition counts in days already lost, not in the supplier lead time still to come.
+
+**Security.** See the IT handbook entry. Proposed: (1) a customer version, when wanted, built as its own page without budgets, suppliers and internal items, not as a switch on this one; (2) the forecast changes written to the project history for the audit trail.
+

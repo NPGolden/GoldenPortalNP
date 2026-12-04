@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.304.0';
+const CP_VERSION = '1.305.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-344', 'version' => '1.305.0', 'date' => '2026-12-04', 'title' => 'Project dashboard per main project: board of sub-projects by subject with links to the filtered lists, delivery and forecast dates, foreseen delays', 'db' => 'install/migrate_cp_r97_344_project_dashboard.sql', 'check' => 'r9ba'],
         ['ref' => 'GAS-CP-R97-343', 'version' => '1.304.0', 'date' => '2026-12-04', 'title' => 'Requisitions: progress bar and stage filter in the list; quotations asked from the requisition; follow-up of the suppliers asked; the supplier quotation read from Excel, PDF or scan into the RFQ, with Excel output', 'db' => 'install/migrate_cp_r97_343_requisition_flow_rfq_followup_quote_reading.sql', 'check' => 'r9az'],
         ['ref' => 'GAS-CP-R97-342', 'version' => '1.303.1', 'date' => '2026-12-04', 'title' => 'Supplier statement in the layout of the customer statement; Payables — Open amounts: every supplier with an open amount, with PDF and Excel', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-341', 'version' => '1.303.0', 'date' => '2026-12-04', 'title' => 'Accounting documents for acceptance by e-mail — statement of account, proforma, invoice, credit note, supplier statement; status, history, follow-up list; contact category Accounting department', 'db' => 'install/migrate_cp_r97_341_accounting_acceptance.sql', 'check' => 'r9ay'],
@@ -832,6 +833,7 @@ function cp_migration_state(): array {
         'r9ax' => $has("SHOW COLUMNS FROM hr_requests LIKE 'pd_user_id'"),   // R97-337
         'r9ay' => $has("SHOW TABLES LIKE 'acd_docs'"),   // R97-341
         'r9az' => $has("SHOW TABLES LIKE 'po_rfq_reads'"),   // R97-343
+        'r9ba' => $has("SHOW TABLES LIKE 'pj_forecast'"),   // R97-344
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
