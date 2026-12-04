@@ -5765,3 +5765,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: (1) a customer version, when wanted, built as its own page without budgets, suppliers and internal items, not as a switch on this one; (2) the forecast changes written to the project history for the audit trail.
 
+## §623 Purchase orders: the delivered date comes from the goods receipt (GAS-CP-R97-345, v1.305.1)
+
+**Requested.** In the purchase order the delivered date to be updated through the goods receipt date automatically.
+
+**Before.** The step «Delivered» of the logistics timeline had an actual date only when somebody typed it, and its edit button is offered only while the order is open — an order received in full stayed without a delivered date.
+
+**Code.** `app/po.php`: `po_delivered_sync($oid, $wasDate)` — when the order has receipts and no line is open (or its status is received / closed), the actual date of the milestone `delivered` becomes the date of the last receipt (`MAX(po_receipts.received_at)`), other fields of the step (carrier, tracking, note) untouched, one history line «Delivered · date · from the goods receipt»; when a reversal reopens the order and the date of the step equals the date of the reversed receipt, the date is removed. Never throws. Called after a receipt (`po_receive_from_post_x()`, so the delivery check too), after a reversal (`po_receipt_reverse_x()`), after a non-conformity closed with a credit that completes the order (`po_ncr_close()`) and after the open balance is cancelled (`po_cancel()`). `po_delivered_backfill()`: once (setting `po_dlv_fix`), received and closed orders without the date take it from their last receipt, in one statement. Views: hint under the step on the order page; in the list a received order shows «✓ date» under its delivery date (from `po_flow_data()`, no extra statement). Three texts. No database change.
+
+**Tests (bench, invented data).** First of two receipts: order partial, step empty. Second receipt completes the order: step = date of that receipt, the carrier typed before kept, flow step «On the way» done. Called again: nothing written twice. Last receipt reversed: order open, date removed. A date typed by a person on an open order is left alone by a reversal. Once-only run: two received orders without the date got it, each equal to its last receipt; second run does nothing. List rendered without warnings, ticks shown.
+
+**Not done.** A date typed by hand on an open order is replaced by the receipt date when the order is completed (the receipt is the record of the delivery). Orders with delivery lots keep their own dates per lot; the step shows the last receipt.
+
+**Security.** No new input, page or right: the date is derived on the server from receipts that only warehouse and procurement accounts can book. Nothing to propose beyond the items of the last releases.
+

@@ -11,6 +11,7 @@ if ($o && $o['kind'] === 'rfq' && function_exists('rqr_has') && rqr_has() && po_
     catch (Throwable $e) { flash('bad', $e->getMessage()); redirect('purchase_order', ['id' => $id]); }
 }
 $kind = $o ? $o['kind'] : (($_GET['kind'] ?? 'po') === 'rfq' ? 'rfq' : 'po'); $isRfq = $kind === 'rfq'; $admin = po_admin(); $edit = !$o ? $admin : po_editable($o); $priced = stk_price_visible();
+if ($o && function_exists('po_delivered_backfill')) po_delivered_backfill();   // R97-345: once
 $lines = $o ? po_lines($id) : []; $events = $o ? po_events($id) : [];
 $sups = sup_list(['status' => 'active']); $whs = stk_warehouses(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $o['currency'] ?? 'EUR'; $m = fn(?float $v) => po_money($v, $cur);
 $projects = all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') OR id = ? ORDER BY project_code DESC LIMIT 400", [(int)($o['project_id'] ?? 0)]);
@@ -274,7 +275,7 @@ layout_head(($o ? $o['po_no'] : ($isRfq ? t('po.new_rfq') : t('po.new_po'))) . '
     <tr<?= $tl['actual'] ? ' style="background:var(--ok-soft,rgba(46,125,50,.06))"' : '' ?>>
       <td><b><?= tt('po.m_' . $tl['kind']) ?></b><?= isset($tl['n']) && $tl['n'] ? ' <span class="pill pill--navy">' . (int)$tl['n'] . '</span>' : '' ?><?php if ($tl['kind'] === 'delivered' && function_exists('pol_has') && pol_has() && ($nl_ = (int) scalar('SELECT COUNT(*) FROM po_lots WHERE order_id = ?', [$id])) > 0): ?> <a href="#lots" class="hint" title="<?= tt('pol.tl_hint') ?>">◐ <?= e(t('pol.n_lots', ['n' => $nl_])) ?></a><?php endif; ?></td>
       <td<?= $tl['late'] ? ' style="color:var(--red)"' : '' ?>><?= fmt_date($tl['planned']) ?><?= $tl['late'] ? ' <small>' . tt('po.late') . '</small>' : '' ?></td>
-      <td><?= $tl['actual'] ? '<b>' . fmt_date($tl['actual']) . '</b>' : '—' ?></td>
+      <td><?= $tl['actual'] ? '<b>' . fmt_date($tl['actual']) . '</b>' : '—' ?><?= $tl['kind'] === 'delivered' && function_exists('po_delivered_sync') ? '<br><small class="hint">' . tt('po.dlv_hint') . '</small>' : '' ?></td>
       <td><?php if ($mm): ?><?= e(trim(implode(' · ', array_filter([$mm['carrier'], $mm['tracking'], $mm['ref'], $mm['packages'] ? $mm['packages'] . ' ' . t('po.packages') : '', $mm['weight_kg'] ? $mm['weight_kg'] . ' kg' : '', $mm['note']])))) ?><?= $mm['file_id'] ? ' <a href="' . url('file', ['id' => (int)$mm['file_id']]) . '" target="_blank">📎</a>' : '' ?><?php endif; ?></td>
       <td class="num"><?php if (!$tl['fixed'] && $admin && in_array($o['status'], PO_OPEN, true)): ?><button class="btn btn--ghost btn--sm" type="button" data-ms='<?= e(json_encode(['kind' => $tl['kind'], 'planned' => $tl['planned'], 'actual' => $tl['actual'], 'carrier' => $mm['carrier'] ?? '', 'tracking' => $mm['tracking'] ?? '', 'ref' => $mm['ref'] ?? '', 'packages' => $mm['packages'] ?? '', 'weight' => $mm['weight_kg'] ?? '', 'note' => $mm['note'] ?? ''])) ?>'>✎</button><?php endif; ?></td>
     </tr>

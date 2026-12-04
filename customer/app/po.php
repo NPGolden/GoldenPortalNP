@@ -378,7 +378,7 @@ function po_cancel_x(int $oid, string $note): void {
     if ($received > 0.0005) {   // R86-001: goods already accepted — only the open balance is cancelled; the order stays as received (and can be closed), its receipts and invoices untouched
         q("UPDATE po_lines SET qty = qty_accepted, status = 'received' WHERE order_id = ? AND status IN ('open','partial') AND qty_accepted > 0.0005", [$oid]);
         q("UPDATE po_lines SET status = 'cancelled' WHERE order_id = ? AND status IN ('open','partial')", [$oid]);
-        q('UPDATE po_orders SET status = ? WHERE id = ?', ['received', $oid]); po_event($oid, 'cancel', t('po.cancel_balance') . ' · ' . $note); po_recalc($oid);
+        q('UPDATE po_orders SET status = ? WHERE id = ?', ['received', $oid]); po_event($oid, 'cancel', t('po.cancel_balance') . ' · ' . $note); po_recalc($oid); po_delivered_sync($oid);
     } else {
         q("UPDATE po_lines SET status = 'cancelled' WHERE order_id = ? AND status IN ('open','partial')", [$oid]);
         q('UPDATE po_orders SET status = ? WHERE id = ?', ['cancelled', $oid]); po_event($oid, 'cancel', $note);
@@ -501,6 +501,32 @@ function po_expected_backfill(): void {
     if (!po_r4() || cp_setting('po_exp_fix', '') === '1') return;
     try { foreach (all("SELECT m.order_id, m.planned_date FROM po_milestones m JOIN po_orders o ON o.id = m.order_id WHERE m.kind = 'delivered' AND m.planned_date IS NOT NULL AND o.status NOT IN ('cancelled','closed') AND (o.delivery_date IS NULL OR o.expected_date IS NULL OR o.expected_date < m.planned_date)") as $r) { q('UPDATE po_orders SET delivery_date = COALESCE(delivery_date, ?) WHERE id = ?', [$r['planned_date'], (int)$r['order_id']]); po_expected_update((int)$r['order_id']); } cp_setting_set('po_exp_fix', '1'); } catch (Throwable $e) { error_log('po_expected_backfill: ' . $e->getMessage()); }
 }
+/** R97-345: the step «Delivered» takes its actual date from the goods receipts — the date of the last receipt, once nothing is left open on the order.
+ *  A reversal that reopens the order empties the date again when it was the date of the reversed receipt ($wasDate); a date typed by a person for an order
+ *  still open is left alone. Never throws: the receipt itself must not fail because of the timeline. */
+function po_delivered_sync(int $oid, ?string $wasDate = null): void {
+    if (!po_r4()) return;
+    try {
+        $o = one('SELECT id, kind, status FROM po_orders WHERE id = ?', [$oid]); if (!$o || $o['kind'] !== 'po') return;
+        $last = scalar('SELECT MAX(received_at) FROM po_receipts WHERE order_id = ?', [$oid]); $last = $last ? substr((string)$last, 0, 10) : null;
+        $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]);
+        $done = $last && (!$open || in_array($o['status'], ['received', 'closed'], true));
+        $m = one("SELECT id, actual_date FROM po_milestones WHERE order_id = ? AND kind = 'delivered'", [$oid]); $cur = $m && $m['actual_date'] ? substr((string)$m['actual_date'], 0, 10) : null;
+        if ($done && $cur !== $last) {
+            q("INSERT INTO po_milestones (order_id, kind, actual_date, user_name) VALUES (?, 'delivered', ?, ?) ON DUPLICATE KEY UPDATE actual_date = VALUES(actual_date)", [$oid, $last, mb_substr(t('po.dlv_by_receipt'), 0, 120)]);
+            po_event($oid, 'milestone', t('po.m_delivered') . ' · ' . fmt_date($last) . ' · ' . t('po.dlv_by_receipt'));
+        } elseif (!$done && $cur !== null && $wasDate !== null && $cur === substr($wasDate, 0, 10)) {
+            q("UPDATE po_milestones SET actual_date = NULL WHERE order_id = ? AND kind = 'delivered'", [$oid]);
+            po_event($oid, 'milestone', t('po.m_delivered') . ' · ' . t('po.dlv_cleared'));
+        }
+    } catch (Throwable $e) { error_log('po_delivered_sync: ' . $e->getMessage()); }
+}
+/** Once: orders already received in full whose step «Delivered» has no actual date get the date of their last receipt. */
+function po_delivered_backfill(): void {
+    if (!po_r4() || cp_setting('po_dlv_fix', '') === '1') return;
+    try { q("INSERT INTO po_milestones (order_id, kind, actual_date, user_name) SELECT o.id, 'delivered', MAX(r.received_at), ? FROM po_orders o JOIN po_receipts r ON r.order_id = o.id LEFT JOIN po_milestones m ON m.order_id = o.id AND m.kind = 'delivered' WHERE o.kind = 'po' AND o.status IN ('received','closed') AND (m.id IS NULL OR m.actual_date IS NULL) GROUP BY o.id ON DUPLICATE KEY UPDATE actual_date = VALUES(actual_date)", [mb_substr(t('po.dlv_by_receipt'), 0, 120)]); cp_setting_set('po_dlv_fix', '1'); }
+    catch (Throwable $e) { error_log('po_delivered_backfill: ' . $e->getMessage()); }
+}
 function po_milestones(int $oid): array { $rows = []; foreach (all('SELECT * FROM po_milestones WHERE order_id = ?', [$oid]) as $m) $rows[$m['kind']] = $m; return $rows; }
 function po_milestone_save_from_post(): void {
     require_po_admin(); $oid = (int)($_POST['id'] ?? 0); $o = po_load($oid); if (!$o || $o['kind'] !== 'po' || in_array($o['status'], ['draft', 'cancelled'], true)) throw new RuntimeException(t('err.noaccess'));
@@ -598,7 +624,7 @@ function po_receipt_reverse_x(int $oid, int $rid, string $reason, bool $purge = 
     $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]); $left = (int) scalar('SELECT COUNT(*) FROM po_receipts WHERE order_id = ?', [$oid]);
     $st = !$open ? 'received' : ($left ? 'partial' : (scalar("SELECT COUNT(*) FROM po_events WHERE order_id = ? AND event = 'confirm'", [$oid]) ? 'confirmed' : 'sent'));
     q('UPDATE po_orders SET status = ? WHERE id = ?', [$st, $oid]); po_event($oid, 'receive_rev', $r['receipt_no'] . ' · ' . $n . ' ' . t('prq.lines') . ' · ' . $reason);
-    po_expected_update($oid); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
+    po_expected_update($oid); po_delivered_sync($oid, (string)$r['received_at']); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
     cache_bump_later('inv'); cache_bump_later('eng'); return (string)$r['receipt_no'];
 }
 
@@ -682,7 +708,7 @@ function po_receive_from_post_x(): int {
     $dnId = null; if ($dnL) { $dnId = dn_create(['kind' => 'project', 'warehouse_id' => $wh, 'project_id' => (int)$o['project_id'], 'subproject_id' => $o['subproject_id'] ? (int)$o['subproject_id'] : null, 'receipt_id' => $rid, 'order_id' => $oid, 'issued_at' => $date, 'ref_no' => $dn, 'note' => $note], $dnL); foreach ($dnL as $x) q('UPDATE po_receipt_lines SET dn_id = ? WHERE id = ?', [$dnId, $x['rl_id']]); $dnNo = (string) scalar('SELECT dn_no FROM inv_delivery_notes WHERE id = ?', [$dnId]); po_event($oid, 'dn', $dnNo . ' · ' . count($dnL) . ' ' . t('prq.lines')); }
     $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]);
     q('UPDATE po_orders SET status = ? WHERE id = ?', [$open ? 'partial' : 'received', $oid]); po_event($oid, 'receive', $no . ' · ' . count($todo) . ' ' . t('prq.lines') . ($ncr ? ' · ' . $ncr . ' NCR' : '') . ($dn ? ' · ' . $dn : ''));
-    po_expected_update($oid); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
+    po_expected_update($oid); po_delivered_sync($oid); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
     // notify the requesters whose lines arrived
     $reqs = array_values(array_unique(array_map('intval', array_column(all('SELECT DISTINCT r.requester_id FROM po_lines l JOIN pr_lines pl ON pl.id = l.pr_line_id JOIN pr_requests r ON r.id = pl.request_id WHERE l.order_id = ?', [$oid]), 'requester_id'))));
     if ($reqs && function_exists('nf_push')) { try { nf_push($reqs, 'work:po_received', 'po:' . $oid . ':gr:' . $rid, t('po.nf_received', ['no' => $o['po_no']]), $o['supplier'] . ($o['sub_code'] ? ' · ' . $o['sub_code'] : ''), url('purchase_order', ['id' => $oid]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {} }
@@ -694,7 +720,7 @@ function po_ncr_close(int $oid, int $rlid, string $note): void {
     q('UPDATE po_receipt_lines SET ncr_status = ?, ncr_closed_at = CURDATE(), ncr_closed_note = ? WHERE id = ?', ['closed', mb_substr(trim($note), 0, 400) ?: null, $rlid]);
     if ($rl['ncr_action'] === 'credit') { /* the rejected quantity will not come: the line is complete at the accepted quantity */ q("UPDATE po_lines SET qty = qty_accepted, status = 'received' WHERE id = ? AND qty_accepted > 0", [(int)$rl['po_line_id']]); po_recalc($oid); po_sp_cost_sync($oid); }
     po_event($oid, 'ncr_close', t('po.ncr_' . $rl['ncr_action']) . ' · ' . stk_qty((float)$rl['qty_rejected']) . ($note !== '' ? ' · ' . $note : ''));
-    $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]); if (!$open) q("UPDATE po_orders SET status = 'received' WHERE id = ? AND status = 'partial'", [$oid]);
+    $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]); if (!$open) { q("UPDATE po_orders SET status = 'received' WHERE id = ? AND status = 'partial'", [$oid]); po_delivered_sync($oid); }
 }
 /** Procurement progress of a sub-project: received value / ordered value of its POs (0–100). Written to the process line when higher than the current value and the stage is not N/A. */
 function po_progress(int $sid): ?int {
