@@ -39,7 +39,9 @@ function et_get(int $id): ?array { return et_has() ? one('SELECT * FROM email_te
 function et_resolve(string $kind, string $locale, ?int $branchId, ?int $customerId): ?array {
     if (!et_has()) return null;
     $best = null; $bs = -1;
-    foreach (all('SELECT * FROM email_templates WHERE kind = ? AND is_active = 1', [$kind]) as $t) {
+    static $byKind = []; $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';   // R97-343: lists that prepare one mailto per row (projects, accounts) read the templates of a kind once; a POST reads them every time
+    $rowsK = $get && isset($byKind[$kind]) ? $byKind[$kind] : all('SELECT * FROM email_templates WHERE kind = ? AND is_active = 1', [$kind]); if ($get) $byKind[$kind] = $rowsK;
+    foreach ($rowsK as $t) {
         $s = 0;
         if ($t['customer_id'] !== null) { if ((int)$t['customer_id'] !== (int)$customerId) continue; $s += 4; }
         if ($t['branch_id'] !== null)   { if ((int)$t['branch_id'] !== (int)$branchId) continue; $s += 2; }
@@ -116,6 +118,7 @@ function et_duplicate(int $id): int {
 
 /** The language a message to this customer should use: the customer's portal accounts' most common language, else the sender's. */
 function et_customer_locale(?int $customerId): string {
-    if ($customerId) { try { $l = scalar("SELECT locale FROM customer_users WHERE customer_id = ? AND role = 'customer' AND is_active = 1 AND locale IS NOT NULL AND locale <> '' GROUP BY locale ORDER BY COUNT(*) DESC LIMIT 1", [$customerId]); if ($l && isset(LOCALES[$l])) return (string)$l; } catch (Throwable $e) {} }
+    static $memo = []; $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';   // R97-343: once per customer and page
+    if ($customerId) { try { $l = $get && array_key_exists($customerId, $memo) ? $memo[$customerId] : scalar("SELECT locale FROM customer_users WHERE customer_id = ? AND role = 'customer' AND is_active = 1 AND locale IS NOT NULL AND locale <> '' GROUP BY locale ORDER BY COUNT(*) DESC LIMIT 1", [$customerId]); if ($get) $memo[$customerId] = $l; if ($l && isset(LOCALES[$l])) return (string)$l; } catch (Throwable $e) {} }
     return locale();
 }

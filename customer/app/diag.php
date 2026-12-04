@@ -14,6 +14,12 @@ function diag_error_log_path(): string { return dirname(__DIR__) . '/storage/php
 /** R97-265: max_execution_time, opcache and the secure flag of the session cookie as the WEB server has them. A run in the browser reads them and keeps them
  *  (setting diag_web); a run from the command line (the daily report of the clock job) shows the kept ones with their date, or says that none were kept yet —
  *  the values of the command line (0 s, off, off) said nothing about the portal. */
+/** R97-343: the first page of each day keeps the web-server values (called at the foot of every page), so the daily report no longer waits for somebody to open the
+ *  diagnostics in a browser. One setting written per day; on every other page one comparison of a date already in memory. */
+function diag_web_keep(): void {
+    if (PHP_SAPI === 'cli' || !function_exists('cp_setting')) return;
+    try { $k = json_decode((string) cp_setting('diag_web', ''), true); if (is_array($k) && ($k['at'] ?? '') === date('Y-m-d')) return; diag_web_values(); } catch (Throwable $e) {}
+}
 function diag_web_values(): array {
     static $W = null; if ($W !== null) return $W;
     if (PHP_SAPI !== 'cli') {
@@ -216,8 +222,8 @@ function dh_build(): array {
     $L[] = 'Golden A/S Customer Portal — daily health report'; $L[] = date('d/m/Y H:i') . ' ' . (function_exists('tz_abbr') ? tz_abbr() : '') . ' · v' . CP_VERSION . ' (' . CP_BUILD . ')'; $L[] = '';
     $L[] = 'SUMMARY'; $L[] = '  Checks: ' . count($res['rows']) . ' · failed: ' . $nF . ' · warnings: ' . $nW . ' · diagnostics run: ' . $res['ms'] . ' ms';
     // slow pages of the last 24 hours (the log keeps: time, page, ms, queries, db ms, user, slow statements — the user is left out of the e-mail)
-    $slow = []; foreach (dh_recent_lines($storage . '/slow-pages.log', '/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\t/') as $l) { $p = explode("\t", $l); if (count($p) >= 5) $slow[] = ['at' => $p[0], 'page' => $p[1], 'ms' => (int)$p[2], 'q' => (int)$p[3], 'db' => (int)$p[4]]; }
-    $by = []; foreach ($slow as $s) { $b = &$by[$s['page']]; $b = $b ?? ['n' => 0, 'max' => 0, 'sum' => 0]; $b['n']++; $b['max'] = max($b['max'], $s['ms']); $b['sum'] += $s['ms']; unset($b); } uasort($by, fn($a, $b) => $b['sum'] <=> $a['sum']);   // most total waiting time first
+    $slow = []; foreach (dh_recent_lines($storage . '/slow-pages.log', '/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\t/') as $l) { $p = explode("\t", $l); if (count($p) >= 5) $slow[] = ['at' => $p[0], 'page' => $p[1], 'ms' => (int)$p[2], 'q' => (int)$p[3], 'db' => (int)$p[4], 'rep' => (string)($p[8] ?? '')]; }
+    $by = []; foreach ($slow as $s) { $b = &$by[$s['page']]; $b = $b ?? ['n' => 0, 'max' => 0, 'sum' => 0, 'q' => 0, 'rep' => '']; $b['n']++; $b['max'] = max($b['max'], $s['ms']); $b['sum'] += $s['ms']; if ($s['q'] >= $b['q']) { $b['q'] = $s['q']; $b['rep'] = $s['rep']; }   /* R97-343: most statements of the page, and what repeated on that load */ unset($b); } uasort($by, fn($a, $b) => $b['sum'] <=> $a['sum']);   // most total waiting time first
     $L[] = '  Slow pages in the last 24 h (over 2 s or over 150 queries): ' . count($slow);
     // PHP errors of the last 24 hours, grouped by message
     $errs = dh_recent_lines(diag_error_log_path(), '/^\[(\d{1,2}-[A-Za-z]{3}-\d{4} \d\d:\d\d:\d\d)[^\]]*\]/'); $grp = []; $fatal = 0;
@@ -254,7 +260,7 @@ function dh_build(): array {
     if ($jobBad) { $L[] = 'BACKGROUND JOBS FAILING'; foreach ($jobBad as $k => $j) $L[] = '  ' . $k . ' · ' . ($j['err_at'] ?? '') . ' · ' . ($j['err'] ?? ''); $L[] = ''; }
     if ($exp) { $L[] = 'DATA EXPORTS (24 h) — time · who · what · rows · result'; foreach (array_slice($exp, -20) as $p) $L[] = '  ' . $p[0] . ' · ' . $p[2] . ' · ' . $p[3] . ' · ' . $p[4] . ' · ' . $p[5]; $L[] = ''; }
     if ($nF || $nW) { $L[] = 'NEEDS ATTENTION'; foreach ($res['rows'] as $r) if ($r['state'] !== 'ok') $L[] = '  [' . strtoupper($r['state']) . '] ' . $r['name'] . ': ' . mb_substr(str_replace("\n", ' | ', $r['detail']), 0, 400) . ($r['fix'] !== '' ? "\n      -> " . $r['fix'] : ''); $L[] = ''; }
-    if ($by) { $L[] = 'SLOW PAGES (24 h) — page · times · slowest · average'; foreach (array_slice($by, 0, 10, true) as $pg => $b) $L[] = '  ' . str_pad((string)$pg, 24) . str_pad((string)$b['n'], 6, ' ', STR_PAD_LEFT) . str_pad($b['max'] . ' ms', 11, ' ', STR_PAD_LEFT) . str_pad((int) round($b['sum'] / $b['n']) . ' ms', 11, ' ', STR_PAD_LEFT); $L[] = ''; }
+    if ($by) { $L[] = 'SLOW PAGES (24 h) — page · times · slowest · average · most statements · the statement repeated most on that load'; foreach (array_slice($by, 0, 10, true) as $pg => $b) $L[] = '  ' . str_pad((string)$pg, 24) . str_pad((string)$b['n'], 6, ' ', STR_PAD_LEFT) . str_pad($b['max'] . ' ms', 11, ' ', STR_PAD_LEFT) . str_pad((int) round($b['sum'] / $b['n']) . ' ms', 11, ' ', STR_PAD_LEFT) . str_pad($b['q'] . ' q', 9, ' ', STR_PAD_LEFT) . ($b['rep'] !== '' ? '   ' . mb_substr($b['rep'], 0, 170) : ''); $L[] = ''; }
     if ($grp) { $L[] = 'PHP LOG (24 h) — times · message'; foreach (array_slice($grp, 0, 12, true) as $m => $n) $L[] = '  ' . str_pad((string)$n, 5, ' ', STR_PAD_LEFT) . '  ' . $m; $L[] = ''; }
     $L[] = 'FULL DIAGNOSTICS'; $L[] = diag_text($res); $L[] = 'Details: Settings › System health (trend, slow pages, other servers, background jobs, slow statements, errors). Schedule and recipients: Settings › About / Versions › Diagnostics › Daily health report.';
     $state = $nF ? $nF . ' failed' : ($nW || $fatal ? ($nW + ($fatal ? 1 : 0)) . ' warning(s)' : 'all OK'); if ($newE) $state .= ' · ' . count($newE) . ' new error(s)';

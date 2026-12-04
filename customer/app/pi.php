@@ -313,8 +313,29 @@ function pi_notify(array $r, string $kind): void {
 function fs_totals(int $pid, ?int $sid = null): array {
     $z = ['offered' => 0.0, 'invoiced' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'n_pi' => 0, 'n_overdue' => 0, 'cur' => 'EUR'];
     if (!pi_has() || !fin_visible()) return $z;
+    if (!$sid && isset($GLOBALS['_fsp'][$pid])) return $GLOBALS['_fsp'][$pid];   // R97-343: read for the whole page by fs_totals_prime()
     if (function_exists('cache_remember')) return cache_remember('fs:' . cache_ver('fs') . ':' . $pid . ':' . (int)$sid, 180, fn() => fs_totals_build($pid, $sid, $z));   // R77-021
     return fs_totals_build($pid, $sid, $z);
+}
+/** R97-343: the totals of the projects of one page — what the cache still holds is taken from it, the rest is read in two statements (it was two per project)
+ *  and kept as fs_totals() keeps it. Same conditions and sums as fs_totals_build(), grouped by project. Only on a GET. */
+function fs_totals_prime(array $pids): void {
+    $pids = array_values(array_unique(array_filter(array_map('intval', $pids)))); if (!$pids || !pi_has() || !fin_visible() || !function_exists('cache_get') || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
+    $z = ['offered' => 0.0, 'invoiced' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'n_pi' => 0, 'n_overdue' => 0, 'cur' => 'EUR']; $miss = []; $ver = cache_ver('fs');
+    foreach ($pids as $i) { $v = cache_get('fs:' . $ver . ':' . $i . ':0'); if ($v !== null) $GLOBALS['_fsp'][$i] = $v; else $miss[] = $i; }
+    if (!$miss) return;
+    try {
+        $in = implode(',', $miss); $defs = of_status_defs(); $appr = array_keys(array_filter($defs, fn($d) => in_array($d['behaves'], ['approved', 'closed_won'], true))); if (!$appr) $appr = ['approved'];
+        $of = []; foreach (all("SELECT o.project_id, COALESCE(SUM(o.amount),0) a FROM offers o WHERE o.project_id IN ($in) AND o.status IN (" . implode(',', array_fill(0, count($appr), '?')) . ") AND (o.converted_to IS NULL) GROUP BY o.project_id", $appr) as $r) $of[(int)$r['project_id']] = (float)$r['a'];
+        $pr = []; foreach (all("SELECT pi.project_id, COUNT(*) n, COALESCE(SUM(CASE WHEN pi.kind IN ('invoice','credit') THEN pi.gross ELSE GREATEST(0, pi.gross - " . PI_INV_SQL . ") END),0) g, COALESCE(SUM(CASE WHEN pi.kind = 'credit' THEN " . PI_ADV_SQL . " ELSE LEAST(pi.gross, " . PI_ADV_SQL . ") END),0) paid,
+                     SUM(CASE WHEN pi.status IN ('issued','sent','partly_paid') AND pi.due_date < CURDATE() AND " . PI_OPEN_SQL . " > 0.005 THEN 1 ELSE 0 END) n_od,
+                     COALESCE(SUM(CASE WHEN pi.status IN ('issued','sent','partly_paid') AND pi.due_date < CURDATE() THEN GREATEST(0, " . PI_OPEN_SQL . ") ELSE 0 END),0) od,
+                     MAX(pi.currency) cur
+              FROM proformas pi WHERE pi.project_id IN ($in) AND pi.status IN ('issued','sent','partly_paid','paid') GROUP BY pi.project_id") as $r) $pr[(int)$r['project_id']] = $r;
+        foreach ($miss as $i) { $t = $z; $t['offered'] = $of[$i] ?? 0.0; $r = $pr[$i] ?? ['n' => 0, 'g' => 0, 'paid' => 0, 'n_od' => 0, 'od' => 0, 'cur' => null];
+            $t['invoiced'] = (float)$r['g']; $t['collected'] = (float)$r['paid']; $t['outstanding'] = max(0, (float)$r['g'] - (float)$r['paid']); $t['overdue'] = (float)$r['od']; $t['n_pi'] = (int)$r['n']; $t['n_overdue'] = (int)$r['n_od']; if ($r['cur']) $t['cur'] = $r['cur'];
+            $GLOBALS['_fsp'][$i] = $t; if (function_exists('cache_set')) cache_set('fs:' . $ver . ':' . $i . ':0', $t, 180); }
+    } catch (Throwable $e) {}   // a failure leaves every project to its own two statements
 }
 function fs_totals_build(int $pid, ?int $sid, array $z): array {
     $w = $sid ? 'o.subproject_id = ?' : 'o.project_id = ?'; $arg = [$sid ?: $pid];

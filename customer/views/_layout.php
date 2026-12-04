@@ -271,7 +271,7 @@ $wxL = []; foreach (['clear', 'partly', 'cloudy', 'fog', 'drizzle', 'rain', 'sno
 
 function layout_foot(): void { ?>
     <p class="buildtag"><?= e(CP_NAME) ?> · v<?= e(CP_VERSION) ?> · <?= e(CP_BUILD) ?><?php if (function_exists('lic') && ($LL = lic())): ?> · <?= e(t('lic.licensed_to', ['n' => $LL['licensee'] ?? ''])) ?> · S/N <?= e($LL['serial']) ?><?php endif; ?><?php if (function_exists('is_cp_admin') && is_cp_admin()): ?> · <a href="<?= url('admin_about') ?>"><?= tt('nav.about') ?></a><?php if (function_exists('db_stats')): $ds = db_stats(); ?> · <span class="hint" title="<?= e(t('perf.meter_tip')) ?>"><?= (int)$ds['queries'] ?> q · <?= (int)$ds['page_ms'] ?> ms</span><?php endif; ?><?php endif; ?></p>
-    <?php if (function_exists('db_meter_finish')) { db_meter_finish((string)($_GET['p'] ?? 'dashboard')); if (function_exists('hk_tick')) hk_tick(); } ?>
+    <?php if (function_exists('db_meter_finish')) { db_meter_finish((string)($_GET['p'] ?? 'dashboard')); if (function_exists('hk_tick')) hk_tick(); if (function_exists('diag_web_keep')) diag_web_keep();   /* R97-343 */ } ?>
   </main>
 </div>
 <script nonce="<?= csp_nonce() ?>" src="../assets/portal.js?v=<?= @filemtime(__DIR__ . '/../../assets/portal.js') ?: 1 ?>"></script>

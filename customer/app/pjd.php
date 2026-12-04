@@ -64,7 +64,7 @@ function ts_pd_waiting(array $t): bool { return ts_pd_has() && $t['status'] === 
 
 /* ---- overtime of In / Out ---- */
 function io_pd_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'io_overtime_pd'"); } catch (Throwable $e) { $h = false; } } return $h; }
-function io_ot_pd(int $uid, string $day): ?array { if (!io_pd_has()) return null; return one('SELECT * FROM io_overtime_pd WHERE user_id = ? AND day = ?', [$uid, $day]) ?: null; }
+function io_ot_pd(int $uid, string $day): ?array { if (!io_pd_has()) return null; $P = function_exists('io_primed') ? io_primed($uid, $day) : null; if ($P && ($P['pd'] ?? null) !== null) return $P['pd'][$uid][$day] ?? null;   /* R97-343: from the batch of the list */ return one('SELECT * FROM io_overtime_pd WHERE user_id = ? AND day = ?', [$uid, $day]) ?: null; }
 /** Must the Project Director agree before this overtime is accepted? */
 function io_ot_pd_needed(int $uid, string $day): bool { return io_pd_has() && pjd_step_for($uid) && !io_ot_pd($uid, $day); }
 function io_ot_pd_agree(int $uid, string $day, string $note): void {

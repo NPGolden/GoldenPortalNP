@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.303.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.303.2** (build 2026-12-04). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.303.2 | GAS-CP-R97-343 | 2026-12-04 | Corrections after the health report of 04/12/2026: In / Out — Overtime and Exceptions read their period once; Projects, Settings › Users ask the database far less; the daily report names the statement a slow page repeats, reads the web-server values by itself and shows the real build date | — |
 | 1.303.1 | GAS-CP-R97-342 | 2026-12-04 | Supplier statement in the layout of the customer statement; Payables — Open amounts: every supplier with an open amount, with PDF and Excel | — |
 | 1.303.0 | GAS-CP-R97-341 | 2026-12-04 | Accounting documents for acceptance by e-mail — statement of account, proforma, invoice, credit note, supplier statement; status, history, follow-up list; contact category Accounting department | `install/migrate_cp_r97_341_accounting_acceptance.sql` |
 | 1.302.3 | GAS-CP-R97-340 | 2026-12-03 | Statement of account — landscape, description of the works per line, running balance, headers repeated on every page, Page n of m; Excel with the same columns | — |

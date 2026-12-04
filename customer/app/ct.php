@@ -300,6 +300,8 @@ function ct_for_vessel(int $vid): array {
     static $memo = []; if (isset($memo[$vid])) return $memo[$vid];   // R97-147: projects of the same vessel on one page ask once
     return $memo[$vid] = all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id = ? AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name', [$vid]);
 }
+/** R97-343: name and customer of a vessel for the «e-mail all» link of the contacts block — one statement per vessel and page (it was two per block). */
+function ct_vessel_head(int $vid): array { static $m = []; return $m[$vid] ??= (one('SELECT name, customer_id FROM vessels WHERE id = ?', [$vid]) ?: ['name' => '', 'customer_id' => 0]); }
 /** Filtered, paged list. $f: q, customer, vessel, category, status, soon, page */
 function ct_list(array $f, int $per = 50): array {
     $w = []; $b = [];

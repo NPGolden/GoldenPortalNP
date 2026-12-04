@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'In / Out opens faster (v1.303.2): Overtime and Exceptions read the punches, the hours booked on timesheets and service reports, the overtime records and the agreements of the Project Director once for the whole period instead of once per person and day. Worked time, overtime, mismatches and the buttons are the same as before — the pages were compared with the previous version on the test bench for HR, a manager with his team and the Project Director. The Overtime tab of a full month went from 2 713 statements to 87. Settings › Users: the question «can this inactive account be deleted» is answered in one statement.',
       'Supplier statement and open amounts to suppliers (v1.303.1): a change for Accounting only. No change to HR pages or to personal data.',
       'Accounting documents for acceptance (v1.303.0): a change for Accounting only. No change to HR pages or to personal data.',
       'Statement of account (v1.302.3): a change of layout for Accounting and Sales only. Nothing changes in the HR pages.',

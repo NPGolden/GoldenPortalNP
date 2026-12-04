@@ -8,6 +8,10 @@
 declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/customer/app/version.php';
+// R97-343: the build date follows the release — it stayed on 2026-11-30 through sixty releases. A build date older than the newest patch, or a version that is not the newest patch, stops the build.
+$np = cp_patches()[0] ?? null;
+if (!$np || $np['version'] !== CP_VERSION) { fwrite(STDERR, "build-manifest: CP_VERSION " . CP_VERSION . " is not the newest entry of cp_patches() (" . ($np['version'] ?? '-') . ")\n"); exit(1); }
+if (CP_BUILD < $np['date']) { fwrite(STDERR, "build-manifest: CP_BUILD " . CP_BUILD . " is older than the newest patch (" . $np['date'] . ") - set CP_BUILD in customer/app/version.php\n"); exit(1); }
 $files = [];
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 foreach ($it as $f) {

@@ -178,7 +178,7 @@ function hr_targets_ai_suggest(string $scope, int $deptId, int $pid, int $year, 
 
 /* ------------------------------------------------------------------ R64-005 · delete a portal account that never did anything */
 /** Records that keep an account alive: [label => count]. Only an account with none can be deleted; otherwise deactivate. */
-function cu_account_refs(int $uid): array {
+function cu_account_refs(int $uid, bool $any = false): array {   // R97-343: $any — stop at the first reference found (the list of accounts only asks whether there is one)
     $checks = [
         'tickets' => 'SELECT COUNT(*) FROM tickets WHERE created_by = ? OR assigned_to = ?', 'ticket comments' => 'SELECT COUNT(*) FROM ticket_comments WHERE user_id = ? OR 0 = ?',
         'timesheets' => 'SELECT COUNT(*) FROM timesheets WHERE user_id = ? OR 0 = ?', 'planning' => 'SELECT COUNT(*) FROM plan_entries WHERE user_id = ? OR created_by = ?',
@@ -192,7 +192,8 @@ function cu_account_refs(int $uid): array {
         'community' => 'SELECT COUNT(*) FROM soc_posts WHERE user_id = ? OR 0 = ?', 'kudos' => 'SELECT COUNT(*) FROM soc_kudos WHERE from_user_id = ? OR to_user_id = ?',
         'sign-ins' => "SELECT COUNT(*) FROM login_log WHERE user_id = ? AND outcome = 'success' AND 0 = ?",
     ];
-    $out = []; foreach ($checks as $k => $sql) { try { $n = (int) scalar($sql, [$uid, $uid]); if ($n) $out[$k] = $n; } catch (Throwable $e) {} }
+    if ($any) { try { $parts = []; $b = []; foreach ($checks as $sql) { $parts[] = '(' . $sql . ')'; array_push($b, $uid, $uid); } $n = (int) scalar('SELECT ' . implode(' + ', $parts), $b); return $n ? ['references' => $n] : []; } catch (Throwable $e) {} }   // one statement for «is there any»; a table that is missing sends it to the single counts below
+    $out = []; foreach ($checks as $k => $sql) { try { $n = (int) scalar($sql, [$uid, $uid]); if ($n) { $out[$k] = $n; if ($any) break; } } catch (Throwable $e) {} }
     return $out;
 }
 /** Delete an account that has no history at all (created by mistake); everything else is deactivated, never deleted. */

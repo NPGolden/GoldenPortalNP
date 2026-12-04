@@ -57,8 +57,9 @@ function vm_find(string $name, ?string $imo = null, ?int $customerId = null): ?i
     if ($imo !== '' && preg_match('~^\d{7}$~', $imo)) { $id = scalar('SELECT id FROM vessels WHERE imo = ? ORDER BY merged_into IS NULL DESC, is_active DESC, id LIMIT 1', [$imo]); if ($id) return vm_resolve((int)$id); }
     $k = vm_norm($name);
     if ($k === '') return null;
-    if (vm_has()) { $id = scalar('SELECT vessel_id FROM vessel_aliases WHERE alias_norm = ? LIMIT 1', [$k]); if ($id) return vm_resolve((int)$id); }
-    $rows = all('SELECT id, name, customer_id, is_active, imo' . (vm_has() ? ', merged_into' : ', NULL AS merged_into') . ' FROM vessels');
+    static $vAll = null, $vAl = null; $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
+    if (vm_has()) { if ($get) { if ($vAl === null) { $vAl = []; foreach (all('SELECT alias_norm, vessel_id FROM vessel_aliases') as $a) $vAl[strtoupper(trim((string)$a['alias_norm']))] = (int)$a['vessel_id']; } $id = $vAl[$k] ?? 0; }   /* R97-343: the aliases once per page (alias_norm is unique) */ else $id = scalar('SELECT vessel_id FROM vessel_aliases WHERE alias_norm = ? LIMIT 1', [$k]); if ($id) return vm_resolve((int)$id); }   // R97-343: a page that asks for several names (projects without a vessel) reads the vessels once; an import or any other POST reads them every time, as before
+    $rows = $get && $vAll !== null ? $vAll : all('SELECT id, name, customer_id, is_active, imo' . (vm_has() ? ', merged_into' : ', NULL AS merged_into') . ' FROM vessels'); if ($get) $vAll = $rows;
     $hits = [];
     foreach ($rows as $r) if (vm_norm($r['name']) === $k) $hits[] = $r;
     if (!$hits) {   // the bracketed former name of a registered vessel

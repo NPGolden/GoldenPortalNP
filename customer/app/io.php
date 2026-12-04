@@ -140,7 +140,8 @@ function io_ot_can_settle(): bool { return is_staff() && function_exists('hr_can
 function io_ot_projects(): array { static $c = null; if ($c === null) { try { $c = all("SELECT id, project_code, name FROM projects WHERE status <> 'completed' ORDER BY project_code DESC LIMIT 800"); } catch (Throwable $e) { $c = []; } } return $c; }
 /** The project the person already booked that day on a timesheet (most hours first), or null. */
 function io_ot_ts_project(int $uid, string $day): ?array {
-    try { return one('SELECT t.project_id, MAX(l.subproject_id) AS subproject_id, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ? AND t.status <> "rejected" AND t.project_id IS NOT NULL AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL) GROUP BY t.project_id ORDER BY h DESC LIMIT 1', [$uid, $day]) ?: null; } catch (Throwable $e) { return null; }
+    $P = function_exists('io_primed') ? io_primed($uid, $day) : null; if ($P && ($P['tsp'] ?? null) !== null) return $P['tsp'][$uid][$day] ?? null;   // R97-343: from the batch of the list
+    try { return one('SELECT t.project_id, MAX(l.subproject_id) AS subproject_id, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ? AND t.status <> "rejected" AND t.project_id IS NOT NULL AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL) GROUP BY t.project_id ORDER BY h DESC, t.project_id LIMIT 1', [$uid, $day]) ?: null; } catch (Throwable $e) { return null; }   // R97-343: equal hours on two projects — the lower id, the same on the list and on the decision
 }
 /** An overtime timesheet of one line, submitted for approval to the project manager (else to the person's own approver). Returns its id. */
 function io_ot_make_timesheet(int $uid, string $day, int $minutes, int $pid, ?int $sid, bool $workday, string $by): int {
@@ -256,14 +257,35 @@ function io_entries(array $f, int $limit = 400): array {
 }
 /** Hours booked by the person for a day: timesheet (all, and overtime + holiday) and service reports (working time). */
 function io_booked(int $uid, string $day): array {
-    $ts = ['all' => null, 'ot' => 0.0]; $fsr = null;
-    try { foreach (all('SELECT l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ?' . (function_exists('io_ot2_has') && io_ot2_has() ? ' AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL)' : '') . ' GROUP BY l.hour_type', [$uid, $day]) as $r)   /* R97-319: the overtime timesheet made from In / Out is not a second declaration of the day */ { $ts['all'] = ($ts['all'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $ts['ot'] += (float)$r['h']; } } catch (Throwable $e) {}
-    try { $v = scalar("SELECT SUM(l.hours) FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.created_by = ? AND r.report_date = ? AND l.time_type = 'WT'", [$uid, $day]); $fsr = $v === null ? null : (float)$v; } catch (Throwable $e) {}
+    $ts = ['all' => null, 'ot' => 0.0]; $fsr = null; $P = io_primed($uid, $day);   // R97-343: a list reads its period once (io_prime)
+    if ($P && $P['ts'] !== null) { foreach ($P['ts'][$uid][$day] ?? [] as $r) { $ts['all'] = ($ts['all'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $ts['ot'] += (float)$r['h']; } }
+    else { try { foreach (all('SELECT l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ?' . (function_exists('io_ot2_has') && io_ot2_has() ? ' AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL)' : '') . ' GROUP BY l.hour_type', [$uid, $day]) as $r)   /* R97-319: the overtime timesheet made from In / Out is not a second declaration of the day */ { $ts['all'] = ($ts['all'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $ts['ot'] += (float)$r['h']; } } catch (Throwable $e) {} }
+    if ($P && $P['fsr'] !== null) { $v = $P['fsr'][$uid][$day] ?? null; $fsr = $v === null ? null : (float)$v; }
+    else { try { $v = scalar("SELECT SUM(l.hours) FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.created_by = ? AND r.report_date = ? AND l.time_type = 'WT'", [$uid, $day]); $fsr = $v === null ? null : (float)$v; } catch (Throwable $e) {} }
     return ['ts' => $ts['all'], 'ts_ot' => $ts['ot'], 'fsr' => $fsr];
 }
+/** R97-343: what io_day() and io_booked() need for a period, read once per part instead of once per person and day — punches ('rows'), hours on timesheets ('ts'),
+ *  working time on service reports ('fsr'), the overtime records ('ot') and the agreements of the Project Director ('pd'). Only on a GET (a list); a part that could not be read is left to the single statements.
+ *  $users null = everybody. The same statements as the single ones, with the person and the day in the grouping. */
+function io_prime(string $from, string $to, ?array $users = null, array $parts = ['rows', 'ts', 'fsr', 'ot', 'pd', 'tsp']): void {
+    if (!io_has() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || $to < $from) return;
+    $ids = $users === null ? null : array_values(array_unique(array_filter(array_map('intval', $users)))); if ($ids !== null && !$ids) return;
+    $in = fn(string $col) => $ids === null ? '' : " AND $col IN (" . implode(',', $ids) . ')';
+    $P = ['from' => $from, 'to' => $to, 'users' => $ids === null ? null : array_fill_keys($ids, true), 'rows' => null, 'ts' => null, 'fsr' => null, 'ot' => null, 'pd' => null, 'tsp' => null];
+    if (in_array('rows', $parts, true)) { try { $x = []; foreach (all('SELECT * FROM io_entries WHERE local_day BETWEEN ? AND ?' . $in('user_id') . ' ORDER BY at_utc, id', [$from, $to]) as $r) $x[(int)$r['user_id']][(string)$r['local_day']][] = $r; $P['rows'] = $x; } catch (Throwable $e) {} }
+    if (in_array('ts', $parts, true)) { try { $x = []; foreach (all('SELECT t.user_id, l.work_date, l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE l.work_date BETWEEN ? AND ?' . $in('t.user_id') . (function_exists('io_ot2_has') && io_ot2_has() ? ' AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL)' : '') . ' GROUP BY t.user_id, l.work_date, l.hour_type ORDER BY t.user_id, l.work_date, l.hour_type', [$from, $to]) as $r) $x[(int)$r['user_id']][(string)$r['work_date']][] = $r; $P['ts'] = $x; } catch (Throwable $e) {} }
+    if (in_array('fsr', $parts, true)) { try { $x = []; foreach (all("SELECT r.created_by, r.report_date, SUM(l.hours) h FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.report_date BETWEEN ? AND ?" . $in('r.created_by') . " AND l.time_type = 'WT' GROUP BY r.created_by, r.report_date", [$from, $to]) as $r) $x[(int)$r['created_by']][(string)$r['report_date']] = $r['h']; $P['fsr'] = $x; } catch (Throwable $e) {} }
+    if (in_array('ot', $parts, true)) { try { $x = []; foreach (all('SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.day BETWEEN ? AND ?' . $in('o.user_id'), [$from, $to]) as $r) $x[(int)$r['user_id']][(string)$r['day']] = $r; $P['ot'] = $x; } catch (Throwable $e) {} }
+    if (in_array('pd', $parts, true) && function_exists('io_pd_has') && io_pd_has()) { try { $x = []; foreach (all('SELECT * FROM io_overtime_pd WHERE day BETWEEN ? AND ?' . $in('user_id'), [$from, $to]) as $r) $x[(int)$r['user_id']][(string)$r['day']] = $r; $P['pd'] = $x; } catch (Throwable $e) {} }   // agreement of the Project Director (R97-337)
+    if (in_array('tsp', $parts, true) && function_exists('io_ot2_has') && io_ot2_has()) { try { $x = []; foreach (all('SELECT t.user_id, l.work_date, t.project_id, MAX(l.subproject_id) AS subproject_id, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE l.work_date BETWEEN ? AND ?' . $in('t.user_id') . ' AND t.status <> "rejected" AND t.project_id IS NOT NULL AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL) GROUP BY t.user_id, l.work_date, t.project_id ORDER BY h DESC, t.project_id', [$from, $to]) as $r) { $u_ = (int)$r['user_id']; $d_ = (string)$r['work_date']; if (!isset($x[$u_][$d_])) $x[$u_][$d_] = ['project_id' => $r['project_id'], 'subproject_id' => $r['subproject_id'], 'h' => $r['h']]; } $P['tsp'] = $x; } catch (Throwable $e) {} }   // the project booked that day (io_ot_ts_project): most hours first
+    $GLOBALS['_iop'] = $P;
+}
+/** The batch of io_prime() when it covers this person and day, else null. */
+function io_primed(int $uid, string $day): ?array { $P = $GLOBALS['_iop'] ?? null; return $P && $day >= $P['from'] && $day <= $P['to'] && ($P['users'] === null || isset($P['users'][$uid])) ? $P : null; }
 /** One day of one person: punches, worked minutes (pairs In → Out, rejected punches left out), schedule, overtime and the cross-check. */
 function io_day(int $uid, string $day, ?array $rows = null): array {
-    $rows = $rows ?? all("SELECT * FROM io_entries WHERE user_id = ? AND local_day = ? ORDER BY at_utc, id", [$uid, $day]);
+    $P = io_primed($uid, $day);   // R97-343
+    $rows = $rows ?? ($P && $P['rows'] !== null ? ($P['rows'][$uid][$day] ?? []) : all("SELECT * FROM io_entries WHERE user_id = ? AND local_day = ? ORDER BY at_utc, id", [$uid, $day]));
     $worked = 0; $open = null; $first = null; $last = null; $exc = 0; $pend = 0;
     foreach ($rows as $r) {
         if ($r['status'] === 'pending') $pend++; if ($r['status'] === 'rejected') continue;
@@ -279,14 +301,16 @@ function io_day(int $uid, string $day, ?array $rows = null): array {
     $bk = io_booked($uid, $day); $mm = [];
     if ($bk['ts'] !== null && abs($bk['ts'] * 60 - $net) > io_diff_min()) $mm[] = 'ts';
     if ($bk['fsr'] !== null && $bk['fsr'] * 60 - $net > io_diff_min()) $mm[] = 'fsr';   // more working time on service reports than the presence shows
-    $otd = io_has() ? one('SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.user_id = ? AND o.day = ?', [$uid, $day]) : null;
+    $otd = !io_has() ? null : ($P && $P['ot'] !== null ? ($P['ot'][$uid][$day] ?? null) : one('SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.user_id = ? AND o.day = ?', [$uid, $day]));
     return ['day' => $day, 'rows' => $rows, 'first' => $first, 'last' => $last, 'open' => $open !== null, 'worked_min' => $min, 'net_min' => $net, 'sched_min' => $sched, 'workday' => (bool)$d['workday'], 'ot_min' => $ot, 'ot' => $otd, 'booked' => $bk, 'mismatch' => $mm, 'exceptions' => $exc, 'pending' => $pend];
 }
 /** Days with overtime in a period, newest first: [uid, name, day, summary]. */
 function io_overtime_days(string $from, string $to, ?array $users = null): array {
     if (!io_has()) return []; if ($users !== null && !$users) return [];
     $w = $users === null ? '' : ' AND user_id IN (' . implode(',', array_map('intval', $users)) . ')'; $out = []; $names = io_staff();
-    foreach (all("SELECT DISTINCT user_id, local_day FROM io_entries WHERE local_day BETWEEN ? AND ?$w ORDER BY local_day DESC, user_id LIMIT 1500", [$from, $to]) as $r) {
+    $pd = all("SELECT DISTINCT user_id, local_day FROM io_entries WHERE local_day BETWEEN ? AND ?$w ORDER BY local_day DESC, user_id LIMIT 1500", [$from, $to]);
+    if ($pd) { $dd = array_map('strval', array_column($pd, 'local_day')); io_prime(min($dd), max($dd), $users); }   // R97-343: the days of the list read once — it was four statements per person and day
+    foreach ($pd as $r) {
         $s = io_day((int)$r['user_id'], (string)$r['local_day']); if ($s['ot_min'] <= 0 && !$s['ot'] && !$s['mismatch']) continue;
         $out[] = ['uid' => (int)$r['user_id'], 'name' => $names[(int)$r['user_id']] ?? ('#' . $r['user_id']), 'day' => (string)$r['local_day'], 's' => $s];
     }
