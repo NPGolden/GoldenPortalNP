@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.306.0';
+const CP_VERSION = '1.307.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-347', 'version' => '1.307.0', 'date' => '2026-12-04', 'title' => 'Documents sent for acceptance by e-mail: further recipients (CC) receive a copy of the document for information, without the personal link', 'db' => 'install/migrate_cp_r97_347_acceptance_copy_recipients.sql', 'check' => 'r9bc'],
         ['ref' => 'GAS-CP-R97-346', 'version' => '1.306.0', 'date' => '2026-12-04', 'title' => 'Health and safety incidents reported to the customer by e-mail with acknowledgement through the link; ISO 27001 incidents: time, several categories, impact, actions, origin, residual risk, link to a risk', 'db' => 'install/migrate_cp_r97_346_hs_incident_reports_to_customer.sql', 'check' => 'r9bb'],
         ['ref' => 'GAS-CP-R97-345', 'version' => '1.305.1', 'date' => '2026-12-04', 'title' => 'Purchase orders: the step Delivered takes its date from the goods receipt automatically; received orders show the day they came in the list', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-344', 'version' => '1.305.0', 'date' => '2026-12-04', 'title' => 'Project dashboard per main project: board of sub-projects by subject with links to the filtered lists, delivery and forecast dates, foreseen delays', 'db' => 'install/migrate_cp_r97_344_project_dashboard.sql', 'check' => 'r9ba'],
@@ -837,6 +838,7 @@ function cp_migration_state(): array {
         'r9az' => $has("SHOW TABLES LIKE 'po_rfq_reads'"),   // R97-343
         'r9ba' => $has("SHOW TABLES LIKE 'pj_forecast'"),   // R97-344
         'r9bb' => $has("SHOW TABLES LIKE 'hsr_docs'"),   // R97-346
+        'r9bc' => $has("SHOW TABLES LIKE 'doc_link_cc'"),   // R97-347
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

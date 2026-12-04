@@ -173,8 +173,10 @@ function hsr_send_from_post(): array {
     $to = []; foreach ((array)($_POST['to'] ?? []) as $e) { $e = strtolower(trim((string)$e)); if (isset($names[$e])) $to[$e] = $names[$e]; }   // ticked addresses must be of the list
     $x = strtolower(trim((string)($_POST['email'] ?? ''))); if ($x !== '') { if (!filter_var($x, FILTER_VALIDATE_EMAIL)) throw new RuntimeException(t('dl.bad_email')); $to[$x] = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 120); }
     if (!$to) throw new RuntimeException(t('acd.e_to')); if (count($to) > 8) throw new RuntimeException(t('acd.e_many'));
+    $cc = function_exists('dl_cc_parse') ? dl_cc_parse((string)($_POST['cc'] ?? ''), array_keys($to)) : []; $ccLink = 0;   // R97-347: copies for information, sent once with the first link that leaves
     $ok = []; $no = [];
-    foreach ($to as $e => $n) { try { dl_create('hsr', $id, $e, (string)$n); $ok[] = $e; } catch (RuntimeException $ex) { $no[] = $e . ': ' . $ex->getMessage(); } }
+    foreach ($to as $e => $n) { try { [$lid_] = dl_create('hsr', $id, $e, (string)$n); $ok[] = $e; if (!$ccLink) $ccLink = (int)$lid_; } catch (RuntimeException $ex) { $no[] = $e . ': ' . $ex->getMessage(); } }
+    if ($ccLink && $cc) dl_cc_from_post($ccLink, 'hsr', $id, $cc);
     return [$id, $ok, $no];
 }
 

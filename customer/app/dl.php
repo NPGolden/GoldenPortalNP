@@ -202,6 +202,39 @@ function dl_expiry_tell(): int {
 }
 
 /** Send a document for acceptance. Returns [link id, token] — the token is never stored and is not shown to staff. */
+/* ---- R97-347: further recipients (CC) — a copy of the document for information, without the personal link ---- */
+const DL_CC_MAX = 8;
+function dl_cc_has(): bool { static $h = null; if ($h === null) { try { $h = dl_has() && (bool) scalar("SHOW TABLES LIKE 'doc_link_cc'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** "a@b, c@d; e@f" → valid, unique addresses other than the recipient; a wrong address or too many stop the sending before anything leaves. */
+function dl_cc_parse(string $s, array $notThese = []): array {
+    $out = []; $skip = array_map(fn($e) => strtolower(trim((string)$e)), $notThese);
+    foreach (preg_split('/[\s,;]+/', trim($s), -1, PREG_SPLIT_NO_EMPTY) as $e) { $e = strtolower(trim($e, " \t<>\"'")); if ($e === '') continue; if (!filter_var($e, FILTER_VALIDATE_EMAIL) || strlen($e) > 190) throw new RuntimeException(t('dl.e_cc', ['e' => mb_substr($e, 0, 60)])); if (!in_array($e, $skip, true)) $out[$e] = 1; }
+    if (count($out) > DL_CC_MAX) throw new RuntimeException(t('dl.e_cc_many', ['n' => DL_CC_MAX]));
+    return array_keys($out);
+}
+/** Mails the copy to each address and keeps it with the link. Returns [sent, failed]. Never throws: the link itself has already gone. */
+function dl_cc_send(int $linkId, array $I, array $cc): array {
+    $ok = []; $no = []; if (!$cc || !dl_cc_has()) return [$ok, $no];
+    $L = one('SELECT * FROM doc_links WHERE id = ?', [$linkId]); if (!$L || $L['doc'] === 'rcoffer') return [$ok, $no];   // an employment offer goes to the candidate only
+    $u = current_user(); $lg = (string)$L['lang']; $atts = []; try { $atts = dl_doc_att($I, $lg); } catch (Throwable $e) { $atts = []; }
+    $v = ['t' => (string)$L['doc_title'], 'no' => (string)$L['doc_no'], 'u' => (string)$L['created_name'], 'to' => trim((string)($L['name'] ?: '') . ' <' . (string)$L['email'] . '>')];
+    $reply = (string) scalar('SELECT email FROM customer_users WHERE id = ?', [(int)$L['created_by']]);
+    $body = t_in('dl.m_hello0', $lg, $v) . "\n\n" . t_in('dl.m_cc_b', $lg, $v) . ($atts ? '' : "\n\n" . t_in('dl.m_cc_noatt', $lg, $v)) . "\n\n" . t_in('dl.m_sign', $lg, $v);
+    foreach ($cc as $e) {
+        $sent = dl_mail($e, t_in('dl.m_cc_s', $lg, $v), $body, $reply ?: null, $atts);
+        try { q('INSERT INTO doc_link_cc (link_id, doc, doc_id, email, ok, note, created_by, created_name) VALUES (?,?,?,?,?,?,?,?)', [$linkId, (string)$L['doc'], (int)$L['doc_id'], $e, $sent ? 1 : 0, $sent ? null : mb_substr(dl_mail_reason(), 0, 200), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')]); } catch (Throwable $ex) { error_log('[dl] cc: ' . $ex->getMessage()); }
+        if ($sent) $ok[] = $e; else $no[] = $e;
+    }
+    return [$ok, $no];
+}
+/** The copies of the links of a document: [link id => [['email','ok','created_at'], …]]. */
+function dl_cc_of(string $doc, int $id): array { $o = []; if (dl_cc_has()) foreach (all('SELECT link_id, email, ok, created_at FROM doc_link_cc WHERE doc = ? AND doc_id = ? ORDER BY id', [$doc, $id]) as $r) $o[(int)$r['link_id']][] = $r; return $o; }
+/** After a form that sent links: tells the sender which copies left. $linkId = the link the copies accompany. */
+function dl_cc_from_post(int $linkId, string $doc, int $id, array $cc): void {
+    if (!$cc) return; $I = dl_info($doc, $id); if (!$I) return; [$ok, $no] = dl_cc_send($linkId, $I, $cc);
+    if ($ok) flash('good', t('dl.cc_sent', ['e' => implode(', ', $ok)])); if ($no) flash('bad', t('dl.cc_failed', ['e' => implode(', ', $no)]));
+}
+
 function dl_create(string $doc, int $id, string $email, string $name, bool $send = true): array {
     $u = dl_staff(); if (!dl_has()) throw new RuntimeException(t('dl.not_ready'));
     $I = dl_info($doc, $id); if (!$I) throw new RuntimeException(t('err.notfound')); if (!$I['open']) throw new RuntimeException(t('dl.not_open'));
@@ -357,7 +390,8 @@ function dl_handle_action(string $action): bool {
     if (($doc === 'acd' && !(function_exists('acd_can') && acd_can())) || ($doc === 'hsr' && !(function_exists('hsr_can_doc') && hsr_can_doc($I['d'])))) throw new RuntimeException(t('err.noaccess'));   // R97-346: a link for an accounting document or an incident report is sent or cancelled only by those who may open it
     $page = ['fsr' => 'fsr', 'fc' => 'fc', 'offer' => 'offer', 'oa' => 'approval', 'rcoffer' => 'rcr_application', 'dn' => 'delivery_note', 'acd' => 'acd_doc', 'hsr' => 'hsr_doc'][$doc]; $backId = $doc === 'rcoffer' ? (int)$I['r']['application_id'] : $id;
     try {
-        if ($action === 'dl_send') { dl_create($doc, $id, (string)($_POST['email'] ?? ''), (string)($_POST['name'] ?? '')); flash('good', t('dl.sent', ['e' => strtolower(trim((string)$_POST['email']))])); }
+        if ($action === 'dl_send') { $cc = $doc === 'rcoffer' ? [] : dl_cc_parse((string)($_POST['cc'] ?? ''), [(string)($_POST['email'] ?? '')]);   // R97-347: a wrong copy address stops the sending before the link leaves
+            [$lid] = dl_create($doc, $id, (string)($_POST['email'] ?? ''), (string)($_POST['name'] ?? '')); flash('good', t('dl.sent', ['e' => strtolower(trim((string)$_POST['email']))])); dl_cc_from_post((int)$lid, $doc, $id, $cc); }
         else { dl_cancel((int)($_POST['link'] ?? 0)); flash('good', t('dl.cancelled')); }
     } catch (RuntimeException $e) { flash('bad', $e->getMessage()); }
     redirect($page, ['id' => $backId, '_r' => uniqid()], '#dl');

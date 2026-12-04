@@ -5801,3 +5801,25 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: (1) the same server check of `dl_handle_action` per document kind for offers, service reports and approvals; (2) a rule in the QHSE procedure for who approves a report before it leaves (four eyes) — the portal can hold it as a second step if wanted.
 
+## §625 Copy recipients (CC) of documents sent for acceptance by e-mail (GAS-CP-R97-347, v1.307.0)
+
+**Requested.** Acceptance e-mails for offers, service reports, work forecasts, weekly reports, purchase orders and requisitions should also have CC for additional recipients who receive a carbon copy of the document.
+
+**What exists and what was added.** Two ways send a document. (1) The card «E-mail» (`app/em.php`: offers, weekly reports, work forecasts, service and installation reports, purchase orders and the requests for quotation made from requisitions, proforma invoices, statements, delivery notes) already had a CC field — its addresses receive the same message and attachments. (2) The card «Acceptance by e-mail» (`app/dl.php`: offers, service reports, function checks, owner approvals, delivery notes, accounting documents, incident reports) had none: added here.
+
+**Database.** `migrate_cp_r97_347_acceptance_copy_recipients.sql` (key r9bc): `doc_link_cc` (link, document, address, sent or not with the reason, who, when).
+
+**Code.**
+- `app/dl.php`: `DL_CC_MAX = 8`, `dl_cc_has()`, `dl_cc_parse()` (comma / semicolon / space separated; valid, unique, not the recipient; a wrong address or more than eight throws before anything is sent), `dl_cc_send()` (one message per address through `dl_mail()` with `dl_doc_att()`, text `dl.m_cc_b`, reply-to the sender; never throws; not for `rcoffer`), `dl_cc_of()`, `dl_cc_from_post()`; `dl_handle_action` reads `cc`.
+- `app/acd.php`, `app/hsr.php`: the sending forms read `cc`; the copies go once, with the first link that leaves.
+- `views/_dl_card.php`: field «Copy to (CC)» (not for the employment offer), the copies under each link; `views/acd_doc.php`, `views/hsr_doc.php`: the same field.
+- 12 texts `dl.*`, English / Greek / Italian (bg, uk, ka hold the English text).
+
+**Why a separate message and not a real CC header.** The acceptance message carries a personal link; a copy of that message would hand the link to a third person. The copy therefore carries the document and names the recipient, nothing else.
+
+**Tests (bench, invented data).** Parsing: mixed separators, capitals, duplicates, the recipient left out; a wrong address refused; line breaks with a header refused; nine addresses refused. A link made without mail and two copies recorded with it (the bench has no mail server: recorded as not sent) and shown on the card; offer, service report and incident report pages show the field without warnings.
+
+**Not done.** No real mail left on the bench. Copy recipients do not receive the reminders or the result of the decision. Work forecasts, weekly reports, purchase orders and requisitions are not documents with acceptance by link — they are mailed with the «E-mail» card, which has CC; acceptance by link for them is a further step if wanted. No choice list of contacts for the copy field (typed addresses).
+
+**Security.** See the IT handbook entry. Proposed: (1) tell the copy recipients the result of the decision, as an option per sending; (2) limit copy addresses to the contacts of the customer and to staff for chosen document kinds (accounting documents, incident reports).
+
