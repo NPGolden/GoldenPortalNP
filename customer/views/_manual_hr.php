@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Requisitions and quotations (v1.304.0): a change for Procurement and for the people who raise requisitions. No change to HR pages or to personal data.',
       'Supplier statement and open amounts to suppliers (v1.303.1): a change for Accounting only. No change to HR pages or to personal data.',
       'Accounting documents for acceptance (v1.303.0): a change for Accounting only. No change to HR pages or to personal data.',
       'Statement of account (v1.302.3): a change of layout for Accounting and Sales only. Nothing changes in the HR pages.',

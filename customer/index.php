@@ -88,6 +88,8 @@ require __DIR__ . '/app/eqs.php';   // R97-311 equipment: service agreements, vi
 require __DIR__ . '/app/itk.php';
 require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step of the approvals
 require __DIR__ . '/app/acd.php';    // R97-341: accounting documents for acceptance by e-mail
+require __DIR__ . '/app/prf.php';    // R97-343: where a requisition stands; quotations asked from it; follow-up of the suppliers asked
+require __DIR__ . '/app/rqr.php';    // R97-343: the quotation of a supplier read from his document (Excel, PDF, scan) into the RFQ
 require __DIR__ . '/app/supn.php';   // R97-334: Suppliers – Notes (Purchasing only)   // R97-328 IT tickets of the personnel, IT department scope
 require __DIR__ . '/app/isd.php';   // R97-325 ISO 27001 incidents sent to users / departments, answers within the incident, several owners
 require __DIR__ . '/app/hro.php';   // R97-321 HR: onboarding / leaving checklist across departments

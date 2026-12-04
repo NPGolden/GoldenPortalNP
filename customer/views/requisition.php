@@ -29,6 +29,9 @@ layout_head(($r ? $r['pr_no'] : t('prq.new')) . ' · ' . t('prq.title'), 'requis
   </div>
 </div>
 
+<?php $prfOn = $r && function_exists('prf_has') && prf_has() && function_exists('hrf_html'); $prfX = $prfOn ? prf_flow($r) : null; if ($prfX): /* R97-343: where this requisition stands */ ?>
+<div class="card card--tight" id="prf-flow" style="margin-bottom:12px;"><?= hrf_html($prfX['steps']) ?></div>
+<?php endif; ?>
 <?php if ($r && $priced): ?>
 <div class="kpi kpi--4" style="margin-bottom:10px;">
   <div class="stat gold"><b><?= e($m($est)) ?></b><?= tt('prq.estimate') ?><span class="s"><?= tt('prq.estimate_hint') ?></span></div>
@@ -197,6 +200,39 @@ layout_head(($r ? $r['pr_no'] : t('prq.new')) . ' · ' . t('prq.title'), 'requis
   </script>
   <?php endif; ?>
 </div>
+
+<?php if ($prfOn && function_exists('po_can') && po_can()): $PD = prf_docs($id); $poAdm = po_admin(); $openL = $r['status'] === 'approved' ? prf_open_lines($id) : []; $canAsk = $poAdm && $openL && function_exists('rfo_has') && rfo_has(); if ($PD['rfq'] || $PD['po'] || $canAsk): $today = date('Y-m-d'); ?>
+<div class="card" id="prf">
+  <h2>📨 <?= tt('prf.docs') ?></h2><p class="hint"><?= tt('prf.docs_hint') ?></p>
+  <?php if ($PD['rfq']): ?>
+  <table class="tbl tbl--wrap"><thead><tr><th><?= tt('po.rfq_one') ?></th><th><?= tt('po.supplier') ?></th><th><?= tt('prq.status') ?></th><th><?= tt('po.sent') ?></th><th><?= tt('prf.c_due') ?></th><th class="num"><?= tt('prf.c_wait') ?></th><?php if ($priced): ?><th class="num"><?= tt('rfo.quote_total') ?></th><?php endif; ?></tr></thead><tbody>
+  <?php foreach ($PD['rfq'] as $q): $ss = $q['sups'] ?: [['supplier' => $q['supplier'], 'status' => 'invited', 'sent_at' => $q['sent_at'], 'n_quoted' => 0, 'quote_total' => 0, 'currency' => $q['currency'], 'id' => 0]]; foreach ($ss as $i => $s): $due = $s['status'] === 'sent' ? prf_reply_due($s) : null; $lt = $due && $due < $today && in_array($q['status'], ['sent', 'quoted'], true); $w = $s['status'] === 'sent' && !empty($s['sent_at']) ? (int) floor((strtotime($today) - strtotime(substr((string)$s['sent_at'], 0, 10))) / 86400) : null; ?>
+    <tr><td><?php if (!$i): ?><a href="<?= url('purchase_order', ['id' => (int)$q['id']]) ?>#rfo" style="font-family:var(--mono);"><?= e($q['po_no']) ?></a> <?= po_pill($q['status']) ?><?php endif; ?></td>
+      <td><a href="<?= url('purchase_order', ['id' => (int)$q['id'], 'sup' => (int)$s['id']]) ?>#quote"><?= e($s['supplier']) ?></a></td><td><?= rfo_pill($s['status']) ?><?= (int)($s['reminders'] ?? 0) ? ' <small class="hint">🔔 ' . (int)$s['reminders'] . '</small>' : '' ?></td>
+      <td class="hint"><?= !empty($s['sent_at']) ? e(fmt_date(substr((string)$s['sent_at'], 0, 10))) : '—' ?></td><td<?= $lt ? ' style="color:var(--red);font-weight:600;"' : '' ?>><?= $due ? e(fmt_date($due)) : '—' ?></td><td class="num"<?= $lt ? ' style="color:var(--red);"' : '' ?>><?= $w !== null ? $w : '—' ?></td>
+      <?php if ($priced): ?><td class="num"><?= (int)($s['n_quoted'] ?? 0) > 0 ? '<b>' . e(po_money((float)$s['quote_total'], ($s['currency'] ?? '') ?: $q['currency'])) . '</b>' : '—' ?></td><?php endif; ?></tr>
+  <?php endforeach; endforeach; ?>
+  </tbody></table>
+  <?php endif; ?>
+  <?php if ($PD['po']): $pfd = po_flow_data(array_column($PD['po'], 'id')); ?>
+  <table class="tbl tbl--wrap" style="margin-top:10px;"><thead><tr><th><?= tt('po.one') ?></th><th><?= tt('po.supplier') ?></th><th><?= tt('po.delivery') ?></th><?php if ($priced): ?><th class="num"><?= tt('po.net') ?></th><?php endif; ?><th><?= tt('pof.col') ?></th><th><?= tt('prq.status') ?></th></tr></thead><tbody>
+  <?php foreach ($PD['po'] as $q): ?><tr><td><a href="<?= url('purchase_order', ['id' => (int)$q['id']]) ?>" style="font-family:var(--mono);"><?= e($q['po_no']) ?></a></td><td><?= e($q['supplier']) ?></td><td<?= $q['exp'] && $q['exp'] < $today && in_array($q['status'], PO_OPEN, true) ? ' style="color:var(--red)"' : '' ?>><?= fmt_date($q['exp']) ?></td><?php if ($priced): ?><td class="num"><?= e(po_money((float)$q['subtotal'], $q['currency'])) ?></td><?php endif; ?><td><?= hrf_html(po_flow($q, $pfd[(int)$q['id']] ?? []), true) ?></td><td><?= po_pill($q['status']) ?></td></tr><?php endforeach; ?>
+  </tbody></table>
+  <?php endif; ?>
+  <?php if ($canAsk): $supsAll = sup_list(['status' => 'active']); ?>
+  <?php $busy = array_filter($PD['rfq'], fn($q) => in_array($q['status'], ['draft', 'sent', 'quoted'], true)) || array_filter($PD['po'], fn($q) => $q['status'] === 'draft'); ?>
+  <details<?= $busy ? '' : ' open' ?> style="margin-top:14px;border-top:1px solid var(--line,#e3e7ec);padding-top:12px;"><summary style="cursor:pointer;font-weight:700;">📨 <?= tt('prf.ask') ?><?= $busy ? ' <small class="hint" style="font-weight:400;">' . tt('prf.ask_busy') . '</small>' : '' ?></summary>
+  <form method="post" action="<?= url('requisition', ['id' => $id]) ?>" data-lock style="margin-top:8px;"><?= csrf_field() ?><input type="hidden" name="action" value="prf_rfq"><input type="hidden" name="id" value="<?= $id ?>">
+    <p class="hint" style="margin-top:0;"><?= e(t('prf.ask_hint', ['n' => count($openL)])) ?></p>
+    <div class="form-grid">
+      <div class="field" style="grid-column:span 2;"><label><?= tt('prf.ask_sups') ?> *</label><select name="suppliers[]" multiple required size="6" data-search><?php foreach ($supsAll as $s): ?><option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?></option><?php endforeach; ?></select></div>
+      <div class="field" style="grid-column:span 2;"><label><?= tt('prf.ask_lines') ?></label><div style="max-height:170px;overflow:auto;border:1px solid var(--line,#d9dee5);border-radius:8px;padding:6px 10px;"><?php foreach ($openL as $l): ?><label style="display:flex;gap:8px;align-items:flex-start;margin:2px 0;cursor:pointer;"><input type="checkbox" name="pr_line[]" value="<?= (int)$l['id'] ?>" checked style="flex:none;width:auto;margin-top:3px;"><span><?= (int)$l['seq'] ?>. <?= e(($l['item_code'] ? $l['item_code'] . ' · ' : '') . $l['description']) ?> <small class="hint"><?= stk_qty((float)$l['qty'] - (float)$l['qty_reserved'] - (float)$l['qty_ordered']) ?> <?= e($l['unit']) ?></small></span></label><?php endforeach; ?></div></div>
+    </div>
+    <div class="btn-row"><button class="btn btn--gold btn--sm" type="submit">📨 <?= tt('prf.ask_btn') ?></button><a class="btn btn--ghost btn--sm" href="<?= url('purchase_orders', ['tab' => 'tobuy']) ?>"><?= tt('po.k_tobuy') ?></a></div>
+  </form></details>
+  <?php endif; ?>
+</div>
+<?php endif; endif; ?>
 
 <details class="card card--details">
   <summary><h2><?= tt('prq.log') ?></h2></summary>

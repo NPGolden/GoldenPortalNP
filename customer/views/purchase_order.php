@@ -6,6 +6,10 @@ if (!function_exists('po_can') || !po_can()) { http_response_code(403); layout_h
 $id = (int)($_GET['id'] ?? 0); $o = $id ? po_load($id) : null;
 if ($id && !$o) { http_response_code(404); layout_head(t('err.notfound'), 'purchase_orders'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
 if ($o && ($_GET['format'] ?? '') === 'pdf') { if (!in_array($o['status'], ['closed', 'cancelled'], true)) { po_recalc($id); $o = po_load($id); }   /* R97-112: the document always carries totals worked out from the lines and the VAT rate as they are now */ $pdf = po_pdf($o); header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="' . $o['po_no'] . '.pdf"'); header('Content-Length: ' . strlen($pdf)); header('Cache-Control: no-store'); echo $pdf; exit; }
+if ($o && $o['kind'] === 'rfq' && function_exists('rqr_has') && rqr_has() && po_admin() && (isset($_GET['qsheet']) || isset($_GET['qread']))) {   // R97-343: the quotation sheet of a supplier, or a reading as Excel
+    try { if (isset($_GET['qread'])) { $qc = rqr_load((int)$_GET['qread']); if (!$qc || (int)$qc['rfq_id'] !== $id) throw new RuntimeException(t('err.notfound')); rqr_excel_download((int)$qc['id']); } else { $qrs = rfo_supplier($id, (int)$_GET['qsheet']); if (!$qrs) throw new RuntimeException(t('err.notfound')); rqr_sheet_download($o, $qrs); } exit; }
+    catch (Throwable $e) { flash('bad', $e->getMessage()); redirect('purchase_order', ['id' => $id]); }
+}
 $kind = $o ? $o['kind'] : (($_GET['kind'] ?? 'po') === 'rfq' ? 'rfq' : 'po'); $isRfq = $kind === 'rfq'; $admin = po_admin(); $edit = !$o ? $admin : po_editable($o); $priced = stk_price_visible();
 $lines = $o ? po_lines($id) : []; $events = $o ? po_events($id) : [];
 $sups = sup_list(['status' => 'active']); $whs = stk_warehouses(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $o['currency'] ?? 'EUR'; $m = fn(?float $v) => po_money($v, $cur);
