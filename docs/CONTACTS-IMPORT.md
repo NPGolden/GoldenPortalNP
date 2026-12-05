@@ -5823,3 +5823,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: (1) tell the copy recipients the result of the decision, as an option per sending; (2) limit copy addresses to the contacts of the customer and to staff for chosen document kinds (accounting documents, incident reports).
 
+## §626 Fleet and activity: more documents in the score (GAS-CP-R97-348, v1.307.1)
+
+**Requested.** In the score of the dashboard card «Fleet & activity» count also purchasing documents, warehouse documents, project management documents, system budgets and service reports.
+
+**Code.** `app/act.php`, `act_sources()`: new sources with the labels `act.purchasing` (`pr_requests` by requester, `po_orders`, `po_rfq_reads`, `po_dchecks`, `si_invoices`), `act.warehouse` (`po_receipts`, `inv_delivery_notes`, `inv_moves` other than those of a receipt or a delivery note — counted as days), `act.pmdocs` (`pm_milestones`, `pm_safety`, `wf_forecasts`, `fc_reports`, `bom_revisions`, `pj_delays`), `act.budgets` (`sb_budgets`, `sb_revisions`, `sb_events` as budget-days), `act.fsr` (service reports, moved out of `act.reports`; the person who submitted a report opened by someone else also gets 1). `act.reports` keeps the installation reports. A source whose table is missing is skipped as before. Hint text extended in the six languages; five labels.
+
+**Rule kept.** One record = 1; bulk work counts days, so a stock count or an import does not swamp the ranking. The Owner is not ranked. The card stays cached for ten minutes.
+
+**Tests (bench).** All 39 source statements run without error; the new ones return rows; `act_top()` for the year in 8 ms; the breakdown shows the new labels.
+
+**Not done.** No weights per kind of document (an order counts like a comment). Owner approvals and meeting minutes are not counted. The vessel counters of the card are unchanged.
+
+**Security.** No new input, page or permission: the card reads counts only and shows names of staff to staff as before. Proposed: none for this change; the open points of the previous releases stand (server check of acceptance links per document kind, dependency alerts on GitHub).
+

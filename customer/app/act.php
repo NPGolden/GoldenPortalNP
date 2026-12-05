@@ -33,7 +33,8 @@ function act_sources(): array {
         ['act.tickets',  'SELECT created_by uid, COUNT(*) n FROM tickets WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.comments', 'SELECT user_id uid, COUNT(*) n FROM ticket_comments WHERE created_at BETWEEN ? AND ? GROUP BY user_id'],
         ['act.timesheets', 'SELECT t.user_id uid, COUNT(DISTINCT l.work_date) n FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE l.work_date BETWEEN ? AND ? GROUP BY t.user_id'],
-        ['act.reports',  'SELECT created_by uid, COUNT(*) n FROM fsr_reports WHERE created_by IS NOT NULL AND report_date BETWEEN ? AND ? GROUP BY created_by'],
+        ['act.fsr',      'SELECT created_by uid, COUNT(*) n FROM fsr_reports WHERE created_by IS NOT NULL AND report_date BETWEEN ? AND ? GROUP BY created_by'],   // R97-348: service reports under their own name
+        ['act.fsr',      'SELECT submitted_by uid, COUNT(*) n FROM fsr_reports WHERE submitted_by IS NOT NULL AND submitted_by <> COALESCE(created_by, 0) AND report_date BETWEEN ? AND ? GROUP BY submitted_by'],   // … and the person who submitted a report someone else opened
         ['act.reports',  'SELECT created_by uid, COUNT(*) n FROM isr_reports WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.offers',   'SELECT created_by uid, COUNT(*) n FROM offers WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.production', 'SELECT created_by uid, COUNT(*) n FROM production_orders WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
@@ -51,6 +52,24 @@ function act_sources(): array {
         ['act.equipment', 'SELECT created_by uid, COUNT(DISTINCT DATE(created_at)) n FROM equipment_history WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.contacts', 'SELECT author_id uid, COUNT(*) n FROM contact_notes WHERE created_at BETWEEN ? AND ? GROUP BY author_id'],
         ['act.accounting', 'SELECT created_by uid, COUNT(*) n FROM acc_reports WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
+        /* R97-348: purchasing, warehouse, project management documents and system budgets. One document = 1; work that comes in bulk (stock moves, budget editing) counts the days worked on it. */
+        ['act.purchasing', 'SELECT requester_id uid, COUNT(*) n FROM pr_requests WHERE requester_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY requester_id'],
+        ['act.purchasing', 'SELECT created_by uid, COUNT(*) n FROM po_orders WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // purchase orders and requests for quotation
+        ['act.purchasing', 'SELECT created_by uid, COUNT(*) n FROM po_rfq_reads WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // supplier quotations read in
+        ['act.purchasing', 'SELECT created_by uid, COUNT(*) n FROM po_dchecks WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // delivery checks against the order
+        ['act.purchasing', 'SELECT created_by uid, COUNT(*) n FROM si_invoices WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // supplier invoices
+        ['act.warehouse',  'SELECT user_id uid, COUNT(*) n FROM po_receipts WHERE user_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY user_id'],   // goods receipts
+        ['act.warehouse',  'SELECT user_id uid, COUNT(*) n FROM inv_delivery_notes WHERE user_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY user_id'],   // delivery and return notes
+        ['act.warehouse',  "SELECT user_id uid, COUNT(DISTINCT DATE(created_at)) n FROM inv_moves WHERE user_id IS NOT NULL AND COALESCE(ref_kind, '') NOT IN ('po', 'dn') AND created_at BETWEEN ? AND ? GROUP BY user_id"],   // other stock movements: the days worked, so a count or an import does not swamp the ranking
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM pm_milestones WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM pm_safety WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM wf_forecasts WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // works forecasts
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM fc_reports WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // function checks
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM bom_revisions WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // bills of material
+        ['act.pmdocs',     'SELECT created_by uid, COUNT(*) n FROM pj_delays WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // delay notes of the project dashboard
+        ['act.budgets',    'SELECT created_by uid, COUNT(*) n FROM sb_budgets WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
+        ['act.budgets',    'SELECT created_by uid, COUNT(*) n FROM sb_revisions WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
+        ['act.budgets',    'SELECT user_id uid, COUNT(DISTINCT budget_id, DATE(created_at)) n FROM sb_events WHERE user_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY user_id'],   // a day of work on a budget
     ];
     return $s;
 }

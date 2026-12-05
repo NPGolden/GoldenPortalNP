@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.307.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.307.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.307.1 | GAS-CP-R97-348 | 2026-12-05 | Dashboard Fleet and activity: the score also counts purchasing documents, warehouse documents, project management documents, system budgets and service reports | — |
 | 1.307.0 | GAS-CP-R97-347 | 2026-12-04 | Documents sent for acceptance by e-mail: further recipients (CC) receive a copy of the document for information, without the personal link | `install/migrate_cp_r97_347_acceptance_copy_recipients.sql` |
 | 1.306.0 | GAS-CP-R97-346 | 2026-12-04 | Health and safety incidents reported to the customer by e-mail with acknowledgement through the link; ISO 27001 incidents: time, several categories, impact, actions, origin, residual risk, link to a risk | `install/migrate_cp_r97_346_hs_incident_reports_to_customer.sql` |
 | 1.305.1 | GAS-CP-R97-345 | 2026-12-04 | Purchase orders: the step Delivered takes its date from the goods receipt automatically; received orders show the day they came in the list | — |
