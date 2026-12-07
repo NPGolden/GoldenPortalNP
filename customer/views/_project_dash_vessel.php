@@ -1,14 +1,14 @@
 <?php
 /** Project dashboard of a vessel (GAS-CP-R97-350): every project on the vessel that this account may see, whoever the customer is — one board per project,
- *  the delivered sub-projects and the completed projects hidden unless asked for. Included by project_dash.php with $V, $VP, $vid, $show, $fq, $pick, $fbar, $board. */
-$today = date('Y-m-d'); $ALL = []; $cnt = ['open' => 0, 'attention' => 0, 'done' => 0, 'all' => 0]; $customers = []; $late = 0; $fcMax = null; $dlMax = null; $pcts = []; $delays = [];
+ *  the delivered sub-projects and the completed projects hidden unless asked for. Included by project_dash.php with $V, $VP, $vid, $F, $fq, $pick, $fbar, $board. */
+$today = date('Y-m-d'); $ALL = []; $cnt = array_fill_keys(PJB_ST, 0) + ['attention' => 0, 'all' => 0]; $wDone = in_array('completed', $F['st'], true); $customers = []; $late = 0; $fcMax = null; $dlMax = null; $pcts = []; $delays = [];
 foreach ($VP as $P_) { $D_ = pjb_data($P_); $done_ = pjb_project_done($P_, $D_); $c_ = pjb_row_counts($D_['rows']); foreach ($cnt as $k_ => $v_) $cnt[$k_] += $c_[$k_];
     if ((string)($P_['customer_name'] ?? '') !== '') $customers[(int)$P_['customer_id']] = (string)$P_['customer_name'];
     if (!$done_) { if ($D_['slip'] > 0 || $D_['bad_rows']) $late++; if ($D_['forecast'] && ($fcMax === null || $D_['forecast'] > $fcMax)) $fcMax = $D_['forecast']; if ($D_['delivery'] && ($dlMax === null || $D_['delivery'] > $dlMax)) $dlMax = $D_['delivery']; $pcts[] = (int)$D_['progress']; foreach ($D_['delays'] as $d_) $delays[] = $d_ + ['prj' => (string)$P_['project_code']]; }
-    $ALL[] = ['P' => $P_, 'D' => $D_, 'done' => $done_, 'rows' => pjb_rows_shown($D_['rows'], $show, $fq)]; }
+    $ALL[] = ['P' => $P_, 'D' => $D_, 'done' => $done_, 'rows' => pjb_rows_shown($D_['rows'], $F)]; }
 usort($delays, fn($a, $b) => [$b['days'], $a['prj']] <=> [$a['days'], $b['prj']]);
 /* a project is listed when it has rows to show; a completed project only with «completed» or «all»; with words typed, only the projects where they are found */
-$shown = array_values(array_filter($ALL, fn($x) => ($x['rows'] || ($fq === '' && !$x['D']['rows'] && $show !== 'done' && $show !== 'attention')) && (!$x['done'] || in_array($show, ['done', 'all'], true))));
+$shown = array_values(array_filter($ALL, fn($x) => ($x['rows'] || ($fq === '' && !$x['D']['rows'] && !$F['att'] && in_array('active', $F['st'], true))) && (!$x['done'] || $wDone)));
 $nDone = count(array_filter($ALL, fn($x) => $x['done'])); $health = $late ? 'bad' : (count($ALL) === $nDone ? 'ok' : 'run'); $base = ['vessel' => $vid];
 require __DIR__ . '/_project_dash_css.php';
 ?>
@@ -29,7 +29,7 @@ require __DIR__ . '/_project_dash_css.php';
   <div class="page-head" style="margin-bottom:4px;"><h2 style="margin:0;"><?= tt('pjb.v_board') ?></h2>
     <span class="hint pjb-lg"><i class="pjb-ok" style="border:1px solid #2E7D32"></i><?= tt('pjb.l_ok') ?> &nbsp; <i class="pjb-run" style="border:1px solid #C9A227"></i><?= tt('pjb.l_run') ?> &nbsp; <i class="pjb-bad" style="border:1px solid #B3261E"></i><?= tt('pjb.l_bad') ?> &nbsp; <i class="pjb-na" style="border:1px solid #9aa7b8"></i><?= tt('pjb.l_na') ?></span></div>
   <?php $fbar($cnt, $base); ?>
-  <p class="hint" style="margin:0;"><?= tt('pjb.v_hint') ?><?php if ($nDone && !in_array($show, ['done', 'all'], true)): ?> <?= e(t('pjb.v_done_hidden', ['n' => $nDone])) ?> <a href="<?= url('project_dash', $base + ['show' => 'all']) ?>"><?= tt('pjb.f_show_all') ?></a><?php endif; ?></p>
+  <p class="hint" style="margin:0;"><?= tt('pjb.v_hint') ?><?php if ($nDone && !$wDone): ?> <?= e(t('pjb.v_done_hidden', ['n' => $nDone])) ?> <a href="<?= url('project_dash', $base + ['st' => PJB_ST]) ?>"><?= tt('pjb.f_show_all') ?></a><?php endif; ?></p>
 </div>
 <?php if (!$shown): ?><div class="card"><div class="empty"><?= tt('pjb.f_none') ?></div></div><?php endif; ?>
 <?php foreach ($shown as $x): $P_ = $x['P']; $D_ = $x['D']; $bad_ = $D_['slip'] > 0 || $D_['bad_rows']; ?>

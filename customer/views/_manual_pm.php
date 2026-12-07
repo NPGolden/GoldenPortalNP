@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Project dashboard (v1.307.4). Tick the statuses you want together, for example Active and Completed, then Apply. Only rows needing attention and the search box can be combined with them. The choice stays in the address of the page, so a bookmark keeps it.',
       'Project dashboard (v1.307.3). Choose a vessel to see all its projects on one page, also those of other companies that you may see. Completed sub-projects and completed projects are not shown by default: use Open, Need attention, Completed, All and the search box above the board. The forecast date and your delay notes are still set on the dashboard of each project.',
       'Tools of the project (v1.307.2): the drop-down Give shows name and e-mail and also lists portal users without a personnel record; type a part of the name or of the e-mail to find the person. A name can still be typed for somebody without an account.',
       'Dashboard, Fleet and activity (v1.307.1): milestones, safety log entries, works forecasts, function checks, bills of material, delay notes, system budgets and service reports now count in the activity score, next to requisitions and purchase orders.',

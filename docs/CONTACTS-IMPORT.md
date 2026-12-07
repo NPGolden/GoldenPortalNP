@@ -5869,3 +5869,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new permission or input beyond three read-only parameters, each checked against a list or cut to length; the vessel page reads projects only through the scope of the account, so naming another vessel in the address shows nothing. No proposal specific to this change.
 
+## §629 Project dashboard: several statuses at once in the filter of sub-projects (GAS-CP-R97-351, v1.307.4)
+
+**Requested.** Multiple selections in the filter — open, completed, quoted, and in general every project status — so that several can be chosen together.
+
+**Code.** `app/pjb.php`: `PJB_ST` (quoted, active, onhold, completed), `pjb_row_status()` (completed when delivered, otherwise the status of the sub-project; the row without a sub-project counts as active), `pjb_filter()` (reads `st[]`, `att`, `q`; values outside the list are dropped; nothing ticked = every status but completed; the older `show=` is still read), `pjb_rows_shown($rows, $F)`, `pjb_row_counts()` per status. `views/project_dash.php` and `views/_project_dash_vessel.php`: tick boxes with counts, «Only rows needing attention», search, Apply, All, Default view. `PJB_SHOW` removed. Three texts.
+
+**Tests (bench, invented data).** Counts per status add up; default; two statuses together; all four; unknown or array values fall back; attention only; status with words; older addresses; pages of a project and of a vessel with each choice, without warnings.
+
+**Not done.** The choice is not remembered per user. The statuses are those of the portal (quoted, active, on hold, completed); cancelled sub-projects stay out of the board.
+
+**Security.** The ticked values are checked against the list on the server; nothing else changed.
+
