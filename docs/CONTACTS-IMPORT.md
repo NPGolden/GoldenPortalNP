@@ -5851,3 +5851,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The chosen value is resolved on the server against active company accounts and personnel only; customer accounts cannot be chosen even by a forged value. The e-mail addresses shown are the company addresses of staff, visible only to staff who may give tools. No new permission.
 
+## §628 Project dashboard: by vessel, and a filter of the sub-projects shown (GAS-CP-R97-350, v1.307.3)
+
+**Requested.** In the project dashboard, select also per vessel, because several companies may be involved; and filters for which sub-projects are seen — the completed ones should not be shown by default.
+
+**Code.**
+- `app/pjb.php`: `PJB_SHOW` (open, attention, done, all), `pjb_vessels()` (vessels with projects in the scope of the account, with the number of projects and of customers), `pjb_vessel_projects($vid)` (same scope, running first, not the cancelled, at most 60), `pjb_row_kind()`, `pjb_rows_shown($rows, $show, $q)`, `pjb_row_counts()`, `pjb_project_done()`.
+- `views/project_dash.php`: `&vessel=N`, `&show=`, `&q=`; two pickers (vessel, project); the filter line and the board are closures used by both pages; the row «Whole project» stays computed from all rows; styles moved to `views/_project_dash_css.php`.
+- `views/_project_dash_vessel.php` (new): figures of the vessel, one card per project with its board and a button to its own dashboard, the delays of all running projects.
+- `views/vessel_view.php`: button «Project dashboard». 27 texts `pjb.*`.
+
+**Rules.** A row is «completed» when the sub-project is delivered; «needs attention» when any cell is red; the row of documents without a sub-project is never «completed». On the vessel page a project is «completed» when its status is closed or all its sub-projects are delivered; it is listed only with «Completed» or «All». Access is unchanged: `scope_sql()` decides the projects, so a vessel shows only the projects the account may see, and budget columns only to accounts that see budgets.
+
+**Tests (bench, invented data).** Counts; default hides the delivered sub-project; each choice; search by code and by words of the name; vessel listed with two projects of two companies; projects of the vessel in order; unknown vessel gives nothing and the page answers not found; pages for management and a project manager without warnings.
+
+**Not done.** No PDF of the dashboard. The choice is not remembered between visits (it is in the address, so a bookmark keeps it). No selection of sub-projects one by one by ticks — the search box narrows them. Vessel totals of budgets are not summed across projects (different customers).
+
+**Security.** No new permission or input beyond three read-only parameters, each checked against a list or cut to length; the vessel page reads projects only through the scope of the account, so naming another vessel in the address shows nothing. No proposal specific to this change.
+

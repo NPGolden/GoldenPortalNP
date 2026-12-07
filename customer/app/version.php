@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.307.2';
+const CP_VERSION = '1.307.3';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-350', 'version' => '1.307.3', 'date' => '2026-12-07', 'title' => 'Project dashboard: choice by vessel with every project on it, and a filter of the sub-projects shown - completed ones hidden unless asked for', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-349', 'version' => '1.307.2', 'date' => '2026-12-07', 'title' => 'Tools and equipment: the person is chosen from one drop-down searched by name or e-mail, with the personnel and the portal users', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-348', 'version' => '1.307.1', 'date' => '2026-12-05', 'title' => 'Dashboard Fleet and activity: the score also counts purchasing documents, warehouse documents, project management documents, system budgets and service reports', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-347', 'version' => '1.307.0', 'date' => '2026-12-04', 'title' => 'Documents sent for acceptance by e-mail: further recipients (CC) receive a copy of the document for information, without the personal link', 'db' => 'install/migrate_cp_r97_347_acceptance_copy_recipients.sql', 'check' => 'r9bc'],

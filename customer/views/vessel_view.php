@@ -44,6 +44,7 @@ layout_head($v['name'], 'vessels');
     <?php if ($staff && function_exists('vm_url_block')) echo vm_url_block($v, true);   // R97-016 / R97-017: preview of the vessel's web link ?>
   </div>
   <div class="btn-row">
+    <?php if ($staff && function_exists('pjb_has')): /* R97-350 */ ?><a class="btn btn--gold btn--sm" href="<?= url('project_dash', ['vessel' => $id]) ?>">▦ <?= tt('pjb.title') ?></a><?php endif; ?>
     <form method="get" action="index.php" class="inline" style="display:inline-flex;align-items:center;gap:6px;">
       <input type="hidden" name="p" value="vessel"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="tab" value="<?= e($tab) ?>">
       <select name="project" class="js-autosubmit" data-js-submit="1" title="<?= tt('vh.per_project') ?>" style="min-width:200px;">

@@ -23,6 +23,27 @@ function pjb_can_edit(array $P): bool { $u = current_user(); return pjb_has() &&
 function pjb_projects(): array { if (!is_staff()) return []; [$sc, $sa] = scope_sql('p'); return all("SELECT p.id, p.project_code, p.name, p.status FROM projects p WHERE {$sc} AND p.status IN ('active','quoted','onhold','planned') ORDER BY p.status = 'active' DESC, p.project_code DESC LIMIT 600", $sa); }
 function pjb_days(string $from, string $to): int { return (int) floor((strtotime($to) - strtotime($from)) / 86400); }
 function pjb_cell(string $state, string $main, string $sub = '', string $url = ''): array { return ['state' => $state, 'main' => $main, 'sub' => $sub, 'url' => $url]; }
+/* ---- R97-350: the dashboard by vessel (several projects, possibly of several companies) and the choice of the sub-projects shown ---- */
+const PJB_SHOW = ['open', 'attention', 'done', 'all'];
+/** Vessels that have projects this account may see: id, name, how many projects and how many customers. */
+function pjb_vessels(): array { if (!is_staff()) return []; [$sc, $sa] = scope_sql('p'); return all("SELECT v.id, v.name, COUNT(*) AS n, COUNT(DISTINCT p.customer_id) AS nc FROM projects p JOIN vessels v ON v.id = p.vessel_id WHERE {$sc} AND p.status <> 'cancelled' GROUP BY v.id, v.name ORDER BY v.name LIMIT 1500", $sa); }
+/** The projects of a vessel this account may see, the running ones first — whoever the customer is. */
+function pjb_vessel_projects(int $vid): array { if (!is_staff() || !$vid) return []; [$sc, $sa] = scope_sql('p'); return all("SELECT p.*, v.name AS vessel, c.name AS customer_name, u.full_name AS pm_name FROM projects p LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN customers c ON c.id = p.customer_id LEFT JOIN customer_users u ON u.id = p.pm_user_id WHERE p.vessel_id = ? AND {$sc} AND p.status <> 'cancelled' ORDER BY FIELD(p.status, 'active', 'onhold', 'planned', 'quoted') = 0, FIELD(p.status, 'active', 'onhold', 'planned', 'quoted'), p.project_code DESC LIMIT 60", array_merge([$vid], $sa)); }
+/** What a row of the board is for the filter: 'done' (delivered), 'attention' (a red cell) or 'open'. The row of the documents without a sub-project is never 'done'. */
+function pjb_row_kind(array $r): string { if ($r['sub'] && ($r['cells']['status']['state'] ?? '') === 'ok') return 'done'; foreach ($r['cells'] as $c) if ($c['state'] === 'bad') return 'attention'; return 'open'; }
+/** The rows of a board the user asked to see: open (everything not delivered — the default), attention, done, all; and the words typed (code or name of the sub-project). */
+function pjb_rows_shown(array $rows, string $show, string $q = ''): array {
+    $q = mb_strtolower(trim($q));
+    return array_values(array_filter($rows, function ($r) use ($show, $q) { $k = pjb_row_kind($r);
+        if ($show === 'open' && $k === 'done') return false; if ($show === 'attention' && $k !== 'attention') return false; if ($show === 'done' && $k !== 'done') return false;
+        if ($q !== '') { $hay = mb_strtolower($r['sub'] ? $r['sub']['code'] . ' ' . $r['sub']['name'] : t('pjb.project_level')); foreach (preg_split('/\s+/', $q) as $w) if ($w !== '' && !str_contains($hay, $w)) return false; }
+        return true; }));
+}
+/** How many rows of each kind a board has: ['open' => not delivered, 'attention', 'done', 'all']. */
+function pjb_row_counts(array $rows): array { $c = ['open' => 0, 'attention' => 0, 'done' => 0, 'all' => count($rows)]; foreach ($rows as $r) { $k = pjb_row_kind($r); if ($k === 'done') $c['done']++; else { $c['open']++; if ($k === 'attention') $c['attention']++; } } return $c; }
+/** A project counts as completed on the vessel page when it is closed, or when every sub-project is delivered. */
+function pjb_project_done(array $P, array $D): bool { if (in_array((string)$P['status'], ['completed', 'closed', 'delivered', 'archived'], true)) return true; $subs = array_filter($D['rows'], fn($r) => $r['sub']); return $subs && !array_filter($D['rows'], fn($r) => pjb_row_kind($r) !== 'done'); }
+
 /** The stage a sub-project is in: the first stage that applies and is not complete. */
 function pjb_stage(array $s): array {
     $pct = overall_pct($s); if (!empty($s['completed_at']) || in_array($s['status'], ['completed', 'closed', 'delivered'], true) || $pct >= 100) return ['done', t('pjb.st_done'), 100];

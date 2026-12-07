@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.307.2** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.307.3** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.307.3 | GAS-CP-R97-350 | 2026-12-07 | Project dashboard: choice by vessel with every project on it, and a filter of the sub-projects shown - completed ones hidden unless asked for | — |
 | 1.307.2 | GAS-CP-R97-349 | 2026-12-07 | Tools and equipment: the person is chosen from one drop-down searched by name or e-mail, with the personnel and the portal users | — |
 | 1.307.1 | GAS-CP-R97-348 | 2026-12-05 | Dashboard Fleet and activity: the score also counts purchasing documents, warehouse documents, project management documents, system budgets and service reports | — |
 | 1.307.0 | GAS-CP-R97-347 | 2026-12-04 | Documents sent for acceptance by e-mail: further recipients (CC) receive a copy of the document for information, without the personal link | `install/migrate_cp_r97_347_acceptance_copy_recipients.sql` |
