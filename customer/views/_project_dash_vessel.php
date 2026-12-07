@@ -28,7 +28,8 @@ require __DIR__ . '/_project_dash_css.php';
 <div class="card">
   <div class="page-head" style="margin-bottom:4px;"><h2 style="margin:0;"><?= tt('pjb.v_board') ?></h2>
     <span class="hint pjb-lg"><i class="pjb-ok" style="border:1px solid #2E7D32"></i><?= tt('pjb.l_ok') ?> &nbsp; <i class="pjb-run" style="border:1px solid #C9A227"></i><?= tt('pjb.l_run') ?> &nbsp; <i class="pjb-bad" style="border:1px solid #B3261E"></i><?= tt('pjb.l_bad') ?> &nbsp; <i class="pjb-na" style="border:1px solid #9aa7b8"></i><?= tt('pjb.l_na') ?></span></div>
-  <?php $fbar($cnt, $base); ?>
+  <?php $bud_ = (bool) array_filter($ALL, fn($x) => $x['D']['budget']); $fbar($cnt, $base, $bud_); ?>
+  <div class="btn-row" style="margin:0 0 6px;"><?php $files($base); ?><span class="hint"><?= tt('pjx.files_hint') ?></span></div>
   <p class="hint" style="margin:0;"><?= tt('pjb.v_hint') ?><?php if ($nDone && !$wDone): ?> <?= e(t('pjb.v_done_hidden', ['n' => $nDone])) ?> <a href="<?= url('project_dash', $base + ['st' => PJB_ST]) ?>"><?= tt('pjb.f_show_all') ?></a><?php endif; ?></p>
 </div>
 <?php if (!$shown): ?><div class="card"><div class="empty"><?= tt('pjb.f_none') ?></div></div><?php endif; ?>
@@ -40,6 +41,7 @@ require __DIR__ . '/_project_dash_css.php';
   <?php $board($D_, pjb_total_cells($D_, (int)$P_['id']), $x['rows'], ['project' => (int)$P_['id']]); ?>
 </div>
 <?php endforeach; ?>
+<?php $mail($base, (string)$V['name'], $vid, count($customers) === 1 ? (int)array_key_first($customers) : 0, $bud_ && !in_array('parts', $hidden, true)); ?>
 <div class="card" id="delays">
   <h2 style="color:var(--red,#B3261E);"><?= tt('pjb.delays') ?> <span class="hint" style="font-weight:400;">(<?= count($delays) ?>)</span></h2>
   <?php if (!$delays): ?><p class="hint"><?= tt('pjb.delays_none') ?></p><?php else: ?>

@@ -90,6 +90,7 @@ require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step
 require __DIR__ . '/app/hsr.php';    // R97-346: health and safety incidents reported to the customer
 require __DIR__ . '/app/acd.php';    // R97-341: accounting documents for acceptance by e-mail
 require __DIR__ . '/app/prf.php';    // R97-343: where a requisition stands; quotations asked from it; follow-up of the suppliers asked
+require __DIR__ . '/app/pjx.php';    // R97-352: project dashboard — columns shown, Excel, PDF, e-mail
 require __DIR__ . '/app/pjb.php';    // R97-344: project dashboard — board of sub-projects by subject, forecast delivery, foreseen delays
 require __DIR__ . '/app/rqr.php';    // R97-343: the quotation of a supplier read from his document (Excel, PDF, scan) into the RFQ
 require __DIR__ . '/app/supn.php';   // R97-334: Suppliers – Notes (Purchasing only)   // R97-328 IT tickets of the personnel, IT department scope

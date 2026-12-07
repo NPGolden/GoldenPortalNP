@@ -5,7 +5,8 @@ require __DIR__ . '/_layout.php';
 $u = require_staff();
 $pid = (int)($_GET['project'] ?? 0); $P = $pid ? pjb_project($pid) : null; $list = pjb_projects();
 $vid = $pid ? 0 : (int)($_GET['vessel'] ?? 0); $vlist = pjb_vessels(); $VP = $vid ? pjb_vessel_projects($vid) : []; $V = $vid ? (array_values(array_filter($vlist, fn($x) => (int)$x['id'] === $vid))[0] ?? null) : null;
-$F = pjb_filter(); $fq = $F['q']; $fkeep = $F['keep'];   // R97-351: statuses ticked (several), only rows needing attention, words
+$F = pjb_filter(); $fq = $F['q']; $hidden = pjx_hidden(); $fkeep = $F['keep'] + ($hidden ? ['hide' => $hidden] : []);   // R97-352: columns hidden
+if (in_array($_GET['format'] ?? '', ['pdf', 'xlsx'], true) && ($pid || $vid)) { $X_ = pjx_build($pid, $vid, $F); if ($X_) pjx_download($X_, $hidden, (string)$_GET['format']); }   // the dashboard as a file: what the page shows   // R97-351: statuses ticked (several), only rows needing attention, words
 if ($vid && (!$V || !$VP)) { http_response_code(404); layout_head(t('err.notfound'), 'projects'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
 if ($pid && !$P) { http_response_code(404); layout_head(t('err.notfound'), 'projects'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
 layout_head(($P ? $P['project_code'] . ' · ' : ($V ? $V['name'] . ' · ' : '')) . t('pjb.title'), 'projects');
@@ -24,26 +25,37 @@ if (!$P && !$V): ?>
 <div class="card"><?php $pick(); ?><?php if (!$list): ?><p class="hint"><?= tt('pjb.no_projects') ?></p><?php endif; ?></div>
 <?php layout_foot(); return; endif;
 /* the bar that chooses the sub-projects shown: counts are of the board(s) on the page */
-$fbar = function (array $cnt, array $base) use ($F) { $chip = 'display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;'; ?>
+$fbar = function (array $cnt, array $base, bool $budget = true) use ($F, $hidden) { $chip = 'display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;'; ?>
 <form method="get" action="index.php" class="btn-row" style="margin:0 0 10px;align-items:center;"><input type="hidden" name="p" value="project_dash"><?php foreach ($base as $k_ => $v_): ?><input type="hidden" name="<?= e($k_) ?>" value="<?= (int)$v_ ?>"><?php endforeach; ?>
   <span class="hint"><?= tt('pjb.f_show') ?></span>
   <?php foreach (PJB_ST as $s_): $on_ = in_array($s_, $F['st'], true); ?><label class="btn btn--sm <?= $on_ ? 'btn--gold' : 'btn--ghost' ?>" style="<?= $chip ?>"><input type="checkbox" name="st[]" value="<?= $s_ ?>"<?= $on_ ? ' checked' : '' ?> style="width:15px;height:15px;margin:0;flex:none;"> <?= tt('pr.' . $s_) ?> <span class="count"><?= (int)$cnt[$s_] ?></span></label><?php endforeach; ?>
   <label class="btn btn--sm <?= $F['att'] ? 'btn--gold' : 'btn--ghost' ?>" style="<?= $chip ?>"><input type="checkbox" name="att" value="1"<?= $F['att'] ? ' checked' : '' ?> style="width:15px;height:15px;margin:0;flex:none;"> <?= tt('pjb.f_att') ?> <span class="count"><?= (int)$cnt['attention'] ?></span></label>
   <input type="search" name="q" value="<?= e($F['q']) ?>" placeholder="<?= tt('pjb.f_q') ?>" style="max-width:220px;" aria-label="<?= tt('pjb.f_q') ?>"><button class="btn btn--sm" type="submit">🔎 <?= tt('pjb.f_apply') ?></button>
-  <a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base + ['st' => PJB_ST]) ?>"><?= tt('pjb.f_all') ?> <span class="count"><?= (int)$cnt['all'] ?></span></a><?php if (!$F['default']): ?><a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base) ?>"><?= tt('pjb.f_reset') ?></a><?php endif; ?>
+  <a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base + ['st' => PJB_ST] + ($hidden ? ['hide' => $hidden] : [])) ?>"><?= tt('pjb.f_all') ?> <span class="count"><?= (int)$cnt['all'] ?></span></a><?php if (!$F['default'] || $hidden): ?><a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base) ?>"><?= tt('pjb.f_reset') ?></a><?php endif; ?>
+  <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;"><input type="hidden" name="cols" value="1"><span class="hint"><?= tt('pjx.cols') ?></span>
+    <?php foreach (pjx_cols_all($budget) as $ck_ => $cl_): ?><label style="display:inline-flex;align-items:center;gap:5px;margin:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="col[]" value="<?= $ck_ ?>"<?= in_array($ck_, $hidden, true) ? '' : ' checked' ?> style="width:15px;height:15px;margin:0;flex:none;"> <?= tt($cl_) ?></label><?php endforeach; ?></div>
 </form>
 <?php };
 $cell = function (array $c): string { $in = '<b>' . e($c['main']) . '</b>' . ($c['sub'] !== '' ? '<br>' . e($c['sub']) : ''); return '<td class="pjb-c pjb-' . $c['state'] . '">' . ($c['url'] !== '' ? '<a href="' . e($c['url']) . '">' . $in . '</a>' : $in) . '</td>'; };
-$colsOf = fn(array $D) => ['status' => 'pjb.c_status', 'offer' => 'pjb.c_offer', 'pr' => 'pjb.c_pr', 'rfq' => 'pjb.c_rfq', 'po' => 'pjb.c_po', 'pd' => 'pjb.c_pd', 'iss' => 'pjb.c_iss'] + ($D['budget'] ? ['parts' => 'pjb.c_parts', 'labour' => 'pjb.c_labour'] : []) + ['delivery' => 'pjb.c_delivery'];
+$colsOf = fn(array $D) => pjx_cols((bool)$D['budget'], $hidden);
 /* one board: the rows asked for, then the row of the whole project (always of all its sub-projects) */
-$board = function (array $D, array $T, array $rows, array $base) use ($cell, $colsOf) { $cols = $colsOf($D); $hid = count($D['rows']) - count($rows); ?>
-  <div class="table-scroll"><table class="pjb-t" data-nosort style="min-width:<?= $D['budget'] ? 1180 : 980 ?>px;"><thead><tr><th style="width:190px;"><?= tt('pjb.c_sub') ?></th><?php foreach ($cols as $lbl): ?><th><?= tt($lbl) ?></th><?php endforeach; ?></tr></thead><tbody>
+$board = function (array $D, array $T, array $rows, array $base) use ($cell, $colsOf, $hidden) { $cols = $colsOf($D); $hid = count($D['rows']) - count($rows); ?>
+  <div class="table-scroll"><table class="pjb-t" data-nosort style="min-width:<?= 190 + count($cols) * 100 ?>px;"><thead><tr><th style="width:190px;"><?= tt('pjb.c_sub') ?></th><?php foreach ($cols as $lbl): ?><th><?= tt($lbl) ?></th><?php endforeach; ?></tr></thead><tbody>
   <?php if (!$D['rows']): ?><tr><td colspan="<?= count($cols) + 1 ?>" class="hint"><?= tt('pjb.no_subs') ?></td></tr><?php elseif (!$rows): ?><tr><td colspan="<?= count($cols) + 1 ?>" class="hint"><?= tt('pjb.f_none') ?></td></tr><?php endif; ?>
   <?php foreach ($rows as $r): $s = $r['sub']; ?><tr><td class="pjb-sub"><?php if ($s): ?><a href="<?= url('subproject', ['id' => (int)$s['id']]) ?>"><b><?= e($s['code']) ?></b></a><br><?= e($s['name']) ?><?php else: ?><b><?= tt('pjb.project_level') ?></b><br><span class="hint"><?= tt('pjb.project_level_h') ?></span><?php endif; ?></td><?php foreach ($cols as $k => $lbl) echo $cell($r['cells'][$k] ?? pjb_cell('na', '—')); ?></tr><?php endforeach; ?>
   <?php if ($D['rows']): ?><tr><td class="pjb-tot"><b><?= tt('pjb.whole') ?></b><?php if ($hid > 0): ?><br><span style="font-weight:400;font-size:11.5px;"><?= e(t('pjb.f_whole_all', ['n' => count($D['rows'])])) ?></span><?php endif; ?></td><?php foreach ($cols as $k => $lbl) echo $cell($T[$k] ?? pjb_cell('na', '—')); ?></tr><?php endif; ?>
   </tbody></table></div>
-  <?php if ($hid > 0): ?><p class="hint" style="margin-top:6px;"><?= e(t('pjb.f_hidden', ['n' => $hid])) ?> <a href="<?= url('project_dash', $base + ['st' => PJB_ST]) ?>"><?= tt('pjb.f_show_all') ?></a></p><?php endif; ?>
+  <?php if ($hid > 0): ?><p class="hint" style="margin-top:6px;"><?= e(t('pjb.f_hidden', ['n' => $hid])) ?> <a href="<?= url('project_dash', $base + ['st' => PJB_ST] + ($hidden ? ['hide' => $hidden] : [])) ?>"><?= tt('pjb.f_show_all') ?></a></p><?php endif; ?>
 <?php };
+/* R97-352: the buttons of the files and the e-mail card — the files hold what the page shows */
+$files = function (array $base) use ($fkeep) { ?><a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base + $fkeep + ['format' => 'xlsx']) ?>">⤓ Excel</a><a class="btn btn--ghost btn--sm" href="<?= url('project_dash', $base + $fkeep + ['format' => 'pdf']) ?>" target="_blank" rel="noopener">⤓ PDF</a><?php };
+$mail = function (array $base, string $title, int $vesselId, int $customerId, bool $budgetShown, int $projectId = 0) use ($F, $hidden, $fkeep, $pid, $vid) {
+    if (!function_exists('em_card_html') || !em_has()) return; $no = 'GAS-PJD-' . date('Ymd');
+    $warn = ($budgetShown || !in_array('offer', $hidden, true)) ? t('pjx.mail_warn') : '';
+    echo '<div style="margin-top:10px;">' . em_card_html(['kind' => 'pjb', 'text' => ['subject' => t('pjx.mail_subject', ['t' => $title, 'd' => fmt_date(date('Y-m-d'))]), 'body' => t('pjx.mail_body', ['t' => $title, 'd' => fmt_date(date('Y-m-d'))])], 'title' => t('pjx.mail_title'), 'note' => trim(t('pjx.mail_note') . ' ' . $warn),
+        'ctx' => ['no' => $no, 'title' => $title, 'vessel' => '', 'customer' => '', 'project' => '', 'doc' => t('pjb.title'), 'project_id' => $projectId], 'company_id' => $customerId, 'people' => array_map(fn($p) => ['on' => false] + $p, em_people($vesselId ?: null, $customerId ?: null)),
+        'atts' => [[pjx_att_key($pid, $vid, 'pdf', $F, $hidden), t('pjx.att_pdf')], [pjx_att_key($pid, $vid, 'xlsx', $F, $hidden), t('pjx.att_xlsx')]], 'back' => url('project_dash', $base + $fkeep)]) . '</div>';
+};
 if ($V): require __DIR__ . '/_project_dash_vessel.php'; layout_foot(); return; endif;
 $D = pjb_data($P); $T = pjb_total_cells($D, $pid); $rowsShown = pjb_rows_shown($D['rows'], $F); $sameVessel = $P['vessel_id'] ? (array_values(array_filter($vlist, fn($x) => (int)$x['id'] === (int)$P['vessel_id']))[0] ?? null) : null; $edit = pjb_can_edit($P); $self = url('project_dash', ['project' => $pid]); $today = date('Y-m-d');
 $health = $D['slip'] > 0 || $D['bad_rows'] ? 'bad' : ($D['progress'] >= 100 ? 'ok' : 'run');
@@ -64,7 +76,9 @@ $health = $D['slip'] > 0 || $D['bad_rows'] ? 'bad' : ($D['progress'] >= 100 ? 'o
 <div class="card">
   <div class="page-head" style="margin-bottom:4px;"><h2 style="margin:0;"><?= tt('pjb.board') ?></h2>
     <span class="hint pjb-lg"><i class="pjb-ok" style="border:1px solid #2E7D32"></i><?= tt('pjb.l_ok') ?> &nbsp; <i class="pjb-run" style="border:1px solid #C9A227"></i><?= tt('pjb.l_run') ?> &nbsp; <i class="pjb-bad" style="border:1px solid #B3261E"></i><?= tt('pjb.l_bad') ?> &nbsp; <i class="pjb-na" style="border:1px solid #9aa7b8"></i><?= tt('pjb.l_na') ?></span></div>
-  <?php $fbar(pjb_row_counts($D['rows']), ['project' => $pid]); $board($D, $T, $rowsShown, ['project' => $pid]); ?>
+  <?php $fbar(pjb_row_counts($D['rows']), ['project' => $pid], (bool)$D['budget']); $board($D, $T, $rowsShown, ['project' => $pid]); ?>
+  <div class="btn-row" style="margin-top:8px;"><?php $files(['project' => $pid]); ?><span class="hint"><?= tt('pjx.files_hint') ?></span></div>
+  <?php $mail(['project' => $pid], trim(($P['vessel'] ? $P['vessel'] . ' — ' : '') . $P['name']), (int)$P['vessel_id'], (int)$P['customer_id'], $D['budget'] && !in_array('parts', $hidden, true), $pid); ?>
   <p class="hint" style="margin-top:8px;"><?= tt('pjb.board_hint') ?><?= $D['budget'] ? '' : ' ' . tt('pjb.no_budget_view') ?></p>
 </div>
 <div class="card" id="delays">

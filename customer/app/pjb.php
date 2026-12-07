@@ -21,6 +21,8 @@ function pjb_project(int $pid): ?array { if (!is_staff() || !$pid) return null; 
 function pjb_can_edit(array $P): bool { $u = current_user(); return pjb_has() && is_staff() && (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can()) || (int)($P['pm_user_id'] ?? 0) === (int)$u['id'] || (function_exists('xs_can_edit') && xs_can_edit((int)$P['id']))); }
 /** Projects for the picker of the page: those in scope, active first. */
 function pjb_projects(): array { if (!is_staff()) return []; [$sc, $sa] = scope_sql('p'); return all("SELECT p.id, p.project_code, p.name, p.status FROM projects p WHERE {$sc} AND p.status IN ('active','quoted','onhold','planned') ORDER BY p.status = 'active' DESC, p.project_code DESC LIMIT 600", $sa); }
+/** Amounts per currency as one text: «12.345 EUR · 800 USD». */
+function pjb_money(array $byCur): string { $o = []; foreach ($byCur as $c => $v) $o[] = number_format((float)$v, 0, ',', '.') . ' ' . $c; return implode(' · ', $o); }
 function pjb_days(string $from, string $to): int { return (int) floor((strtotime($to) - strtotime($from)) / 86400); }
 function pjb_cell(string $state, string $main, string $sub = '', string $url = ''): array { return ['state' => $state, 'main' => $main, 'sub' => $sub, 'url' => $url]; }
 /* ---- R97-350: the dashboard by vessel (several projects, possibly of several companies) and the choice of the sub-projects shown ---- */
@@ -71,7 +73,7 @@ function pjb_data(array $P): array {
     $key = fn($sid) => isset($R[(int)$sid]) ? (int)$sid : 0; $cause = function (int $k, int $days, string $text, string $url) use (&$R) { if ($days > 0) $R[$k]['delays'][] = ['days' => $days, 'text' => $text, 'url' => $url]; };
     $lp = ['project' => $pid]; $po = function_exists('po_has') && po_has() && function_exists('po_can') && po_can();
     // offers
-    if (function_exists('of_has') && of_has() && of_visible()) foreach (all('SELECT id, subproject_id, status, offer_no, sq_no, valid_until FROM offers WHERE project_id = ?', [$pid]) as $o) $R[$key($o['subproject_id'])]['of'][] = $o + ['b' => $o['status'] === 'draft' ? 'draft' : of_status_behaves((string)$o['status'])];
+    if (function_exists('of_has') && of_has() && of_visible()) foreach (all('SELECT id, subproject_id, status, offer_no, sq_no, valid_until, amount, currency FROM offers WHERE project_id = ?', [$pid]) as $o) $R[$key($o['subproject_id'])]['of'][] = $o + ['b' => $o['status'] === 'draft' ? 'draft' : of_status_behaves((string)$o['status'])];
     // requisitions with their flow
     if (function_exists('prf_has') && prf_has() && function_exists('prq_can') && prq_can()) { $rq = all("SELECT r.* FROM pr_requests r WHERE r.project_id = ? AND r.status NOT IN ('draft','cancelled')", [$pid]); $FL = prf_flows($rq);
         foreach ($rq as $r) { $f = $FL[(int)$r['id']] ?? ['stage' => '', 'late' => false]; $k = $key($r['subproject_id']); $R[$k]['pr'][] = ['id' => (int)$r['id'], 'no' => $r['pr_no'], 'status' => $r['status'], 'stage' => $f['stage'], 'late' => $f['late']];
@@ -98,7 +100,7 @@ function pjb_data(array $P): array {
         if ((int)$i['ov'] > 0 && $i['oldest']) $R[$k]['delays'][] = ['days' => 0, 'risk' => true, 'text' => t('pjb.d_iss', ['n' => (int)$i['ov'], 'd' => $dt($i['oldest'])]), 'url' => $k ? url('subproject', ['id' => $k, 'tab' => 'issues']) : url('projects', ['project' => $pid])]; }
     if ($withBudget) bg_prime(array_column($subs, 'id'));
     // the board
-    $rows = []; $tot = ['of' => [0, 0, 0], 'pr' => [0, 0], 'rfq' => [0, 0, 0], 'po' => [0, 0, 0], 'pd' => [0, 0], 'iss' => [0, 0], 'pb' => 0.0, 'pc' => 0.0, 'bh' => 0.0, 'ah' => 0.0, 'pct' => [], 'fc' => null, 'dl' => null]; $delays = [];
+    $rows = []; $tot = ['of' => [0, 0, 0], 'pr' => [0, 0], 'rfq' => [0, 0, 0], 'po' => [0, 0, 0], 'pd' => [0, 0], 'iss' => [0, 0], 'pb' => 0.0, 'pc' => 0.0, 'bh' => 0.0, 'ah' => 0.0, 'pct' => [], 'fc' => null, 'dl' => null, 'amt' => []]; $delays = [];
     foreach ($R as $k => $X) { $s = $X['sub']; if (!$s && !$X['of'] && !$X['pr'] && !$X['rfq'] && !$X['po'] && !$X['pd'] && !$X['iss']['n']) continue;
         $f2 = $s ? ['sub' => $k] : []; $c = [];
         // status
@@ -107,6 +109,9 @@ function pjb_data(array $P): array {
         $n = count($X['of']); $ap = count(array_filter($X['of'], fn($o) => in_array($o['b'], ['approved', 'closed_won'], true))); $op = count(array_filter($X['of'], fn($o) => $o['b'] === 'open')); $dr = count(array_filter($X['of'], fn($o) => $o['b'] === 'draft')); $exp = count(array_filter($X['of'], fn($o) => $o['b'] === 'open' && $o['valid_until'] && $o['valid_until'] < $today));
         $live = $ap + $op + $dr; $tot['of'][0] += $ap; $tot['of'][1] += $live; $tot['of'][2] += $op; $ou = url('offers', $lp + $f2 + ['status' => '']);
         $c['offer'] = !$n || !$live ? pjb_cell('na', $n ? t('pjb.of_lost') : t('pjb.none'), '', $n ? $ou : '') : ($ap === $live ? pjb_cell('ok', t('pjb.of_accepted'), $live > 1 ? t('pjb.n_of_m', ['n' => $ap, 'm' => $live]) : (string)(($X['of'][0]['sq_no'] ?? '') ?: $X['of'][0]['offer_no']), $ou) : pjb_cell($exp ? 'bad' : 'run', $op ? t('pjb.of_waiting') : t('pjb.of_draft'), t('pjb.n_of_m', ['n' => $ap, 'm' => $live]) . ($exp ? ' · ' . t('pjb.of_expired', ['n' => $exp]) : ''), $ou));
+        // R97-352: the offers behind the cell — their numbers and their amount (the offers not lost), shown in the cell and carried to the exports
+        $oAmt = []; $oNos = []; foreach ($X['of'] as $o) if (in_array($o['b'], ['approved', 'closed_won', 'open', 'draft'], true)) { $cu = (string)($o['currency'] ?: 'EUR'); $oAmt[$cu] = ($oAmt[$cu] ?? 0.0) + (float)$o['amount']; $tot['amt'][$cu] = ($tot['amt'][$cu] ?? 0.0) + (float)$o['amount']; $oNos[] = (string)(($o['sq_no'] ?? '') ?: $o['offer_no']); }
+        if ($oAmt) $c['offer']['sub'] = trim($c['offer']['sub'] . ' · ' . pjb_money($oAmt), ' ·');
         // requisitions
         $n = count($X['pr']); $done = count(array_filter($X['pr'], fn($r) => $r['stage'] === 'done' || $r['status'] === 'closed')); $lt = count(array_filter($X['pr'], fn($r) => $r['late'])); $wa = count(array_filter($X['pr'], fn($r) => $r['stage'] === 'approve')); $tot['pr'][0] += $n - $done; $tot['pr'][1] += $lt;
         $ru = url('requisitions', ['project_id' => $pid, 'status' => ''] + ($s ? ['subproject_id' => $k] : []));
@@ -138,7 +143,7 @@ function pjb_data(array $P): array {
         if ($s) { if ($dl && ($tot['dl'] === null || $dl > $tot['dl'])) $tot['dl'] = $dl; if ($fc && !$done_ && ($tot['fc'] === null || $fc > $tot['fc'])) $tot['fc'] = $fc; }
         $c['delivery'] = !$s ? pjb_cell('na', '—') : ($done_ ? pjb_cell('ok', $dl ? $dt($dl) : t('pjb.st_done'), !empty($s['completed_at']) ? t('pjb.done_on', ['d' => $dt($s['completed_at'])]) : t('pjb.st_done'), url('subproject', ['id' => $k])) : (!$dl ? pjb_cell($max ? 'bad' : 'na', t('pjb.no_date'), $max ? t('pjb.plus_days', ['n' => $max]) : '', url('subproject', ['id' => $k])) : pjb_cell($max ? 'bad' : 'ok', $dt($dl), $max ? $dt($fc) . ' · ' . t('pjb.plus_days', ['n' => $max]) : t('pjb.on_time'), url('subproject', ['id' => $k]))));
         foreach ($X['delays'] as $d) $delays[] = $d + ['sub' => $s ? (string)$s['code'] : t('pjb.project_level'), 'sid' => $k];
-        $rows[] = ['sid' => $k, 'sub' => $s, 'cells' => $c, 'delay' => $max, 'forecast' => $fc];
+        $rows[] = ['sid' => $k, 'sub' => $s, 'cells' => $c, 'delay' => $max, 'forecast' => $fc, 'deadline' => $dl, 'offer_nos' => $oNos, 'offer_amt' => $oAmt];
     }
     usort($delays, fn($a, $b) => [$b['days'], $a['sub']] <=> [$a['days'], $b['sub']]);
     // the project: delivery date, forecast (latest of the sub-projects and of its own date, or the date set by the project manager)
@@ -154,7 +159,7 @@ function pjb_data(array $P): array {
 function pjb_total_cells(array $D, int $pid): array {
     $T = $D['tot']; $c = []; $n = fn(string $k, array $a = []) => t($k, $a); $po = $D['po'];
     $c['status'] = pjb_cell($D['progress'] >= 100 ? 'ok' : 'run', $D['progress'] . ' %', '', url('projects', ['project' => $pid]));
-    $c['offer'] = !$T['of'][1] ? pjb_cell('na', $n('pjb.none')) : pjb_cell($T['of'][0] === $T['of'][1] ? 'ok' : 'run', $n('pjb.n_of_m', ['n' => $T['of'][0], 'm' => $T['of'][1]]), $n('pjb.of_accepted_l'), url('offers', ['project' => $pid, 'status' => '']));
+    $c['offer'] = !$T['of'][1] ? pjb_cell('na', $n('pjb.none')) : pjb_cell($T['of'][0] === $T['of'][1] ? 'ok' : 'run', $n('pjb.n_of_m', ['n' => $T['of'][0], 'm' => $T['of'][1]]), trim($n('pjb.of_accepted_l') . ($T['amt'] ? ' · ' . pjb_money($T['amt']) : '')), url('offers', ['project' => $pid, 'status' => '']));
     $c['pr'] = !$T['pr'][0] ? pjb_cell('ok', $n('pjb.all_done')) : pjb_cell($T['pr'][1] ? 'bad' : 'run', $n('pjb.n_open', ['n' => $T['pr'][0]]), $T['pr'][1] ? $n('pjb.n_late', ['n' => $T['pr'][1]]) : '', url('requisitions', ['project_id' => $pid, 'status' => 'open']));
     $c['rfq'] = !$T['rfq'][0] ? pjb_cell('na', $n('pjb.none')) : pjb_cell($T['rfq'][1] ? 'bad' : ($T['rfq'][2] ? 'run' : 'ok'), $n('pjb.rfq_n', ['n' => $T['rfq'][0]]), $T['rfq'][1] ? $n('pjb.n_late', ['n' => $T['rfq'][1]]) : ($T['rfq'][2] ? $n('pjb.n_open', ['n' => $T['rfq'][2]]) : $n('pjb.rfq_awarded')), $po ? url('purchase_orders', ['tab' => 'rfq', 'project_id' => $pid, 'status' => '']) : '');
     $c['po'] = !$T['po'][1] ? pjb_cell('na', $n('pjb.none')) : pjb_cell($T['po'][2] ? 'bad' : ($T['po'][0] === $T['po'][1] ? 'ok' : 'run'), $n('pjb.n_of_m', ['n' => $T['po'][0], 'm' => $T['po'][1]]), $T['po'][2] ? $n('pjb.n_late', ['n' => $T['po'][2]]) : $n('pjb.po_received'), $po ? url('purchase_orders', ['tab' => 'po', 'project_id' => $pid, 'status' => '']) : '');

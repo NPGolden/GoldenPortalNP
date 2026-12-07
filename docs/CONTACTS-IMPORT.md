@@ -5881,3 +5881,20 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** The ticked values are checked against the list on the server; nothing else changed.
 
+## §630 Project dashboard: offer amount, columns shown, Excel, PDF, e-mail (GAS-CP-R97-352, v1.307.5)
+
+**Requested.** See or hide the column with the corresponding offer and the amount; export the dashboard data to an Excel report and to PDF, and send it with e-mail.
+
+**Code.**
+- `app/pjb.php` `pjb_data()`: the offers are read with amount and currency; the offer cell carries number and amount (offers not lost, summed per currency), each row keeps `offer_nos`, `offer_amt`, `deadline`; totals `tot.amt`; `pjb_money()`.
+- `app/pjx.php` (new): `PJX_COLS`, `pjx_cols_all()`, `pjx_hidden()` (form: `cols=1` + `col[]`; links: `hide[]`; only names of the list), `pjx_cols()`, `pjx_build($pid, $vid, $F)` (one project or the projects of a vessel in scope), `pjx_sheets()`, `pjx_pdf()` (AccReport, two passes for «Page n of m»), `pjx_att_key()`, `pjx_em_attachment()`, `pjx_download()`.
+- `app/em.php`: attachment kind `pjb`. `index.php`: module loaded.
+- `views/project_dash.php`, `views/_project_dash_vessel.php`: line «Columns shown», buttons Excel / PDF (`&format=`), e-mail card with a prepared text and both files.
+- 17 texts `pjx.*`.
+
+**Tests (bench, invented data).** Offer cell and total with amount; hidden columns from address and from form; Excel with offer number and numeric amount, and without offer and budgets (no amount anywhere in the sheet); xlsx and PDF built for a project and a vessel; unknown project or vessel gives nothing; attachment keys through `em_attachment()` for both formats; bad keys give nothing; pages render without warnings; PDF inspected.
+
+**Not done.** No e-mail was sent on the bench. The files are not kept in the portal (they are made when asked). The column choice is in the address, not remembered per user. The requisitions list and other lists behind the cells are not part of the file.
+
+**Security.** See the IT handbook entry. Proposed: an option per account role that removes offer amounts and budgets from files made for sending (now a warning and the choice of the sender).
+
