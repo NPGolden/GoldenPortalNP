@@ -338,7 +338,7 @@ function hre_register(array $f = []): array {
 /** R97-324: the people who have lines in the register (for the filter), limited to some categories for a reader. */
 function hre_register_people(?array $cats = null): array {
     if (!hre_has()) return []; $cc = $cats === null ? null : array_values(array_intersect(HRE_CATS, $cats));
-    try { return all("SELECT DISTINCT p.id, p.name_en FROM hr_eq_items i JOIN hr_people p ON p.id = i.person_id WHERE i.status <> 'followed'" . ($cc === null ? '' : ($cc ? " AND i.category IN ('" . implode("','", $cc) . "')" : ' AND 0')) . ' ORDER BY p.name_en'); } catch (Throwable $e) { return []; }
+    try { return all("SELECT DISTINCT p.id, p.name_en, cu.email FROM hr_eq_items i JOIN hr_people p ON p.id = i.person_id LEFT JOIN customer_users cu ON cu.id = p.user_id WHERE i.status <> 'followed'" . ($cc === null ? '' : ($cc ? " AND i.category IN ('" . implode("','", $cc) . "')" : ' AND 0')) . ' ORDER BY p.name_en'); } catch (Throwable $e) { return []; }
 }
 function hre_register_sheets(array $rows): array {
     $h = [t('hr.person'), t('hre.category'), t('hre.description'), t('hre.serial'), t('hre.tag'), t('hre.qty'), t('hre.size'), t('hre.cond_out'), t('th.status'), t('hre.issue_list'), t('hre.issued_on'), t('hre.expires'), t('hre.return_list'), t('hre.returned_on'), t('hre.result_note')];

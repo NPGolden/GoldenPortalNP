@@ -5837,3 +5837,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** No new input, page or permission: the card reads counts only and shows names of staff to staff as before. Proposed: none for this change; the open points of the previous releases stand (server check of acceptance links per document kind, dependency alerts on GitHub).
 
+## §627 Tools and equipment: one drop-down for the person, by name or e-mail, with portal users (GAS-CP-R97-349, v1.307.2)
+
+**Requested.** For tools and equipment, a drop-down in which the user searches and selects also among the portal users and their e-mail.
+
+**Code.** `app/eqp.php`: `eqp_who_label()` («Name — e-mail», the account name in brackets when it differs), `eqp_pick_people()` (active personnel with the e-mail of their account, then the active company accounts without a personnel record as `u<id>`; accounts of people who left are not offered), `eqp_pick_options()` (the users in an `<optgroup>`), `eqp_pick_resolve()` (→ person id, name, account id; an account that has a personnel record resolves to it; a customer account or an unknown value resolves to nothing), `eqp_pick_person_id()` (refusal with the name when there is no personnel record). Used by `eqp_give` (unit page), the «give several» form of the instruments register (`views/isms.php`) and `ptl_give` (`views/project_tools.php` — a user without a record is noted by name, as a typed name was before). `ptl_staff()` and `eqp_people()`, `hre_register_people()` carry the e-mail for the supervisor choice and the filters. Three texts `eqp.*`.
+
+**Decision.** No personnel record is created automatically for a portal user: such a record would appear in the HR lists (leave, monthly status). The register hand-out answers with the reason instead.
+
+**Tests (bench).** Labels with e-mail; no account twice; person and account-of-person resolve; unknown values and a customer account resolve to nothing; user without record gives the name and is refused for the register; option count equals list; five pages render without warnings.
+
+**Not done.** The apps keep their own person list. The hand-over forms inside the HR person page are per person already and are unchanged.
+
+**Security.** The chosen value is resolved on the server against active company accounts and personnel only; customer accounts cannot be chosen even by a forged value. The e-mail addresses shown are the company addresses of staff, visible only to staff who may give tools. No new permission.
+

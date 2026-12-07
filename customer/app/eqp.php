@@ -51,7 +51,33 @@ function eqp_stats(): array {
     }
     return $o;
 }
-function eqp_people(): array { try { return all("SELECT DISTINCT p.id, p.name_en FROM inv_serials s JOIN hr_people p ON p.id = s.person_id WHERE s.status = 'with_person' ORDER BY p.name_en"); } catch (Throwable $e) { return []; } }
+function eqp_people(): array { try { return all("SELECT DISTINCT p.id, p.name_en, cu.email FROM inv_serials s JOIN hr_people p ON p.id = s.person_id LEFT JOIN customer_users cu ON cu.id = p.user_id WHERE s.status = 'with_person' ORDER BY p.name_en"); } catch (Throwable $e) { return []; } }
+/* ---- R97-349: one way to choose a person on the tools and equipment pages — the personnel and the portal users, found by name or by e-mail ---- */
+/** "Name — e-mail": what a drop-down shows and searches. */
+function eqp_who_label(string $name, ?string $email, string $alt = ''): string { $alt = trim($alt); $email = trim((string)$email); return trim($name) . ($alt !== '' && mb_strtolower($alt) !== mb_strtolower(trim($name)) ? ' (' . $alt . ')' : '') . ($email !== '' ? ' — ' . $email : ''); }
+/** The people a tool or a unit can go to: [['v' => '<person id>' | 'u<account id>', 'label', 'user' => bool], …] — first the personnel (with the e-mail of their account), then the active portal users of the company that have no personnel record. */
+function eqp_pick_people(): array {
+    static $m = null; if ($m !== null) return $m; $m = []; $seen = [];
+    foreach (hr_people(true) as $p) { $m[] = ['v' => (string)(int)$p['id'], 'label' => eqp_who_label((string)$p['name_en'], $p['email'] ?? null, (string)($p['account_name'] ?? '')), 'user' => false]; if (!empty($p['user_id'])) $seen[(int)$p['user_id']] = 1; }
+    foreach (hr_people(false) as $p) if (!empty($p['user_id'])) $seen[(int)$p['user_id']] = 1;   // an account of a person who left is not offered again as a user
+    try { $us = all("SELECT id, full_name, email FROM customer_users WHERE is_active = 1 AND role <> 'customer' ORDER BY full_name"); if (function_exists('hr_here')) $us = hr_here($us); } catch (Throwable $e) { $us = []; }
+    foreach ($us as $u) if (!isset($seen[(int)$u['id']])) $m[] = ['v' => 'u' . (int)$u['id'], 'label' => eqp_who_label((string)$u['full_name'], (string)$u['email']), 'user' => true];
+    return $m;
+}
+/** The <option>s of that drop-down, the portal users in their own group. */
+function eqp_pick_options($sel = ''): string {
+    $h = ''; $us = '';
+    foreach (eqp_pick_people() as $o) { $x = '<option value="' . e($o['v']) . '"' . ((string)$sel === $o['v'] ? ' selected' : '') . '>' . e($o['label']) . '</option>'; if ($o['user']) $us .= $x; else $h .= $x; }
+    return $h . ($us !== '' ? '<optgroup label="' . e(t('eqp.pick_users')) . '">' . $us . '</optgroup>' : '');
+}
+/** What was chosen: [person id (0 when a portal user has no personnel record), name, account id]. A value that is not of the list gives [0, '', 0]. */
+function eqp_pick_resolve($raw): array {
+    $raw = trim((string)$raw);
+    if (preg_match('/^u(\d+)$/', $raw, $mm)) { $u = one("SELECT id, full_name FROM customer_users WHERE id = ? AND is_active = 1 AND role <> 'customer'", [(int)$mm[1]]); if (!$u) return [0, '', 0]; $p = hr_person_of_user((int)$u['id']); return $p && !empty($p['is_active']) ? [(int)$p['id'], (string)$p['name_en'], (int)$u['id']] : [0, (string)$u['full_name'], (int)$u['id']]; }
+    $p = ctype_digit($raw) && (int)$raw > 0 ? hr_person((int)$raw) : null; return $p ? [(int)$p['id'], (string)$p['name_en'], (int)($p['user_id'] ?? 0)] : [0, '', 0];
+}
+/** For a hand-out that needs a personnel record (the register of the equipment a person holds): the person id, or a clear refusal for a portal user without one. */
+function eqp_pick_person_id($raw): int { [$pid, $name] = eqp_pick_resolve($raw); if (!$pid && $name !== '') throw new RuntimeException(t('eqp.e_no_record', ['n' => $name])); return $pid; }
 function eqp_cats(): array { try { return all('SELECT DISTINCT c.id, c.name FROM inv_items i JOIN inv_categories c ON c.id = i.category_id WHERE i.is_asset = 1 ORDER BY c.name'); } catch (Throwable $e) { return []; } }
 /** R97-304 — the categories of company tools: two that are always offered, then every category already used by a tool. A new one is typed by the user. */
 const EQP_BASE_CATS = ['Tools', 'Measuring instruments'];
@@ -128,7 +154,7 @@ function eqp_give_unit(int $id, int $personId, string $catWanted = 'tool', strin
     return [$pid, $line, $cat];
 }
 function eqp_give_from_post(): int {
-    [$pid, $line] = eqp_give_unit((int)($_POST['unit_id'] ?? 0), (int)($_POST['person_id'] ?? 0), (string)($_POST['category'] ?? 'tool'), (string)($_POST['cond_out'] ?? 'good'), (string)($_POST['note'] ?? ''));
+    [$pid, $line] = eqp_give_unit((int)($_POST['unit_id'] ?? 0), eqp_pick_person_id($_POST['person_id'] ?? ''), (string)($_POST['category'] ?? 'tool'), (string)($_POST['cond_out'] ?? 'good'), (string)($_POST['note'] ?? ''));
     if ($line) hre_issue_direct($pid, [$line]);   // R97-292: a tool goes to the person at once — the list waits for the person, not for HR
     return $pid;
 }
@@ -137,7 +163,7 @@ function eqp_give_from_post(): int {
 function eqp_give_many_from_post(): array {
     if (!eqp_can_give() || !eqp_qh()) throw new RuntimeException(t('err.noaccess'));
     $recs = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['rec'] ?? []))))), 0, 300); if (!$recs) throw new RuntimeException(t('eqp.many_none'));
-    $to = (string)($_POST['person_id'] ?? ''); $byOwner = $to === 'owner'; $pid0 = $byOwner ? 0 : (int)$to; if (!$byOwner && (!$pid0 || !hr_person($pid0))) throw new RuntimeException(t('eqp.many_noperson'));
+    $to = (string)($_POST['person_id'] ?? ''); $byOwner = $to === 'owner'; $pid0 = $byOwner ? 0 : eqp_pick_person_id($to); if (!$byOwner && (!$pid0 || !hr_person($pid0))) throw new RuntimeException(t('eqp.many_noperson'));
     $units = eqp_of_ism($recs); $res = ['given' => 0, 'people' => 0, 'skip' => []]; $lines = []; $skip = function (string $k) use (&$res) { $res['skip'][$k] = ($res['skip'][$k] ?? 0) + 1; };
     $owners = []; if ($byOwner) foreach (all('SELECT id, owner_user_id FROM ism_records WHERE reg = ? AND id IN (' . implode(',', $recs) . ')', ['qequip']) as $r) $owners[(int)$r['id']] = (int)$r['owner_user_id'];
     foreach ($recs as $rid) { $u = $units[$rid] ?? null;

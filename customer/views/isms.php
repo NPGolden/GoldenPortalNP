@@ -93,7 +93,7 @@ layout_head($TT . ($reg ? ' · ' . ism_reg_title($reg) : ''), $PG);
   if ($reg === 'qequip' && $eqpMap): $eqN = ['p' => 0, 'w' => 0, 's' => 0]; foreach ($rows as $r_) { $eu_ = $eqpMap[(int)$r_['id']] ?? null; if (!$eu_) continue; if ($eu_['status'] === 'with_person') { $eqN['p']++; if (in_array((string)$eu_['eq_status'], ['pending', 'draft'], true)) $eqN['w']++; } elseif ($eu_['status'] === 'in_stock') $eqN['s']++; } ?>
   <p class="hint" style="margin:0 0 8px;">👤 <?= e(t('eqp.many_sum', $eqN)) ?></p>
   <?php if ($eqpGive): ?><form method="post" id="eqp-many" class="fltbar" data-lock style="grid-template-columns: 1.6fr auto; margin-bottom:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="eqp_give_many">
-    <div class="field"><label><?= tt('eqp.many_to') ?></label><select name="person_id" required><option value="">—</option><option value="owner"><?= tt('eqp.many_owner') ?></option><?php foreach (hr_people(true) as $p_): ?><option value="<?= (int)$p_['id'] ?>"><?= e($p_['name_en']) ?></option><?php endforeach; ?></select></div>
+    <div class="field"><label><?= tt('eqp.many_to') ?></label><select name="person_id" required><option value="">—</option><option value="owner"><?= tt('eqp.many_owner') ?></option><?= eqp_pick_options() /* R97-349 */ ?></select><span class="hint"><?= tt('eqp.pick_hint') ?></span></div>
     <div class="fltbar-actions"><button class="btn btn--gold btn--sm" type="submit" data-confirm="<?= tt('eqp.many_confirm') ?>">👤 <?= tt('eqp.many_btn') ?></button></div>
   </form><p class="hint" style="margin:-4px 0 10px;"><?= tt('eqp.many_hint') ?></p><?php endif; ?>
   <?php endif; ?>

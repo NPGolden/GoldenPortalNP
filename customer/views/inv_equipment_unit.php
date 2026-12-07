@@ -89,7 +89,7 @@ layout_head(eqp_no($r) . ' · ' . t('eqp.title'), 'inventory');
       <?php else: ?>
       <?php if ($c && in_array($c[0], ['expired', 'none'], true)): ?><div class="flash flash--warn"><?= tt('eqp.give_expired') ?></div><?php endif; ?>
       <form method="post" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="eqp_give"><input type="hidden" name="unit_id" value="<?= $id ?>">
-        <div class="field"><label><?= tt('eqp.give_to') ?></label><select name="person_id" required><option value="">—</option><?php foreach (hr_people(true) as $p): ?><option value="<?= (int)$p['id'] ?>"><?= e($p['name_en']) ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label><?= tt('eqp.give_to') ?></label><select name="person_id" required><option value="">—</option><?= eqp_pick_options() /* R97-349 */ ?></select><span class="hint"><?= tt('eqp.pick_hint') ?></span></div>
         <div class="grid grid-2">
           <div class="field"><label><?= tt('hre.category') ?></label><?php if ($c): ?><input value="<?= e(hre_cat_label('instrument')) ?>" disabled><?php else: ?><select name="category" data-nosearch><?php foreach (array_diff($mine, ['instrument']) as $k): ?><option value="<?= $k ?>"<?= $k === 'tool' ? ' selected' : '' ?>><?= e(hre_cat_label($k)) ?></option><?php endforeach; ?></select><?php endif; ?></div>
           <div class="field"><label><?= tt('hre.cond_out') ?></label><select name="cond_out" data-nosearch><?php foreach (HRE_CONDS as $k): ?><option value="<?= $k ?>"<?= $k === 'good' ? ' selected' : '' ?>><?= tt('hre.k_' . $k) ?></option><?php endforeach; ?></select></div>
