@@ -33,22 +33,35 @@ function cache_flush(): int { if (cache_backend() === 'apcu') { apcu_clear_cache
 function cache_sweep(): int { if (cache_backend() === 'apcu') return 0; $n = 0; foreach ((array) @glob(cache_dir() . '/*.cache') as $f) { $raw = @file_get_contents($f); $d = $raw !== false ? @unserialize($raw, ['allowed_classes' => false]) : null; if (!is_array($d) || ($d['exp'] ?? 0) < time()) { @unlink($f); $n++; } } return $n; }
 
 /* ------------------------------------------------------------------ query meter */
-$GLOBALS['cp_q'] = ['n' => 0, 'ms' => 0.0, 't0' => microtime(true), 'slow' => []];
+$GLOBALS['cp_q'] = ['n' => 0, 'ms' => 0.0, 't0' => microtime(true), 'slow' => [], 'rep' => []];   // R97-353: rep = how many times each statement ran
 require_once __DIR__ . '/perf.php';   // R97-046 advanced diagnostics (phases, outbound calls, jobs, slow statements, errors, trend)
-function db_meter(string $sql, float $ms): void { $m = &$GLOBALS['cp_q']; $m['n']++; $m['ms'] += $ms; if ($ms > 300 && count($m['slow']) < 5) $m['slow'][] = [round($ms), mb_substr(preg_replace('/\s+/', ' ', $sql), 0, 160)]; if ($ms > PERF_SLOW_SQL_MS) perf_slow_query($sql, $ms); }
+function db_meter(string $sql, float $ms): void { $m = &$GLOBALS['cp_q']; $m['n']++; $m['ms'] += $ms; $k = substr($sql, 0, 140); if (isset($m['rep'][$k])) $m['rep'][$k]++; elseif (count($m['rep']) < 400) $m['rep'][$k] = 1;   /* R97-353: one count per statement text; at most 400 different texts are kept */ if ($ms > 300 && count($m['slow']) < 5) $m['slow'][] = [round($ms), mb_substr(preg_replace('/\s+/', ' ', $sql), 0, 160)]; if ($ms > PERF_SLOW_SQL_MS) perf_slow_query($sql, $ms); }
 function db_stats(): array { $m = $GLOBALS['cp_q']; return ['queries' => (int)$m['n'], 'db_ms' => (int) round($m['ms']), 'page_ms' => (int) round((microtime(true) - $m['t0']) * 1000), 'slow' => $m['slow']]; }
+/** R97-353: the statements a page ran most often — the per-row statement of a loop shows here. Numbers and quoted values are taken out, so no data of a record is kept,
+ *  and texts that differ only in an id count as one. Only statements that ran at least $min times; the $top most repeated, as «212× SELECT …». */
+function db_meter_repeats(int $top = 3, int $min = 10): string {
+    $by = [];
+    foreach ((array)($GLOBALS['cp_q']['rep'] ?? []) as $sql => $n) {
+        $k = (string) preg_replace(["/'[^']*'/", '/"[^"]*"/'], "\x01", mb_scrub((string)$sql));   // quoted values out first …
+        $k = (string) preg_replace(["/['\"].*$/s", '/\b\d+\b/', '/\s+/', '/(?:N|\?)(?:\s*,\s*(?:N|\?))+/'], ["\x01", 'N', ' ', '…'], $k);   // … then a value cut by the 140 characters of the count, numbers, lists of values
+        $k = str_replace("\x01", "'…'", $k);
+        $k = mb_substr(trim($k), 0, 110); $by[$k] = ($by[$k] ?? 0) + $n;
+    }
+    arsort($by); $out = []; foreach (array_slice($by, 0, $top, true) as $k => $n) if ($n >= $min) $out[] = $n . '× ' . $k;
+    return implode(' | ', $out);
+}
 /** Called at the end of a page: a slow page (> 2 s or > 150 queries) is logged for Diagnostics. */
 function db_meter_finish(string $page): void {
     $s = db_stats(); perf_finish($page, $s);   // R97-046: every page feeds the trend
     if ($s['page_ms'] < 2000 && $s['queries'] < 150) return; $ph = perf_phases();
     $f = dirname(__DIR__) . '/storage/slow-pages.log'; $u = function_exists('current_user') ? current_user() : null;
-    @file_put_contents($f, date('Y-m-d H:i:s') . "\t" . $page . "\t" . $s['page_ms'] . " ms\t" . $s['queries'] . " q\t" . $s['db_ms'] . " db ms\t" . (string)($u['email'] ?? '-') . "\t" . implode(' | ', array_map(fn($x) => $x[0] . ' ms ' . $x[1], $s['slow'])) . "\tboot=" . $ph['boot'] . ';prep=' . $ph['prep'] . ';render=' . $ph['render'] . ';out=' . $ph['out'] . ';outn=' . $ph['outn'] . ';sess=' . (int) round((float)($GLOBALS['cp_sess_ms'] ?? 0)) . ';conn=' . (int) round((float)($GLOBALS['cp_conn_ms'] ?? 0)) . "\n", FILE_APPEND | LOCK_EX);   // R97-046: 8th field = where the time went · R97-265: sess = waited for the session, conn = reaching the database (both inside boot)
+    @file_put_contents($f, date('Y-m-d H:i:s') . "\t" . $page . "\t" . $s['page_ms'] . " ms\t" . $s['queries'] . " q\t" . $s['db_ms'] . " db ms\t" . (string)($u['email'] ?? '-') . "\t" . implode(' | ', array_map(fn($x) => $x[0] . ' ms ' . $x[1], $s['slow'])) . "\tboot=" . $ph['boot'] . ';prep=' . $ph['prep'] . ';render=' . $ph['render'] . ';out=' . $ph['out'] . ';outn=' . $ph['outn'] . ';sess=' . (int) round((float)($GLOBALS['cp_sess_ms'] ?? 0)) . ';conn=' . (int) round((float)($GLOBALS['cp_conn_ms'] ?? 0)) . "\t" . db_meter_repeats() . "\n", FILE_APPEND | LOCK_EX);   // R97-046: 8th field = where the time went · R97-265: sess = waited for the session, conn = reaching the database (both inside boot) · R97-353: 9th field = the statements repeated most
 }
 /** Slowest pages for Diagnostics: last 200 lines, sorted by ms. */
 function db_slow_pages(int $n = 8): array {
     $f = dirname(__DIR__) . '/storage/slow-pages.log'; if (!is_file($f)) return [];
     $lines = array_slice(array_filter(explode("\n", (string) @file_get_contents($f))), -200); $rows = [];
-    foreach ($lines as $l) { $p = explode("\t", $l); if (count($p) < 5) continue; $rows[] = ['at' => $p[0], 'page' => $p[1], 'ms' => (int)$p[2], 'q' => (int)$p[3], 'db' => (int)$p[4], 'who' => $p[5] ?? '', 'slow' => $p[6] ?? '', 'ph' => isset($p[7]) ? perf_phase_text($p[7]) : []]; }
+    foreach ($lines as $l) { $p = explode("\t", $l); if (count($p) < 5) continue; $rows[] = ['at' => $p[0], 'page' => $p[1], 'ms' => (int)$p[2], 'q' => (int)$p[3], 'db' => (int)$p[4], 'who' => $p[5] ?? '', 'slow' => $p[6] ?? '', 'ph' => isset($p[7]) ? perf_phase_text($p[7]) : [], 'rep' => $p[8] ?? '']; }
     usort($rows, fn($a, $b) => $b['ms'] <=> $a['ms']); return array_slice($rows, 0, $n);
 }
 

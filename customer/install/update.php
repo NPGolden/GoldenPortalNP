@@ -10,7 +10,8 @@
  * Steps (each one reported, the run stops at the first failure):
  *   1 token + lock          2 zip + manifest integrity (sha256 of every entry)
  *   3 backup                files about to change → storage/backups/<stamp>/files/, full DB dump → db.sql.gz
- *   4 extract               every entry except app/config.php and storage/*, written to a temp name then renamed
+ *   4 extract               every entry except app/config.php and storage/*, written to a temp name then renamed;
+ *                           modules, views and texts first, the pages that load them (index.php, sign.php, api/v1/*.php …) last   (R97-353)
  *   5 migrations            cp_patches() steps whose check fails, oldest first, each statement idempotent-tolerant
  *   6 self-check            install/cp_selfcheck.php captured, WARN / FAIL lines counted
  * The zip stays in storage/updates/ (renamed *.applied) and the previous files in storage/backups/ for a roll-back.
@@ -82,6 +83,10 @@ for ($i = 0; $i < $zip->numFiles; $i++) {
     if (isset($manifest['files'][$n])) { $h = hash('sha256', (string)$zip->getFromIndex($i)); if ($h !== $manifest['files'][$n]['sha256']) $bad[] = $n; }
 }
 if ($bad) $fail(400, 'zip content does not match its manifest', ['files' => array_slice($bad, 0, 20)]);
+// R97-353: the pages that load the modules (index.php, sign.php, the app service …) are written last — a request that arrives while the files are being
+// replaced then finds either the old page, which asks only for modules that are there, or the new page with every new module already in place (04/12/2026: a new index.php asked for a module not yet written)
+$isEntry = fn(string $n): bool => (bool) preg_match('#^(?:(?:customer|employee)/)?(?:api/v\d+/)?[^/]+\.php$#', $n);
+$entries = array_merge(array_values(array_filter($entries, fn($n) => !$isEntry($n))), array_values(array_filter($entries, $isEntry)));
 $step('verify', 'ok', ['zip' => $zipName, 'version' => $manifest['version'] ?? '?', 'entries' => count($entries)]);
 
 $cur = preg_match("/CP_VERSION\s*=\s*'([^']+)'/", (string)@file_get_contents($root . '/app/version.php'), $mv) ? $mv[1] : '?';   // read, not included: the new file is included after extraction

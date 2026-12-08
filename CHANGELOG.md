@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.307.5** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.307.6** (build 2026-12-08). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.307.6 | GAS-CP-R97-353 | 2026-12-08 | Corrections after the health report of 08/12/2026: the updater writes the pages that load the modules last, so a request during a deployment no longer meets a page asking for a module not yet written; the build date follows the release again; slow pages show the statements they repeated most, in System health and in the daily report | — |
 | 1.307.5 | GAS-CP-R97-352 | 2026-12-07 | Project dashboard: offer number and amount in the offer column, columns shown or hidden, the dashboard as Excel and PDF and sent by e-mail | — |
 | 1.307.4 | GAS-CP-R97-351 | 2026-12-07 | Project dashboard: the sub-projects shown are chosen by status, several at once - Quoted, Active, On hold, Completed | — |
 | 1.307.3 | GAS-CP-R97-350 | 2026-12-07 | Project dashboard: choice by vessel with every project on it, and a filter of the sub-projects shown - completed ones hidden unless asked for | — |

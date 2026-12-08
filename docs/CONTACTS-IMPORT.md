@@ -5898,3 +5898,28 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: an option per account role that removes offer amounts and budgets from files made for sending (now a warning and the choice of the sender).
 
+
+## §631 Corrections after the health report of 08/12/2026 (GAS-CP-R97-353, v1.307.6)
+
+**Requested.** Correct what the daily review of the health report of 08/12/2026 found (confirmed «all»): the fatal lines of 04/12 in the PHP error log, the build date of the report header, and the pages with hundreds of statements.
+
+**Findings.**
+1. `[FAIL] PHP error log` — six lines of 04/12/2026 13:07:44 UTC, `require(app/hsr.php)` failed in `index.php` line 90, version unknown, pages `ping` and `rem_state`. Commit of v1.306.0 (which added `app/hsr.php` and its `require`) is 66 seconds older. `install/update.php` wrote the entries in the order of the zip; `customer/index.php` was replaced before `customer/app/hsr.php`. Not checked against `storage/update.log` of the server (not readable from the bench).
+2. Report header «v1.307.5 (2026-11-30)» — `CP_BUILD` not moved since 30/11.
+3. Projects 373–376 statements (34 visits), Dashboard up to 802, HR person 320, Purchase order 224. The slow-pages log kept only statements over 300 ms, so the repeated statement of a loop was not named; candidates in `views/projects.php` (per sub-project: `pd_sub_fed()` → `eng_stage_pcts()`, `proc_sub_pct()`, `bg_pill()` → `bg_calc()`) could not be confirmed by reading.
+
+**Code.**
+- `install/update.php`: after the verification the entries are put in two groups, order kept inside each — everything else first, then the pages that load modules: a `.php` file directly in the web root, in `customer/`, in `employee/` or in `api/vN/`. Header comment of step 4 extended.
+- `app/version.php`: `CP_VERSION` 1.307.6, `CP_BUILD` 2026-12-08, patch entry.
+- `app/cache.php`: `$GLOBALS['cp_q']['rep']`; `db_meter()` counts each statement text (first 140 bytes, at most 400 texts per request); `db_meter_repeats($top = 3, $min = 10)` merges the texts after replacing quoted values, numbers and value lists, cuts to 110 characters and returns «n× statement | …»; `db_meter_finish()` writes it as the 9th tab field of `storage/slow-pages.log`; `db_slow_pages()` returns it as `rep`.
+- `app/diag.php`: row «Slowest pages» adds «repeated: …»; the daily report lists per page the highest number of statements and the repeated statements of that visit.
+- `views/admin_health.php` (tab Slow pages): the repeated statements under the slow statements in the column Statement.
+- No new text, no database step. Help: IT handbook (full), staff and administrators manual; one line in the PM handbook and the Employee guide.
+
+**Tests (bench).** `php -l` on every changed file. `db_meter_repeats()`: 212 equal statements, 40 statements differing in an id and a quoted name merged into one line without the name, value lists merged, a statement below ten times left out, multibyte text cut safely, cap of 400 texts held; cost of the count 0.17 µs per statement, of the summary 0.26 ms for 300 texts. Order of the updater on a list of 14 names: modules, endpoints, views, texts and assets before `index.php`, `sign.php`, `api/v1/index.php`, `api/v1/bootstrap.php`; nothing lost or doubled. Language files: equal key counts. Manifest rebuilt.
+
+**Not tested.** No deployment was run on the bench: the updater as a whole, the slow-pages log written by a real page, the System health page and the report e-mail with the new lines were not seen with live data — there is no copy of the live database here. Old lines of the log have eight fields; they are read as before (no repeated statements shown).
+
+**Not done.** No page was made faster. The first deployment of this release still runs with the previous updater. The FAIL of the error log stays until 11/12/2026, when the lines leave the seven-day window (or until an administrator clears the log). Slow starts of 1.4–2.3 s (offer, fsr, purchase order) are outside the code as far as the report shows; the web server values must be read once from the browser (Settings › About / Versions › Diagnostics).
+
+**Security.** The repeated statements are written without values: quoted text, numbers and lists are replaced before the line reaches the log, and the log lies in `storage/`, closed to the web, shown to administrators only. Sign-ins of the day: 20 refused of 92, one account locked, most from one address 7 (limit 20 in 15 minutes) — no wave. Proposed, without cost in speed: mask the folder of the hosting account in the error lines of the report e-mail (`app/diag.php`).

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Maintenance release (v1.307.6): corrections of the updater and of the health report for the administrators. No change to your pages.',
       'Project dashboard (v1.307.5). Columns shown: untick the columns you do not want, Apply. Excel and PDF under the board hold what you see. To send it to the customer, hide the offer amounts and the budget columns first, then open Send the dashboard by e-mail, tick the recipients and send.',
       'Project dashboard (v1.307.4). Tick the statuses you want together, for example Active and Completed, then Apply. Only rows needing attention and the search box can be combined with them. The choice stays in the address of the page, so a bookmark keeps it.',
       'Project dashboard (v1.307.3). Choose a vessel to see all its projects on one page, also those of other companies that you may see. Completed sub-projects and completed projects are not shown by default: use Open, Need attention, Completed, All and the search box above the board. The forecast date and your delay notes are still set on the dashboard of each project.',
