@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Notifications (v1.308.1): HR notices and the daily planning are never held back by the module rule. To give a person the notices of a department, tick its module on the account (Accounts page).',
       'Subcontract orders (v1.308.0): approval by the project manager and Accounting; listed in Payables. No change to HR pages.',
       'Project dashboard (v1.307.5): files and e-mail of the dashboard; no personal data in them. No change to HR pages.',
       'Project dashboard (v1.307.4): the filter of sub-projects takes several statuses at once. No change to HR pages.',

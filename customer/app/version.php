@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.308.0';
+const CP_VERSION = '1.308.1';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-354', 'version' => '1.308.1', 'date' => '2026-12-08', 'title' => 'Notifications by module: department notices reach the accounts that hold the module; own notices, HR and daily planning always', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-353', 'version' => '1.308.0', 'date' => '2026-12-08', 'title' => 'Subcontract orders and their amounts: approval by the project manager, then by Accounting; listed in Payables', 'db' => 'install/migrate_cp_r97_353_subcontract_approval_pm_then_accounting.sql', 'check' => 'r9bd'],
         ['ref' => 'GAS-CP-R97-352', 'version' => '1.307.5', 'date' => '2026-12-07', 'title' => 'Project dashboard: offer number and amount in the offer column, columns shown or hidden, the dashboard as Excel and PDF and sent by e-mail', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-351', 'version' => '1.307.4', 'date' => '2026-12-07', 'title' => 'Project dashboard: the sub-projects shown are chosen by status, several at once - Quoted, Active, On hold, Completed', 'db' => null, 'check' => null],

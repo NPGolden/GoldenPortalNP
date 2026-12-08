@@ -5918,3 +5918,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: (1) a rule that the second approval cannot be given by the person who gave the first; (2) compare the supplier invoice with the approved subcontract amount at the three-way check.
 
+## §632 Notifications by module (GAS-CP-R97-354, v1.308.1)
+
+**Reported.** An account with the staff role IT Manager and none of the department modules receives notifications that are not of its modules (commercial, sales). Notifications must follow the modules — and always the person's own, from HR and the daily schedule.
+
+**Cause found.** `pp_managers()` (who is copied on overdue offer follow-ups, and who receives the weekly list of subscriptions as notice and e-mail) took every account whose staff role has scope `full`. Most roles have that scope, so an IT manager counted as a manager of the sales pipeline.
+
+**Code.**
+- `app/pipe.php` `pp_managers()`: administrators, `can_sales`, `can_management`, owner scope, CEO / COO / General Manager / Managing Director.
+- `app/nf.php`: `NF_NEED` (kind → modules: `of`, `pi`, `ctn`, `col`, `oa`, `acc`, `bg`, `sb`, `kpi`, `work:si_mgmt`, `work:si_request`, `work:stock`, `work:prq_rsv`, `work:po_dcheck`, `stk`, `pd`), `nf_user_mods()` (flags of the account + «manages projects»; administrators, management and customers not limited), `nf_own_doc()` (own offer, proforma, production order from the reference), `nf_module_ok()`; `nf_push()` applies it when the notice goes to more than one person. `nf_purge_pipeline()` once (setting `nf_fix_354`): unread `ofu:` and `rsw:` notices of staff outside the new audience, except the owner of the offer.
+
+**Not limited by the rule.** Every kind not in `NF_NEED`: HR (`hrq`, `hrm`, `hrt`, `hrs`, `hra`, `hre`, `hro`, `hry`, `io`, `rc`), planning (`wkp`, `pl`), reminders, security, community, wellness, tickets, service and installation reports, timesheets, works forecasts, drawings, class, documents, ISMS.
+
+**Tests (bench, invented account «IT manager» with a full-scope role and no module).** 15 checks: new audience of the pipeline; modules read; management and administrators not limited; offer notice to several not delivered to him, delivered when for him alone and when the offer is his own; stock notice to procurement only; HR, ticket and planning notices unchanged; production notice to accounting and PM, and to the manager of the order; one-time removal keeps the right ones.
+
+**Not done.** The live notifications of the account were not read (no access to live data) — the cause was found in the code. Notices already read are not removed. No page that shows, per account, which kinds it receives. Administrators are not limited by modules.
+
+**Security.** See the IT handbook entry. Proposed: (1) the same module rule for administrators who are not management, as an option; (2) a table «who receives what» on the Accounts page.
+

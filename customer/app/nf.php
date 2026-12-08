@@ -195,7 +195,54 @@ function nf_may_open(int $uid, string $kind, string $url): bool {
         default:          return true;
     }
 }
-function nf_scope_daily(): int { if (!function_exists('cp_setting') || cp_setting('nf_scope_day', '') === date('Y-m-d')) return 0; cp_setting_set('nf_scope_day', date('Y-m-d')); return nf_purge_forbidden(); }
+/* ---- R97-354: notices of a department reach the accounts that hold its module ----
+ * A notice sent to several people at once about offers, proformas, accounting, purchasing, stock, production or budgets is kept from a
+ * staff account that holds none of the modules of that subject. Never kept back: a notice addressed to one person (his own leave, his
+ * shift, his task, an answer to his request), every HR, planning, security, reminder and community notice, the technical work notices
+ * (tickets, service reports, timesheets, drawings), and everything for administrators and the management. */
+const NF_NEED = [
+    'of' => ['sales', 'accounting', 'pm'], 'pi' => ['sales', 'accounting', 'pm'], 'ctn' => ['sales', 'accounting', 'pm'], 'col' => ['sales', 'accounting'],
+    'oa' => ['pm', 'sales', 'works'], 'acc' => ['accounting', 'sales', 'pm'],
+    'bg' => ['pm', 'sales', 'accounting', 'procurement'], 'sb' => ['pm', 'sales', 'accounting', 'procurement'], 'kpi' => ['pm', 'sales', 'accounting'],
+    'work:si_mgmt' => ['accounting'], 'work:si_request' => ['accounting'], 'work:stock' => ['procurement', 'warehouse'], 'work:prq_rsv' => ['procurement', 'warehouse'], 'work:po_dcheck' => ['procurement', 'warehouse', 'accounting'],
+    'stk' => ['procurement', 'warehouse'], 'pd' => ['production', 'pm', 'procurement', 'accounting'],
+];
+/** The modules of an account: ['all' => bool (administrator, management, customer — not limited), 'mods' => ['sales' => 1, …]]. */
+function nf_user_mods(int $uid): array {
+    static $c = []; if (isset($c[$uid])) return $c[$uid];
+    try { $r = one("SELECT cu.*, LOWER(TRIM(COALESCE(r.name, ''))) AS role_name, COALESCE(r.scope, '') AS role_scope FROM customer_users cu LEFT JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.id = ?", [$uid]); } catch (Throwable $e) { $r = null; }
+    if (!$r || $r['role'] !== 'staff') return $c[$uid] = ['all' => true, 'mods' => []];
+    if (!empty($r['can_management']) || $r['role_scope'] === 'owner' || in_array($r['role_name'], ['ceo', 'coo', 'general manager', 'managing director'], true)) return $c[$uid] = ['all' => true, 'mods' => []];
+    $m = []; foreach (['sales' => ['can_sales'], 'accounting' => ['is_accounting', 'can_accounting', 'can_cashflow'], 'procurement' => ['can_procurement'], 'warehouse' => ['can_warehouse'], 'production' => ['is_production'], 'works' => ['can_works']] as $k => $cols) foreach ($cols as $col) if (!empty($r[$col])) $m[$k] = 1;
+    try { if (str_contains($r['role_name'], 'project') || scalar("SELECT COUNT(*) FROM projects WHERE pm_user_id = ?", [$uid])) $m['pm'] = 1; } catch (Throwable $e) {}
+    return $c[$uid] = ['all' => false, 'mods' => $m];
+}
+/** Is the document behind the notice his own — the offer or proforma he made or must follow up, the production order he made or manages? Read from the reference of the notice. */
+function nf_own_doc(int $uid, string $refKey): bool {
+    if (!preg_match('/^(of|pi|pd):(\d+)(:|$)/', $refKey, $m)) return false; $id = (int)$m[2];
+    try {
+        if ($m[1] === 'of') return (bool) scalar('SELECT COUNT(*) FROM offers WHERE id = ? AND (created_by = ? OR decided_by = ? OR next_action_user_id = ?)', [$id, $uid, $uid, $uid]);
+        if ($m[1] === 'pi') return (bool) scalar('SELECT COUNT(*) FROM proformas WHERE id = ? AND created_by = ?', [$id, $uid]);
+        return (bool) scalar('SELECT COUNT(*) FROM production_orders WHERE id = ? AND (created_by = ? OR manager_user_id = ?)', [$id, $uid, $uid]);
+    } catch (Throwable $e) { return true; }   // when it cannot be read, the notice is delivered
+}
+/** May this notice, sent to several people, reach this account? */
+function nf_module_ok(int $uid, string $kind, string $refKey = ''): bool {
+    $need = NF_NEED[$kind] ?? NF_NEED[explode(':', $kind, 2)[0]] ?? null; if ($need === null) return true;
+    $u = nf_user_mods($uid); if ($u['all']) return true; foreach ($need as $k) if (isset($u['mods'][$k])) return true;
+    return $refKey !== '' && nf_own_doc($uid, $refKey);
+}
+function nf_scope_daily(): int { if (!function_exists('cp_setting') || cp_setting('nf_scope_day', '') === date('Y-m-d')) return 0; cp_setting_set('nf_scope_day', date('Y-m-d')); $n = nf_purge_forbidden(); if (cp_setting('nf_fix_354', '') !== '1') { cp_setting_set('nf_fix_354', '1'); $n += nf_purge_pipeline(); } return $n; }
+/** R97-354, once: the unread pipeline notices (overdue follow-up of an offer, weekly list of subscriptions) that were sent to accounts only because their staff role
+ *  has full scope are taken back. Kept: those of the owner of the offer, of administrators, of the management and of the Sales module. Returns the number removed. */
+function nf_purge_pipeline(): int {
+    if (!nf_has() || !function_exists('pp_managers')) return 0; $keep = pp_managers(); $del = [];
+    try { $rows = all("SELECT n.id, n.user_id, n.ref_key FROM notifications n JOIN customer_users cu ON cu.id = n.user_id WHERE cu.role = 'staff' AND n.read_at IS NULL AND (n.ref_key LIKE 'ofu:%' OR n.ref_key LIKE 'rsw:%') ORDER BY n.id DESC LIMIT 20000"); } catch (Throwable $e) { return 0; }
+    foreach ($rows as $r) { $uid = (int)$r['user_id']; if (in_array($uid, $keep, true)) continue;
+        if (str_starts_with((string)$r['ref_key'], 'ofu:')) { $oid = (int)(explode(':', (string)$r['ref_key'])[1] ?? 0); try { $o = $oid ? one('SELECT next_action_user_id, created_by FROM offers WHERE id = ?', [$oid]) : null; } catch (Throwable $e) { $o = null; } if ($o && ((int)$o['next_action_user_id'] === $uid || (!(int)$o['next_action_user_id'] && (int)$o['created_by'] === $uid))) continue; }
+        $del[] = (int)$r['id']; }
+    $n = 0; foreach (array_chunk($del, 500) as $ch) { q('DELETE FROM notifications WHERE id IN (' . implode(',', $ch) . ')'); $n += count($ch); } return $n;
+}
 /** Stored notifications follow the rule too: run daily and whenever the scope of a role changes. Returns the number removed. */
 function nf_purge_forbidden(int $limit = 20000): int {
     if (!nf_has()) return 0; $n = 0; $del = [];
@@ -209,10 +256,12 @@ function nf_push(array $userIds, string $kind, string $refKey, string $title, ?s
     $title = mb_substr(trim($title), 0, 200); $body = $body !== null ? (mb_substr(trim(preg_replace('/\s+/u', ' ', $body)), 0, 400) ?: null) : null;
     $atNow = $at === null || $at === ''; $at = $at ?: date('Y-m-d H:i:s'); $n = 0;
     $url = nf_url_clean($url);   // R97-243: the link is read by other people — it must not carry the language of the sender
+    $many = count(array_unique(array_filter(array_map('intval', $userIds)))) > 1;   // R97-354: a notice for one person is his own; a notice for several follows the modules
     foreach ($userIds as $uid) {
         $uid = (int)$uid;
         if (!$uid || ($actorId && $uid === (int)$actorId)) continue;
         if (!nf_may_open($uid, $kind, $url)) continue;   // R97-328
+        if ($many && !nf_module_ok($uid, $kind, $refKey)) continue;   // R97-354
         $ex = one('SELECT id, created_at, title, body FROM notifications WHERE user_id = ? AND read_at IS NULL AND ref_key = ? LIMIT 1', [$uid, $refKey]);
         if ($ex && !$actorId && $atNow && (string)$ex['title'] === $title && (string)($ex['body'] ?? '') === (string)($body ?? '')) continue;   // R97-294: a reminder of the portal itself, repeated word for word while the first is still unread, is not news — no new date, no second push to the phone
         if ($ex) { if (strtotime((string)$ex['created_at']) <= strtotime($at)) q('UPDATE notifications SET grp = ?, kind = ?, title = ?, body = ?, url = ?, actor_id = ?, actor_name = ?, created_at = ? WHERE id = ?', [$grp, $kind, $title, $body, $url, $actorId ?: null, $actorName, $at, $ex['id']]); }   // the newest event wins, whichever source is swept first
