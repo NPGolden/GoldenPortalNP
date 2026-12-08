@@ -54,6 +54,7 @@ require __DIR__ . '/app/acc.php';
 require __DIR__ . '/app/kpi.php';
 require __DIR__ . '/app/sales.php';
 require __DIR__ . '/app/pd.php';
+require __DIR__ . '/app/psa.php';   // R97-353: subcontract orders approved by the project manager, then Accounting; listed in Payables
 require __DIR__ . '/app/num.php';
 require __DIR__ . '/app/cf.php';
 require __DIR__ . '/app/eng.php';   // R47-001

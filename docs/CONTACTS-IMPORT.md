@@ -5898,3 +5898,23 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: an option per account role that removes offer amounts and budgets from files made for sending (now a warning and the choice of the sender).
 
+## §631 Subcontract orders: approval by the project manager, then Accounting; listed in Payables (GAS-CP-R97-353, v1.308.0)
+
+**Requested.** Subcontractor orders and amounts should come to the PMs first and then to Accounting for approval, and should be in the Payables.
+
+**Database.** `migrate_cp_r97_353_subcontract_approval_pm_then_accounting.sql` (key r9bd): `production_subs` + `ap_status` (none, pm, acc, ok, rej), `ap_sig`, `ap_sent_at`, `ap_sent_name`, `pm_by` / `pm_name` / `pm_at`, `acc_by` / `acc_name` / `acc_at`, `ap_note`, index.
+
+**Code.**
+- `app/psa.php` (new): `psa_sig()` (supplier, company, amount, currency), `psa_pm_can()`, `psa_acc_can()`, `psa_step_for()`, `psa_guard()` (called by `ps_save_from_post()` before writing: a line leaves «Planned» only when approved for the figures saved), `psa_after_save()` (sends, or sends again; the project manager who saves has thereby approved), `psa_apply()`, `psa_decide_from_post()`, `psa_send_from_post()`, `psa_cell()`, `psa_list()`, `psa_counts()`, `psa_handle_action()` (actions `psa_decide`, `psa_send`).
+- `app/pd.php`: two hooks in `ps_save_from_post()`. `index.php`, `app/pm_actions.php`.
+- Views: column «Approval» on the production order and on the subcontracting register; `views/_payables_subs.php` — tab «Subcontracting» of Payables.
+- 46 texts `psa.*`.
+
+**Decisions taken where no answer was given.** The approval is required before the line is ordered (status beyond «Planned»). Lines already ordered are not stopped. The management can give both steps. «In the payables» = the list with amounts and approval in Payables; the supplier invoice is registered under Invoices as before and is not created from the line.
+
+**Tests (bench, invented data, as different accounts).** 26 checks: refusal to order a new line, with and without value; sending; notification of the project manager; no sending without value; unchanged save; refusal for a non-entitled account; reason needed to reject; PM step; PM cannot give the accounting step; notification of Accounting; still not orderable; list and counters with amount; accounting step; second decision refused; ordering after approval; value changed sends again while the work goes on; rejection; stays rejected unchanged; send again; line from before the rule; line entered by the project manager. Pages for accounting and project manager without warnings.
+
+**Not done.** No link between the line and the supplier invoice or a payment request (the approved amount is not yet compared with what is invoiced). No limit by amount for a third approval by the management. Not in the apps. The subcontractor PDF report does not show the approval.
+
+**Security.** See the IT handbook entry. Proposed: (1) a rule that the second approval cannot be given by the person who gave the first; (2) compare the supplier invoice with the approved subcontract amount at the three-way check.
+

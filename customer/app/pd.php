@@ -322,12 +322,14 @@ function ps_save_from_post(): int {
     $cur = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string)($_POST['currency'] ?? ($old['currency'] ?? 'EUR'))), 0, 3)) ?: 'EUR';
     $ordered = $d('ordered_at') ?? ($st !== 'planned' && !$old ? date('Y-m-d') : ($old['ordered_at'] ?? null)); $due = $d('due_at'); $deliv = $d('delivered_at') ?? (in_array($st, ['delivered', 'inspected', 'accepted'], true) ? ($old['delivered_at'] ?? date('Y-m-d')) : null);
     $insp = $s('inspection_note', 500) ?: null; $note = $s('note', 500) ?: null;
+    if (function_exists('psa_guard')) psa_guard($old, $st, ['supplier' => $supplier, 'company_id' => $coId, 'amount' => $amount, 'currency' => $cur]);   // R97-353: not ordered before the project manager and Accounting have approved
     $vals = [$unitId, $whole, $scope, $supplier, $coId, $s('po_no', 60) ?: null, $ordered, $due, $deliv, $amount, $cur, $st, $pct, $insp, $note];
     if ($old) { q('UPDATE production_subs SET unit_id=?, whole=?, scope=?, supplier=?, company_id=?, po_no=?, ordered_at=?, due_at=?, delivered_at=?, amount=?, currency=?, status=?, pct=?, inspection_note=?, note=? WHERE id=?', [...$vals, $psId]); }
     else { q('INSERT INTO production_subs (order_id, unit_id, whole, scope, supplier, company_id, po_no, ordered_at, due_at, delivered_at, amount, currency, status, pct, inspection_note, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$oid, ...$vals, (int)(current_user()['id'] ?? 0)]); $psId = (int) db()->lastInsertId(); }
     $what = $supplier . ' · ' . $scope . ' · ' . t('ps.s_' . $st) . ' · ' . $pct . ' %';
     pd_log($oid, $old ? 'sub_update' : 'sub_added', $what, $unitId);
     if ($whole && $unitId) ps_feed_unit($psId); else pd_feed_order($oid);
+    if (function_exists('psa_after_save')) psa_after_save($psId);   // R97-353: a line with an amount goes to the project manager, then to Accounting
     if ($st !== ($old['status'] ?? '') && in_array($st, ['delivered', 'rejected', 'accepted'], true)) pd_notify($o, 'sub', t('ps.nf_' . $st, ['s' => $supplier, 'w' => $scope]), $insp);
     return $psId;
 }

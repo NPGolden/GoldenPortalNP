@@ -10,7 +10,8 @@ if (!function_exists('si_can') || !si_can()) { http_response_code(403); if ($tab
     header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="' . si_open_doc_no() . '.pdf"'); header('Content-Length: ' . strlen($b)); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); echo $b; exit;
 }
 layout_head(t('si.title'), 'payables'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
-$tab = in_array($_GET['tab'] ?? '', ['invoices', 'requests', 'open', 'aging', 'statement'], true) ? $_GET['tab'] : 'invoices';
+$psaTab = function_exists('psa_list_can') && psa_list_can();   // R97-353: subcontract orders and their approval
+$tab = in_array($_GET['tab'] ?? '', array_merge(['invoices', 'requests', 'open', 'aging', 'statement'], $psaTab ? ['subs'] : []), true) ? $_GET['tab'] : 'invoices';
 if (function_exists('si_link_repair')) si_link_repair();   // R97-135: once
 $cnt = si_counts(); $sups = sup_list(['status' => 'all']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $pay = si_pay_can(); $mgmt = function_exists('mgmt_can') && mgmt_can();
 $f = ['status' => (string)($_GET['status'] ?? (isset($_GET['status']) ? '' : 'open')), 'supplier_id' => (int)($_GET['supplier_id'] ?? 0), 'q' => trim((string)($_GET['q'] ?? ''))];
@@ -37,7 +38,7 @@ layout_head(t('si.title'), 'payables');
   <a class="stat<?= $cnt['mgmt'] ? ' red' : '' ?>" href="<?= url('payables', ['tab' => 'requests', 'status' => 'mgmt']) ?>"><b><?= $cnt['mgmt'] ?></b><?= tt('si.k_mgmt') ?><span class="s"><?= e(t('si.k_mgmt_hint', ['v' => si_money(si_threshold())])) ?></span></a>
   <a class="stat" href="<?= url('payables', ['tab' => 'requests']) ?>"><b><?= $cnt['requests'] ?></b><?= tt('si.k_requests') ?><span class="s"><?= tt('si.k_requests_hint') ?></span></a>
 </div>
-<nav class="tabs" style="margin-bottom:12px;"><?php $T = fn($k, $lbl) => '<a class="tab' . ($tab === $k ? ' is-on' : '') . '" href="' . url('payables', ['tab' => $k]) . '">' . $lbl . '</a>'; echo $T('invoices', '🧾 ' . t('si.invoices')) . $T('requests', '✅ ' . t('si.requests')) . $T('open', '📌 ' . t('sis.tab')) . $T('aging', '📊 ' . t('si.aging')) . $T('statement', '📄 ' . t('si.statement')); ?></nav>
+<nav class="tabs" style="margin-bottom:12px;"><?php $T = fn($k, $lbl) => '<a class="tab' . ($tab === $k ? ' is-on' : '') . '" href="' . url('payables', ['tab' => $k]) . '">' . $lbl . '</a>'; echo $T('invoices', '🧾 ' . t('si.invoices')) . $T('requests', '✅ ' . t('si.requests')) . $T('open', '📌 ' . t('sis.tab')) . $T('aging', '📊 ' . t('si.aging')) . $T('statement', '📄 ' . t('si.statement')) . ($psaTab ? $T('subs', '🔗 ' . t('psa.tab') . (($psaW_ = psa_counts()['acc']['n']) ? ' <span class="count">' . $psaW_ . '</span>' : '')) : ''); ?></nav>
 
 <?php if ($tab === 'invoices'): $rows = si_list($f); [$rows, $pg] = page_list($rows, 'payables', array_filter($f + ['tab' => 'invoices'])); ?>
 <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1fr 1.2fr 1.6fr auto;">
@@ -141,6 +142,7 @@ layout_head(t('si.title'), 'payables');
   </tbody></table><?= $pg ?>
 </div>
 
+<?php elseif ($tab === 'subs'): require __DIR__ . '/_payables_subs.php'; ?>
 <?php elseif ($tab === 'aging'): $A = si_aging(); $m = fn(float $v) => $v == 0.0 ? '—' : number_format($v, 2, ',', '.'); ?>
 <div class="card">
   <h2><?= tt('si.aging') ?></h2><p class="hint"><?= tt('si.aging_lede') ?></p>

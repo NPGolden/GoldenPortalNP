@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.307.5** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.308.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.308.0 | GAS-CP-R97-353 | 2026-12-08 | Subcontract orders and their amounts: approval by the project manager, then by Accounting; listed in Payables | `install/migrate_cp_r97_353_subcontract_approval_pm_then_accounting.sql` |
 | 1.307.5 | GAS-CP-R97-352 | 2026-12-07 | Project dashboard: offer number and amount in the offer column, columns shown or hidden, the dashboard as Excel and PDF and sent by e-mail | — |
 | 1.307.4 | GAS-CP-R97-351 | 2026-12-07 | Project dashboard: the sub-projects shown are chosen by status, several at once - Quoted, Active, On hold, Completed | — |
 | 1.307.3 | GAS-CP-R97-350 | 2026-12-07 | Project dashboard: choice by vessel with every project on it, and a filter of the sub-projects shown - completed ones hidden unless asked for | — |

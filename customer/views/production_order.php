@@ -111,13 +111,14 @@ layout_head($o['po_no'] . ' · ' . $o['title'], 'equipment');
 <div class="card" id="subs">
   <div class="card-head"><h2>🔗 <?= tt('ps.title') ?> <span class="hint">(<?= count($subs) ?>)</span></h2><span class="hint"><?= tt('ps.hint') ?></span></div>
   <?php if (!$subs): ?><p class="hint"><?= tt('ps.none_order') ?></p><?php else: ?>
-  <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('ps.supplier') ?></th><th><?= tt('ps.scope') ?></th><th><?= tt('eq.sn') ?></th><th><?= tt('ps.po_no') ?></th><th><?= tt('ps.dates') ?></th><th><?= tt('th.status') ?></th><th class="num">%</th><?php if ($fin): ?><th class="num"><?= tt('ps.amount') ?></th><?php endif; ?><th><?= tt('ps.inspection') ?></th><?php if ($can): ?><th></th><?php endif; ?></tr></thead><tbody>
+  <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('ps.supplier') ?></th><th><?= tt('ps.scope') ?></th><th><?= tt('eq.sn') ?></th><th><?= tt('ps.po_no') ?></th><th><?= tt('ps.dates') ?></th><th><?= tt('th.status') ?></th><th class="num">%</th><?php if ($fin): ?><th class="num"><?= tt('ps.amount') ?></th><?php endif; ?><?php $psaOn = function_exists('psa_has') && psa_has(); if ($psaOn): ?><th><?= tt('psa.col') ?></th><?php endif; ?><th><?= tt('ps.inspection') ?></th><?php if ($can): ?><th></th><?php endif; ?></tr></thead><tbody>
   <?php foreach ($subs as $ps): $late = $ps['due_at'] && !in_array($ps['status'], ['delivered', 'inspected', 'accepted', 'cancelled'], true) && $ps['due_at'] < date('Y-m-d'); ?>
     <tr><td><b><?= e($ps['supplier']) ?></b></td><td><?= e($ps['scope']) ?><?= $ps['whole'] ? ' ' . pill('gold', t('ps.whole')) : '' ?><?= $ps['note'] ? '<br><span class="hint">' . e($ps['note']) . '</span>' : '' ?></td>
       <td class="mono"><?= $ps['serial_no'] ? e($ps['serial_no']) : '<span class="hint">' . tt('pd.all_units') . '</span>' ?></td><td class="mono"><?= e($ps['po_no'] ?: '—') ?></td>
       <td class="hint" style="white-space:nowrap;"><?= $ps['ordered_at'] ? tt('ps.ordered') . ' ' . e(fmt_date($ps['ordered_at'])) . '<br>' : '' ?><?= $ps['due_at'] ? '<span' . ($late ? ' class="is-late"' : '') . '>' . tt('ps.due') . ' ' . e(fmt_date($ps['due_at'])) . ($late ? ' ' . pill('bad', t('pd.late')) : '') . '</span><br>' : '' ?><?= $ps['delivered_at'] ? tt('ps.delivered') . ' ' . e(fmt_date($ps['delivered_at'])) : '' ?></td>
       <td><?= ps_status_pill($ps['status']) ?></td><td class="num"><b><?= (int)$ps['pct'] ?> %</b><?= pd_pct_bar((int)$ps['pct']) ?></td>
       <?php if ($fin): ?><td class="num"><?= e(ps_money($ps['amount'] !== null ? (float)$ps['amount'] : null, $ps['currency'], $fin)) ?></td><?php endif; ?>
+      <?php if ($psaOn): ?><td style="min-width:190px;"><?= psa_cell($ps, $backTo . '#subs', '', $can) ?></td><?php endif;   /* R97-353 */ ?>
       <td class="hint"><?= e((string)$ps['inspection_note']) ?><?= (int)$ps['n_files'] ? ' <a href="#docs">📎 ' . (int)$ps['n_files'] . '</a>' : '' ?></td>
       <?php if ($can): ?><td class="row-actions stack"><a class="btn btn--ghost btn--sm" href="<?= url('production_order', ['id' => $id, 'sub' => (int)$ps['id']]) ?>#ps-form">✎</a><form method="post" action="<?= $backTo ?>#subs" class="inline" data-lock data-confirm="<?= tt('ps.delete_confirm') ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('btn.delete') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="ps_delete"><input type="hidden" name="ps_id" value="<?= (int)$ps['id'] ?>"><button class="btn btn--ghost btn--sm" type="submit">×</button></form></td><?php endif; ?></tr>
   <?php endforeach; ?>
@@ -142,7 +143,7 @@ layout_head($o['po_no'] . ' · ' . $o['title'], 'equipment');
         <div class="field"><label><?= tt('pd.note') ?></label><input name="note" maxlength="500" value="<?= e((string)($ep['note'] ?? '')) ?>"></div>
       </div>
       <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit"><?= tt('btn.save') ?></button><?php if ($ep): ?><a class="btn btn--ghost" href="<?= $backTo ?>#subs"><?= tt('btn.cancel') ?></a><?php endif; ?></div>
-      <p class="hint" style="margin:6px 0 0;"><?= tt('ps.form_hint') ?></p>
+      <p class="hint" style="margin:6px 0 0;"><?= tt('ps.form_hint') ?><?php if (function_exists('psa_has') && psa_has()): ?> <?= tt('psa.form_hint') ?><?php endif; ?></p>
     </form>
   </details>
   <?php endif; ?>

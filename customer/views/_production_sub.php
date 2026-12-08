@@ -23,7 +23,7 @@ foreach ($rows as $r) { $tot += (float)($r['amount'] ?? 0); if ($r['due_at'] && 
 <div class="card">
   <div class="card-head"><h2><?= tt('ps.title') ?> <span class="hint">(<?= count($rows) ?>)</span></h2><div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= url('production_sub_pdf', array_diff_key($keep, ['view' => 1])) ?>" target="_blank">⤓ <?= tt('ps.report') ?> PDF</a></div></div>
   <?php if (!$rows): ?><p class="hint"><?= tt('ps.none') ?></p><?php else: ?>
-  <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('ps.supplier') ?></th><th><?= tt('pd.order') ?></th><th><?= tt('ps.scope') ?></th><th><?= tt('eq.sn') ?></th><th><?= tt('ps.po_no') ?></th><th><?= tt('ps.ordered') ?></th><th><?= tt('ps.due') ?></th><th><?= tt('ps.delivered') ?></th><th><?= tt('th.status') ?></th><th class="num">%</th><?php if ($fin): ?><th class="num"><?= tt('ps.amount') ?></th><?php endif; ?><th><?= tt('ps.inspection') ?></th></tr></thead><tbody>
+  <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('ps.supplier') ?></th><th><?= tt('pd.order') ?></th><th><?= tt('ps.scope') ?></th><th><?= tt('eq.sn') ?></th><th><?= tt('ps.po_no') ?></th><th><?= tt('ps.ordered') ?></th><th><?= tt('ps.due') ?></th><th><?= tt('ps.delivered') ?></th><th><?= tt('th.status') ?></th><th class="num">%</th><?php if ($fin): ?><th class="num"><?= tt('ps.amount') ?></th><?php endif; ?><?php $psaOn = function_exists('psa_has') && psa_has(); if ($psaOn): ?><th><?= tt('psa.col') ?></th><?php endif; ?><th><?= tt('ps.inspection') ?></th></tr></thead><tbody>
   <?php foreach ($rows as $r): $isLate = $r['due_at'] && !in_array($r['status'], ['delivered', 'inspected', 'accepted', 'cancelled'], true) && $r['due_at'] < date('Y-m-d'); ?>
     <tr class="<?= in_array($r['status'], ['accepted', 'cancelled'], true) ? 'is-muted' : '' ?>">
       <td><b><?= e($r['supplier']) ?></b></td>
@@ -37,6 +37,7 @@ foreach ($rows as $r) { $tot += (float)($r['amount'] ?? 0); if ($r['due_at'] && 
       <td><?= ps_status_pill($r['status']) ?></td>
       <td class="num"><b><?= (int)$r['pct'] ?> %</b><?= pd_pct_bar((int)$r['pct']) ?></td>
       <?php if ($fin): ?><td class="num"><?= e(ps_money($r['amount'] !== null ? (float)$r['amount'] : null, $r['currency'])) ?></td><?php endif; ?>
+      <?php if ($psaOn): ?><td><a href="<?= url('production_order', ['id' => (int)$r['order_id']]) ?>#subs"><?= psa_pill((string)$r['ap_status']) ?></a></td><?php endif;   /* R97-353 */ ?>
       <td class="hint"><?= e((string)$r['inspection_note']) ?></td>
     </tr>
   <?php endforeach; ?>
