@@ -5936,3 +5936,22 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. Proposed: (1) the same module rule for administrators who are not management, as an option; (2) a table «who receives what» on the Accounts page.
 
+## §633 Personal menu: full menu and «My menu» (GAS-CP-R97-355, v1.309.0)
+
+**Requested.** Apart from the full menu, the users have a minimal menu of their own selections, assembled from their settings page, and can change at the top of the menu between the full and the user menu.
+
+**Database.** `migrate_cp_r97_355_personal_menu.sql` (key r9be): `user_menu` (user_id, mode `full` | `mine`, items as a JSON list of page names).
+
+**Code.**
+- `app/um.php` (new): `UM_MAX = 40`, `um_get()`, `um_pages()`, `um_items()` (the choice that is still in the full menu), `um_on()`, `um_apply()` (groups reduced to the chosen pages, empty groups dropped, nothing folded, the start page kept), `um_save_from_post()`, `um_mode_from_post()`, `um_back()`.
+- `views/_layout.php`: `nav_groups_build()` (the former `nav_groups()`), `nav_groups_full()` (kept for the request), `nav_groups()` = the menu drawn; the page search keeps using the full menu; the switch «Full menu / My menu / ✎» at the top of the rail.
+- `index.php`: module loaded; actions `um_save`, `um_mode` (always answered with a redirect).
+- `views/account.php`: card «My menu». `assets/portal.css`: the switch, also for the narrow rail.
+- 15 texts `um.*`.
+
+**Tests (bench).** Nothing chosen gives the full menu; My menu cannot be switched on while empty; only pages of the own menu are kept (a page of administrators, an unknown name and a wrong value are dropped); more than 40 refused; My menu shows the start page and the chosen pages in menu order, no folded or empty group; switch to full keeps the choice; switch back; the return address is kept and addresses of other sites are refused; emptying returns to the full menu; another account is not affected. Pages for management, a project manager and an employee-scope account without warnings; the menu inspected on a screenshot.
+
+**Not done.** The order of the pages is the order of the full menu (no own order). The apps keep their own menu. The settings tabs (administration pages under the gear) are not part of the personal menu. No default personal menu per role.
+
+**Security.** See the IT handbook entry. No proposal specific to this change.
+

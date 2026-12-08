@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Personal menu (v1.309.0): make a short menu of the pages of your daily work (for example Projects, Project dashboard, Offers, Purchase orders) on My account, and switch between it and the full menu at the top of the menu.',
       'Notifications (v1.308.1): as manager of projects you keep receiving the notices of offers, proformas, budgets, production and purchasing of your projects. Colleagues without the module of a department no longer receive its general notices.',
       'Subcontract orders (v1.308.0). You receive a notification when a subcontract line of your project awaits your approval: open the production order, section Subcontracting, and press Approve (PM) or Reject with a reason. After you, Accounting approves in Payables. A line that you enter yourself counts as approved by you and goes to Accounting. If the supplier or the value changes later, the line comes back to you.',
       'Project dashboard (v1.307.5). Columns shown: untick the columns you do not want, Apply. Excel and PDF under the board hold what you see. To send it to the customer, hide the offer amounts and the budget columns first, then open Send the dashboard by e-mail, tick the recipients and send.',

@@ -54,6 +54,7 @@ require __DIR__ . '/app/acc.php';
 require __DIR__ . '/app/kpi.php';
 require __DIR__ . '/app/sales.php';
 require __DIR__ . '/app/pd.php';
+require __DIR__ . '/app/um.php';    // R97-355: personal menu
 require __DIR__ . '/app/psa.php';   // R97-353: subcontract orders approved by the project manager, then Accounting; listed in Payables
 require __DIR__ . '/app/num.php';
 require __DIR__ . '/app/cf.php';
@@ -475,6 +476,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             case 'pk_remove': { $pu = require_login(); pk_remove((int)$pu['id'], (int)($_POST['id'] ?? 0)); flash('good', t('pk.removed')); redirect('account', ['_r' => uniqid()], '#passkeys'); }   // R71-001
             case 'pk_admin_remove': { require_cp_admin(); pk_remove(0, (int)($_POST['id'] ?? 0), true); flash('good', t('pk.removed')); redirect('admin_log', ['_r' => uniqid()], '#passkeys'); }
+            case 'um_save': { require __DIR__ . '/views/_layout.php'; try { $n_ = um_save_from_post(nav_groups_full()); flash('good', t($n_ ? 'um.saved' : 'um.cleared', ['n' => $n_])); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); } redirect('account', ['_r' => uniqid()], '#mymenu'); }   // R97-355: personal menu (the layout is loaded here for the list of pages, so the answer is always a redirect)
+            case 'um_mode': { require __DIR__ . '/views/_layout.php'; try { um_mode_from_post(nav_groups_full()); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); } header('Location: ' . um_back()); exit; }
             case 'clocks_save': { clk_save_from_post(); flash('good', t('clk.saved')); redirect('account', ['_r' => uniqid()], '#clocks'); }   // R70-004
             case 'avatar_save': {
                 $au = require_login();

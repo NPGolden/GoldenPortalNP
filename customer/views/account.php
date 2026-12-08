@@ -134,6 +134,22 @@ if ($has2fa): ?>
   </tbody></table></div>
 </div>
 <?php endif; ?>
+<?php if (function_exists('um_has') && um_has()): $umFull = nav_groups_full(); $umMine = um_items($umFull); $umOnNow = um_on($umFull);   /* R97-355: personal menu */ ?>
+<div class="card" id="mymenu" style="max-width:860px;">
+  <h2>★ <?= tt('um.title') ?> <?= $umOnNow ? pill('green', t('um.in_use')) : '' ?></h2>
+  <p class="hint"><?= e(t('um.hint', ['n' => UM_MAX])) ?></p>
+  <form method="post" action="<?= url('account') ?>#mymenu" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="um_save">
+    <?php foreach ($umFull as $g_): if (!$g_['items']) continue; ?>
+    <div style="margin:10px 0 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5b6676);"><?= e($g_['label'] !== '' ? $g_['label'] : t('um.g_top')) ?></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;">
+      <?php foreach ($g_['items'] as [$slug_, $label_, $icon_]): ?><label style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400;cursor:pointer;"><input type="checkbox" name="pages[]" value="<?= e($slug_) ?>"<?= in_array($slug_, $umMine, true) || $slug_ === 'dashboard' ? ' checked' : '' ?><?= $slug_ === 'dashboard' ? ' disabled' : '' ?> style="width:16px;height:16px;flex:none;"> <span aria-hidden="true"><?= $icon_ ?></span> <?= e($label_) ?></label><?php endforeach; ?>
+    </div>
+    <?php endforeach; ?>
+    <label style="display:flex;gap:8px;align-items:center;margin:14px 0 8px;cursor:pointer;"><input type="checkbox" name="use" value="1"<?= $umOnNow || !$umMine ? ' checked' : '' ?> style="width:16px;height:16px;flex:none;"> <?= tt('um.use_now') ?></label>
+    <div class="btn-row"><button class="btn btn--gold" type="submit"><?= tt('btn.save') ?></button><span class="hint"><?= e(t('um.count', ['n' => count($umMine)])) ?></span></div>
+  </form>
+</div>
+<?php endif; ?>
 <?php if (function_exists('clk_has') && clk_has()): $myClk = clk_user_codes(); ?>
 <div class="card" id="clocks" style="max-width:860px;">
   <h2>🕓 <?= tt('clk.my_title') ?></h2>

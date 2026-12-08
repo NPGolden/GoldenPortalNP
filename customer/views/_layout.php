@@ -4,12 +4,17 @@
 
 function nav_items(): array {                           // flat list, kept for anything that still asks for it
     $out = [];
-    foreach (nav_groups() as $g) foreach ($g['items'] as $it) $out[] = [$it[0], $it[1]];
+    foreach (nav_groups_full() as $g) foreach ($g['items'] as $it) $out[] = [$it[0], $it[1]];
     return $out;
 }
 /** The grouped menu (R15): Dashboard, then Fleet · Work · Commercial · Library.
  *  Each item = [slug, label, icon]. Import from Excel lives under Settings now. */
-function nav_groups(): array {
+/** The menu that is drawn: the full one, or the personal one of the account when it is switched on (R97-355). */
+function nav_groups(): array { $g = nav_groups_full(); return function_exists('um_apply') ? um_apply($g) : $g; }
+function nav_groups_full(): array {
+    static $memo = null; if ($memo !== null) return $memo; $memo = nav_groups_build(); return $memo;
+}
+function nav_groups_build(): array {
     $staff = function_exists('is_staff') && is_staff();
     $g = [
         ['key' => 'top',        'label' => '',                   'items' => array_values(array_filter([['dashboard', t('nav.dashboard'), '⌂'], $staff ? ['my_approvals', t('apr.title'), '✅'] : null, $staff && function_exists('soc_has') && soc_has() ? ['community', t('soc.title'), '🤝'] : null]))],
@@ -238,6 +243,14 @@ $wxL = []; foreach (['clear', 'partly', 'cloudy', 'fog', 'drizzle', 'rain', 'sno
 <div class="shell">
   <aside class="rail" id="rail">
     <?php $badges = nav_badges(); $groupSlugs = []; $nfc = function_exists('nf_counts') ? nf_counts() : []; ?>
+    <?php if (function_exists('um_has') && um_has()): $umFull = nav_groups_full(); $umOn = um_on($umFull); $umN = count(um_items($umFull)); $umBack = 'index.php' . (($qs_ = (string)($_SERVER['QUERY_STRING'] ?? '')) !== '' ? '?' . $qs_ : '?p=dashboard');   /* R97-355: full menu / my menu */ ?>
+      <form method="post" action="<?= url($active !== '' ? $active : 'dashboard') ?>" class="um-switch" style="display:flex;gap:4px;margin:0 0 8px;"><?= csrf_field() ?><input type="hidden" name="action" value="um_mode"><input type="hidden" name="back" value="<?= e($umBack) ?>">
+        <button type="submit" name="mode" value="full" class="um-b<?= $umOn ? '' : ' is-on' ?>" title="<?= tt('um.full') ?>" aria-pressed="<?= $umOn ? 'false' : 'true' ?>"><span class="ic" aria-hidden="true">☰</span><span class="t"><?= tt('um.full') ?></span></button>
+        <?php if ($umN): ?><button type="submit" name="mode" value="mine" class="um-b<?= $umOn ? ' is-on' : '' ?>" title="<?= tt('um.mine') ?>" aria-pressed="<?= $umOn ? 'true' : 'false' ?>"><span class="ic" aria-hidden="true">★</span><span class="t"><?= tt('um.mine') ?></span></button>
+        <?php else: ?><a class="um-b" href="<?= url('account') ?>#mymenu" title="<?= tt('um.set_up') ?>"><span class="ic" aria-hidden="true">★</span><span class="t"><?= tt('um.mine') ?></span></a><?php endif; ?>
+        <?php if ($umOn): ?><a class="um-b um-e" href="<?= url('account') ?>#mymenu" title="<?= tt('um.edit') ?>" aria-label="<?= tt('um.edit') ?>">✎</a><?php endif; ?>
+      </form>
+    <?php endif; ?>
     <?php foreach (nav_groups() as $g): $sum = 0; foreach ($g['items'] as $it) $sum += $badges[$it[0]] ?? 0; $hasHere = in_array($active, array_column($g['items'], 0), true); $unseen = (int)($nfc[$g['key']] ?? 0); ?>
       <?php if ($g['label'] !== ''): ?>
         <button type="button" class="rail-group<?= !empty($g['folded']) && !$hasHere ? ' is-folded' : '' ?>" data-group="<?= e($g['key']) ?>" aria-expanded="<?= !empty($g['folded']) && !$hasHere ? 'false' : 'true' ?>">

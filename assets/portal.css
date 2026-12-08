@@ -845,6 +845,11 @@ table.mh tfoot td { border-top: 2px solid var(--line); background: #FAFBFC; }
 .badge--group { margin-left: 2px; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--navy); font-size: 10px; letter-spacing: 0; text-transform: none; text-align: center; }
 .rail-collapse { margin-top: 12px; padding: 8px; border: 1px dashed var(--navy-3); border-radius: 8px; background: none; color: #8FA0AE; font: inherit; font-size: 12px; cursor: pointer; }
 .rail-collapse:hover { color: #DDE4EA; border-color: #8FA0AE; }
+/* R97-355: full menu / my menu */
+.um-b { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--navy-3); border-radius: 8px; background: none; color: #8FA0AE; font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.um-b:hover { color: #DDE4EA; border-color: #8FA0AE; text-decoration: none; }
+.um-b.is-on { background: var(--gold); border-color: var(--gold); color: #0B1E2D; font-weight: 700; }
+.um-b.um-e { flex: 0 0 auto; }
 .rail-collapse .x, .rail-foot .who .x { display: none; }
 @media (min-width: 761px) {
   .rail-compact .rail { width: 76px; flex-basis: 76px; padding-left: 8px; padding-right: 8px; }
@@ -852,6 +857,7 @@ table.mh tfoot td { border-top: 2px solid var(--line); background: #FAFBFC; }
   .rail-compact .rail-group + .rail-items { margin-left: 0; padding-left: 0; border-left: 0; }
   .rail-compact .rail-group.is-folded + .rail-items { display: flex; }
   .rail-compact .rail-link, .rail-compact .rail-group + .rail-items .rail-link { justify-content: center; padding: 11px 0; position: relative; }
+  .rail-compact .um-b .t, .rail-compact .um-e { display: none; } .rail-compact .um-switch { flex-direction: column; }
   .rail-compact .rail-link .t, .rail-compact .rail-link .badge, .rail-compact .rail-collapse .t, .rail-compact .rail-foot .who .t, .rail-compact .rail-foot .what { display: none; }
   .rail-compact .rail-link .dot { display: block; position: absolute; top: 7px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
   .rail-compact .rail-collapse .x, .rail-compact .rail-foot .who .x { display: inline; }
