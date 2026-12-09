@@ -125,6 +125,7 @@ function drv_save_from_post(): int {
     if ($status === 'collected' && (!$driver || !$plan)) throw new RuntimeException(t('drv.e_collected'));
     $moved = $old && ((int)$old['driver_id'] !== $driver || (string)$old['plan_date'] !== (string)$plan); $seq = (int)$f['seq']; if (in_array($status, DRV_OPEN, true) && (!$old || $moved || !$seq)) $seq = drv_next_seq($driver, (string)$plan, $id);
     $cF = drv_coord($_POST['from_lat'] ?? ($f['from_lat'] ?? null), $_POST['from_lng'] ?? ($f['from_lng'] ?? null)); $cT = drv_coord($_POST['to_lat'] ?? ($f['to_lat'] ?? null), $_POST['to_lng'] ?? ($f['to_lng'] ?? null));
+    if ($old && !isset($_POST['from_lat']) && $g('from_addr', 255) !== (string)$old['from_addr']) $cF = null; if ($old && !isset($_POST['to_lat']) && $toAddr !== (string)$old['to_addr']) $cT = null;   // R97-359: the address changed — looked up again
     $row = ['title' => $title, 'from_name' => $fromName, 'from_addr' => $g('from_addr', 255), 'from_contact' => $g('from_contact', 160), 'from_lat' => $cF[0] ?? null, 'from_lng' => $cF[1] ?? null,
             'to_kind' => $toKind, 'to_name' => $toName, 'to_addr' => $toAddr, 'to_contact' => $g('to_contact', 160), 'to_lat' => $cT[0] ?? null, 'to_lng' => $cT[1] ?? null, 'warehouse_id' => $wh, 'project_id' => $prj,
             'ready_date' => $ready, 'plan_date' => $plan, 'win_from' => array_key_exists('win_from', $_POST) ? drv_time((string)$_POST['win_from']) : ($f['win_from'] ?? null), 'win_to' => array_key_exists('win_to', $_POST) ? drv_time((string)$_POST['win_to']) : ($f['win_to'] ?? null),
@@ -133,7 +134,7 @@ function drv_save_from_post(): int {
     else { $row += ['job_no' => drv_number(), 'src' => (string)$f['src'], 'po_id' => $f['po_id'] ?? null, 'dn_id' => $f['dn_id'] ?? null, 'created_by' => (int)($u['id'] ?? 0) ?: null, 'created_name' => (string)($u['full_name'] ?? '')];
         q('INSERT INTO drv_jobs (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row)); $id = (int) db()->lastInsertId(); drv_log($id, 'create', $row['driver_name'] !== '' ? trim($row['driver_name'] . ' ' . (string)$plan) : null);
         if (!empty($row['po_id']) && function_exists('po_event')) { try { po_event((int)$row['po_id'], 'transport', t('drv.po_ev_new', ['no' => $row['job_no']])); } catch (Throwable $e) {} } }
-    $j = drv_load($id);
+    $j = drv_load($id); if (drv_geo_fill($j)) $j = drv_load($id);   // R97-359
     if ($old && $moved && (int)$old['driver_id'] && (int)$old['driver_id'] !== $driver) drv_tell([(int)$old['driver_id']], $old, 'removed');
     if ($driver && in_array($status, DRV_OPEN, true)) drv_tell([$driver], $j, (!$old || $moved) ? 'assigned' : 'changed');
     return $id;
@@ -144,7 +145,7 @@ function drv_assign_from_post(): int {
     if (!$ids) throw new RuntimeException(t('drv.e_pick')); if (!$driver || !isset($P[$driver]) || !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_clean((string)($_POST['vehicle'] ?? ''), 80); $n = 0;
     foreach ($ids as $id) { $j = drv_load($id); if (!$j || in_array($j['status'], ['delivered', 'cancelled'], true)) continue; $st = $j['status'] === 'collected' ? 'collected' : 'planned'; $prev = (int)$j['driver_id'];
         q('UPDATE drv_jobs SET driver_id = ?, driver_name = ?, plan_date = ?, seq = ?, status = ?, vehicle = IF(? <> \'\', ?, vehicle), fail_note = NULL, updated_at = NOW() WHERE id = ?', [$driver, $P[$driver]['name'], $date, drv_next_seq($driver, $date, $id), $st, $veh, $veh, $id]);
-        drv_log($id, 'assign', $P[$driver]['name'] . ' · ' . $date); $n++; $j2 = drv_load($id); if ($prev && $prev !== $driver) drv_tell([$prev], $j, 'removed'); drv_tell([$driver], $j2, 'assigned'); }
+        drv_log($id, 'assign', $P[$driver]['name'] . ' · ' . $date); $n++; $j2 = drv_load($id); if (drv_geo_fill($j2)) $j2 = drv_load($id); if ($prev && $prev !== $driver) drv_tell([$prev], $j, 'removed'); drv_tell([$driver], $j2, 'assigned'); }
     return $n;
 }
 /** POST drv_move: id + dir (up|down) — the order of the stops in a run, also while it is under way. */
@@ -196,6 +197,7 @@ function drv_pos_write(int $uid, array $c, ?int $acc): void { try { q('INSERT IN
 function drv_pos_save($lat, $lng, $acc): bool { $u = current_user(); $c = drv_coord($lat, $lng); if (!$u || !$c || !drv_has() || !drv_tracked((int)$u['id'])) return false; drv_pos_write((int)$u['id'], $c, is_numeric($acc) ? max(0, min(100000, (int)$acc)) : null); return true; }
 /** Last positions [user id => row]; old ones are deleted, and those of people with no open job. */
 function drv_positions(): array {
+    drv_weekly();
     try { q('DELETE FROM drv_pos WHERE at < DATE_SUB(NOW(), INTERVAL ' . DRV_POS_HOURS . " HOUR) OR user_id NOT IN (SELECT driver_id FROM drv_jobs WHERE status IN ('planned','collected') AND driver_id IS NOT NULL)");
         $o = []; foreach (all('SELECT * FROM drv_pos') as $r) $o[(int)$r['user_id']] = $r; return $o; } catch (Throwable $e) { return []; }
 }
@@ -251,3 +253,81 @@ function drv_handle_action(string $action): bool {
     } catch (RuntimeException $e) { flash('bad', $e->getMessage()); $id = (int)($_POST['id'] ?? 0); if ($action === 'drv_mark' && !drv_can()) redirect('my_run', ['_r' => uniqid()]); redirect('drivers', $id && $action !== 'drv_move' ? ['id' => $id, '_r' => uniqid()] : $keep); }
     return true;
 }
+
+/* ------------------------------------------------------------------ The run as a line (GAS-CP-R97-359)
+ * Each run is drawn as a straight line from start to finish with its stops evenly spaced: 📦 a collection, 🏁 a delivery. Done stops are green,
+ * the next one gold. The driver is placed on the line between the last stop done and the next one, by the distance of his last position to both.
+ * For that the stops need coordinates: the address of a stop is looked up once at OpenStreetMap (Nominatim) by the server and kept in drv_geo.
+ * Only addresses of suppliers, warehouses, yards are sent — never a person or a position. */
+const DRV_GEO_URL = 'https://nominatim.openstreetmap.org/search';
+const DRV_GEO_PER_REQUEST = 2;      // look-ups in one page request (the service allows one a second)
+const DRV_ONLINE_MIN = 6;           // a position younger than this = online
+function drv_geo_has(): bool { static $h = null; if ($h === null) { try { $h = drv_has() && (bool) scalar("SHOW TABLES LIKE 'drv_geo'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function drv_geo_on(): bool { return drv_geo_has() && function_exists('curl_init') && cp_setting('drv_geocode', '1') !== '0'; }
+function drv_km(float $a, float $b, float $c, float $d): float { $r = M_PI / 180; $x = sin(($c - $a) * $r / 2) ** 2 + cos($a * $r) * cos($c * $r) * sin(($d - $b) * $r / 2) ** 2; return 2 * 6371 * asin(min(1.0, sqrt($x))); }
+/** Coordinates of an address: from the kept answers, else one question to OpenStreetMap. null = not found (asked again after 7 days) or not asked now. */
+function drv_geocode(string $addr): ?array {
+    static $asked = 0, $last = 0.0; $addr = drv_clean($addr, 255); if (mb_strlen($addr) < 6 || !drv_geo_on()) return null; $h = md5(mb_strtolower($addr));
+    try { $c = one('SELECT lat, lng, ok, at FROM drv_geo WHERE h = ?', [$h]); } catch (Throwable $e) { return null; }
+    if ($c && (int)$c['ok'] === 1) return drv_coord($c['lat'], $c['lng']); if ($c && strtotime((string)$c['at'] . ' UTC') > time() - 7 * 86400) return null;
+    if ($asked >= DRV_GEO_PER_REQUEST) return null; $asked++; $wait = 1.1 - (microtime(true) - $last); if ($last > 0 && $wait > 0) usleep((int)($wait * 1e6)); $last = microtime(true);
+    $found = null;
+    try { $ch = curl_init(DRV_GEO_URL . '?' . http_build_query(['format' => 'jsonv2', 'limit' => 1, 'q' => $addr]));
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'GoldenAS-Portal/' . (defined('CP_VERSION') ? CP_VERSION : '1') . ' (goldensas.com)', CURLOPT_HTTPHEADER => ['Accept: application/json', 'Accept-Language: en']]);
+        $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+        if ($code !== 200 || !is_string($body) || strlen($body) > 20000) return null;   // the service did not answer: nothing is kept, asked again later
+        $j = json_decode($body, true); if (is_array($j) && isset($j[0]['lat'], $j[0]['lon'])) $found = drv_coord($j[0]['lat'], $j[0]['lon']);
+    } catch (Throwable $e) { return null; }
+    try { q('INSERT INTO drv_geo (h, q, lat, lng, ok, at) VALUES (?,?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng), ok = VALUES(ok), at = VALUES(at)', [$h, $addr, $found[0] ?? null, $found[1] ?? null, $found ? 1 : 0]); } catch (Throwable $e) {}
+    return $found;
+}
+/** Gives a transport the coordinates of its two places when they are missing. true = something was written. */
+function drv_geo_fill(?array $j): bool {
+    if (!$j || !drv_geo_on() || in_array($j['status'], ['delivered', 'cancelled'], true)) return false; $w = false;
+    foreach (['from', 'to'] as $s) { if (drv_coord($j[$s . '_lat'] ?? null, $j[$s . '_lng'] ?? null) || trim((string)$j[$s . '_addr']) === '') continue; $c = drv_geocode((string)$j[$s . '_addr']); if (!$c) continue;
+        try { q("UPDATE drv_jobs SET {$s}_lat = ?, {$s}_lng = ? WHERE id = ?", [$c[0], $c[1], (int)$j['id']]); $w = true; } catch (Throwable $e) {} }
+    return $w;
+}
+/** Once a week: positions that are left and the kept address answers older than a year are removed; what was collected and delivered stays. */
+function drv_weekly(): void {
+    try { $last = (int) cp_setting('drv_weekly_at', '0'); if ($last > time() - 7 * 86400) return; cp_setting_set('drv_weekly_at', (string) time());
+        q('DELETE FROM drv_pos WHERE at < DATE_SUB(NOW(), INTERVAL ' . DRV_POS_HOURS . ' HOUR)'); if (drv_geo_has()) q('DELETE FROM drv_geo WHERE at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 365 DAY)'); } catch (Throwable $e) {}
+}
+/** The stops of a run in their order: what is done by its time, then what is open by the order of the run (collection, then delivery). */
+function drv_line_nodes(array $jobs): array {
+    $done = []; $open = [];
+    foreach ($jobs as $j) { if (!in_array($j['status'], ['planned', 'collected', 'delivered'], true)) continue;
+        $pc = drv_coord($j['c_lat'] ?? null, $j['c_lng'] ?? null) ?: drv_coord($j['from_lat'] ?? null, $j['from_lng'] ?? null); $dc = drv_coord($j['d_lat'] ?? null, $j['d_lng'] ?? null) ?: drv_coord($j['to_lat'] ?? null, $j['to_lng'] ?? null);
+        $a = ['k' => 'c', 'job' => (int)$j['id'], 'no' => (string)$j['job_no'], 'name' => (string)$j['from_name'], 'at' => $j['collected_at'] ?: null, 'c' => $pc, 'win' => $j['win_from'] ? substr((string)$j['win_from'], 0, 5) : ''];
+        $b = ['k' => 'd', 'job' => (int)$j['id'], 'no' => (string)$j['job_no'], 'name' => (string)$j['to_name'], 'at' => $j['delivered_at'] ?: null, 'c' => $dc, 'win' => $j['win_to'] ? substr((string)$j['win_to'], 0, 5) : ''];
+        if ($a['at']) $done[] = $a; else $open[] = $a; if ($b['at']) $done[] = $b; else $open[] = $b; }
+    usort($done, fn($x, $y) => strcmp((string)$x['at'], (string)$y['at']));
+    return array_merge($done, $open);
+}
+/** The run as a straight line: start → stops → finish, with the driver on it. $pos = his last position row or null. */
+function drv_line_html(array $jobs, ?array $pos): string {
+    $N = drv_line_nodes($jobs); $n = count($N); if (!$n) return ''; $doneN = count(array_filter($N, fn($x) => $x['at'])); $slots = $n; $step = 100 / $slots;   // slot 0 = start, slots 1..n = the stops
+    $p = $pos ? drv_coord($pos['lat'], $pos['lng']) : null; $pt = $pos ? tz_local((string)$pos['at']) : null; $age = $pt ? max(0, (int) floor((time() - $pt->getTimestamp()) / 60)) : null; $online = $age !== null && $age <= DRV_ONLINE_MIN;
+    $f = 0.0; $km = null; $next = $N[$doneN] ?? null; $prev = $doneN ? $N[$doneN - 1] : null;
+    if ($next && $p) { if ($next['c']) $km = drv_km($p[0], $p[1], $next['c'][0], $next['c'][1]); if ($next['c'] && $prev && $prev['c']) { $a = drv_km($prev['c'][0], $prev['c'][1], $p[0], $p[1]); $f = ($a + $km) > 0.02 ? $a / ($a + $km) : 0.0; } else $f = 0.5; }
+    $at = $next ? min(100.0, ($doneN + max(0.06, min(0.94, $f))) * $step) : 100.0; if (!$p) $at = $doneN * $step;
+    $h = '<div class="drv-line" role="img" aria-label="' . tt('drv.line') . '"><div class="drv-track"><div class="drv-fill" style="width:' . round(min(100, $at), 1) . '%;"></div>';
+    $h .= '<span class="drv-node drv-node--start" style="left:0%;" title="' . tt('drv.line_start') . '">▶</span>';
+    foreach ($N as $i => $x) { $cls = $x['at'] ? 'done' : ($i === $doneN ? 'next' : 'todo');
+        $tip = ($x['k'] === 'c' ? t('drv.f_from') : t('drv.f_to')) . ' ' . $x['name'] . ' · ' . $x['no'] . ($x['at'] ? ' · ' . fmt_datetime((string)$x['at']) : ($x['win'] !== '' ? ' · ' . $x['win'] : '')) . (!$x['c'] ? ' · ' . t('drv.line_nocoord') : '');
+        $h .= '<a class="drv-node drv-node--' . $cls . '" style="left:' . round(($i + 1) * $step, 2) . '%;" href="' . url('drivers', ['id' => $x['job']]) . '" title="' . e($tip) . '">' . ($x['k'] === 'c' ? '📦' : '🏁') . '</a>'; }
+    if ($doneN < $n || $p) $h .= '<span class="drv-van' . ($online ? ' drv-van--on' : '') . '" style="left:' . round($at, 2) . '%;" title="' . e($pos ? t('drv.last_pos') . ' ' . fmt_datetime((string)$pos['at']) : t('drv.no_pos')) . '">🚚</span>';
+    $h .= '</div><div class="drv-labels">';
+    foreach ($N as $i => $x) $h .= '<span style="left:' . round(($i + 1) * $step, 2) . '%;" class="' . ($x['at'] ? 'is-done' : ($i === $doneN ? 'is-next' : '')) . '">' . e(mb_strimwidth($x['name'], 0, 22, '…')) . ($x['at'] ? '<br>' . e(substr((string) fmt_dt_doc((string)$x['at']), 11, 5)) : ($x['win'] !== '' ? '<br>' . e($x['win']) : '')) . '</span>';
+    $h .= '</div><div class="hint drv-state">' . ($pos ? '<span class="drv-dot' . ($online ? ' drv-dot--on' : '') . '"></span> ' . ($online ? tt('drv.online') : e(t('drv.seen', ['m' => $age >= 120 ? (int) round($age / 60) . ' h' : $age . ' min']))) : '<span class="drv-dot"></span> ' . tt('drv.no_pos'));
+    if ($next && $km !== null) $h .= ' · ' . e(t('drv.line_next', ['km' => $km < 10 ? number_format($km, 1, ',', '') : (string) round($km), 'n' => $next['name']]));
+    elseif (!$next) $h .= ' · ' . tt('drv.line_done');
+    return $h . '</div></div>';
+}
+const DRV_LINE_CSS = '.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
+    . '.drv-node{position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;background:var(--card,#fff);border:2px solid #9AA5B4;}'
+    . '.drv-node--done{border-color:#2E7D32;background:#E6F3E7;}.drv-node--next{border-color:#C9A227;background:#FBF4D9;box-shadow:0 0 0 3px rgba(201,162,39,.25);}.drv-node--start{border-color:#1F3A5F;color:#1F3A5F;font-size:10px;}'
+    . '.drv-van{position:absolute;top:-24px;transform:translateX(-50%);font-size:18px;line-height:1;filter:grayscale(1);opacity:.75;}.drv-van--on{filter:none;opacity:1;}'
+    . '.drv-labels{position:relative;height:34px;margin-top:18px;}.drv-labels span{position:absolute;transform:translateX(-50%);text-align:center;font-size:11px;line-height:1.25;color:#6B7686;white-space:nowrap;}.drv-labels .is-done{color:#2E7D32;}.drv-labels .is-next{color:#1F3A5F;font-weight:600;}'
+    . '.drv-state{margin-top:2px;}.drv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9AA5B4;vertical-align:middle;}.drv-dot--on{background:#2E7D32;box-shadow:0 0 0 3px rgba(46,125,50,.2);}'
+    . '@media (max-width:760px){.drv-labels span{font-size:9px;max-width:64px;overflow:hidden;text-overflow:ellipsis;}}';

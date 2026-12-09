@@ -6007,3 +6007,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** No embedded live map and no computed arrival times: the route opens in Google Maps, which gives the times. The position is sent only while the app is open in front. The presses need a connection (not queued offline). Not shown yet on the requisition progress bar and the project dashboard. The driver's press does not book the goods receipt. No photo or signature at delivery. Self-assignment by an engineer is not offered. Service and PM apps do not carry the screen.
 
 **Security.** See the IT handbook entry.
+
+## §637 Transport: the run as a line, address look-up, weekly clean-up (GAS-CP-R97-359, v1.312.0)
+
+**Asked.** See the drivers online on the portal on their route line: a start-to-finish line with the stops in a linear representation, not a map; coordinates of the stops from an external service (OpenStreetMap); the travelled line only as start to end with the intermediate stops; lines deleted once a week, keeping the collection and delivery data.
+
+**Database.** `install/migrate_cp_r97_359_transport_stop_coordinates.sql`: `drv_geo` (address hash, address, coordinates, found, time). Key `r9c1`.
+
+**Code (`app/drv.php`).** `drv_geocode()` (kept answers, else one HTTPS question to Nominatim; limits `DRV_GEO_PER_REQUEST`, one a second, 4 s), `drv_geo_fill()` (after saving, after giving to a driver, and on the board for stops still without coordinates; an edited address is looked up again), `drv_weekly()`, `drv_line_nodes()`, `drv_line_html()` (driver placed by the distance of his last position to the last stop done and to the next one; online = position within `DRV_ONLINE_MIN` minutes), `drv_km()`, `DRV_LINE_CSS`. `views/drivers.php`: line per run, stops list folded when more than two runs, refresh every minute (not while a field is in use).
+
+**Tests (bench, invented transports with public street addresses).** Three of four addresses located and kept, one not found and marked; second request for the same address answered from the kept answers; line with done, next and open stops, driver between them, distance to the next stop, online dot; run with all stops done; page without warnings; picture of the board checked.
+
+**Not done.** No geographic map. Distances are straight lines, not road distances, and no arrival time is computed. The position still comes only while the app is open in front.

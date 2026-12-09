@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.311.0';
+const CP_VERSION = '1.312.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-359', 'version' => '1.312.0', 'date' => '2026-12-09', 'title' => 'Transport and drivers: each run drawn as a line from start to finish with its stops and the driver on it, online state; addresses of the stops located through OpenStreetMap; weekly clean-up of positions', 'db' => 'install/migrate_cp_r97_359_transport_stop_coordinates.sql', 'check' => 'r9c1'],
         ['ref' => 'GAS-CP-R97-358', 'version' => '1.311.0', 'date' => '2026-12-09', 'title' => 'Transport and drivers: collections from suppliers and deliveries programmed per person and day by project managers, Procurement and the Warehouse; route order changed during the run; My transport in the Employee app with Collected and Delivered and position', 'db' => 'install/migrate_cp_r97_358_transport_drivers.sql', 'check' => 'r9c0'],
         ['ref' => 'GAS-CP-R97-357', 'version' => '1.310.0', 'date' => '2026-12-09', 'title' => 'Subcontract orders: the approval of the Project Manager creates a payment request, approved like every supplier payment in Payables and in the app; supplier from the register required; invoice linked to the request', 'db' => 'install/migrate_cp_r97_357_subcontract_payment_requests.sql', 'check' => 'r9bf'],
         ['ref' => 'GAS-CP-R97-356', 'version' => '1.309.1', 'date' => '2026-12-09', 'title' => 'Subcontract orders in My approvals: listed in the portal register and opened, approved or rejected in the Golden PM app (1.0.33) like a supplier payment', 'db' => null, 'check' => null],
@@ -854,6 +855,7 @@ function cp_migration_state(): array {
         'r9be' => $has("SHOW TABLES LIKE 'user_menu'"),   // R97-355
         'r9bf' => $has("SHOW COLUMNS FROM si_requests LIKE 'sub_id'"),   // R97-357
         'r9c0' => $has("SHOW TABLES LIKE 'drv_jobs'"),   // R97-358
+        'r9c1' => $has("SHOW TABLES LIKE 'drv_geo'"),   // R97-359
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

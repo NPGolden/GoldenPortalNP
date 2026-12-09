@@ -58,7 +58,9 @@ $form = function (?array $j) use ($whs, $veh, $projects, $F) { $v = fn(string $k
     <label class="hint">🚚 <select name="driver"><option value=""><?= tt('drv.all_people') ?></option><?php foreach (drv_people() as $pid => $pp): ?><option value="<?= $pid ?>"<?= $F['driver'] === $pid ? ' selected' : '' ?>><?= e($pp['name']) ?></option><?php endforeach; ?></select></label>
     <input type="search" name="q" value="<?= e($F['q']) ?>" placeholder="<?= tt('drv.search') ?>" maxlength="80">
     <button class="btn btn--sm" type="submit"><?= tt('btn.filter') ?></button> <a class="btn btn--ghost btn--sm" href="<?= url('drivers') ?>"><?= tt('drv.today') ?></a></div></form>
-<?php $day = drv_day($F); $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_id']][] = $j; ?>
+<?php $day = drv_day($F); foreach ($day as $k_ => $j_) if (in_array($j_['status'], DRV_OPEN, true) && drv_geo_fill($j_)) $day[$k_] = drv_load((int)$j_['id']) ?: $j_;   /* R97-359: stops still without coordinates, two look-ups a page */
+$pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_id']][] = $j; ?>
+<style nonce="<?= csp_nonce() ?>"><?= DRV_LINE_CSS ?></style>
 <div class="card" id="runs">
   <h2>🧭 <?= tt('drv.runs') ?> — <?= e(fmt_date($F['date'])) ?> <span class="hint" style="font-weight:400;">(<?= count($day) ?>)</span></h2>
   <?php if (!$runs): ?><div class="empty"><?= tt('drv.no_runs') ?></div><?php endif; ?>
@@ -66,6 +68,8 @@ $form = function (?array $j) use ($whs, $veh, $projects, $F) { $v = fn(string $k
   <div style="border:1px solid var(--line,#E3E7EE);border-radius:10px;padding:10px 12px;margin-top:10px;">
     <div class="btn-row" style="justify-content:space-between;"><div><b>🚚 <?= e((string)$jobs[0]['driver_name']) ?></b> <?php $vh_ = implode(', ', array_unique(array_filter(array_map(fn($j) => (string)$j['vehicle'], $jobs), 'strlen'))); if ($vh_ !== ''): ?><span class="hint">· <?= e($vh_) ?></span><?php endif; ?> <span class="pill pill--<?= $open ? 'navy' : 'green' ?>"><?= $done ?> / <?= count($jobs) ?></span></div>
       <div class="hint"><?php if ($ps): ?>📍 <a href="<?= e(drv_pos_url($ps['lat'], $ps['lng'])) ?>" target="_blank" rel="noopener noreferrer"><?= tt('drv.last_pos') ?></a> <?= e(fmt_datetime((string)$ps['at'])) ?><?php else: ?><?= tt('drv.no_pos') ?><?php endif; ?><?php if ($route !== ''): ?> · <a href="<?= e($route) ?>" target="_blank" rel="noopener noreferrer">🗺 <?= tt('drv.route') ?></a><?php endif; ?></div></div>
+    <?= drv_line_html($jobs, $ps) ?>
+    <details style="margin-top:6px;"<?= count($runs) <= 2 ? ' open' : '' ?>><summary class="hint"><?= tt('drv.line_list') ?> (<?= count($jobs) ?>)</summary>
     <table class="tbl tbl--wrap" data-nosort style="margin-top:6px;"><tbody>
     <?php foreach ($jobs as $j): $isOpen = in_array($j['status'], DRV_OPEN, true); if ($isOpen) $n_++; $late = $isOpen && (string)$j['plan_date'] < $F['date']; ?>
       <tr><td style="width:34px;" class="hint"><?= $isOpen ? $n_ : '✓' ?></td>
@@ -74,9 +78,10 @@ $form = function (?array $j) use ($whs, $veh, $projects, $F) { $v = fn(string $k
         <td>🏁 <?= e((string)$j['to_name']) ?><?= $j['delivered_at'] ? '<br><span class="hint">' . drv_stamp($j, 'd') . '</span>' : '' ?></td>
         <td class="hint"><?= e(trim(substr((string)($j['win_from'] ?? ''), 0, 5) . ((string)($j['win_from'] ?? '') . (string)($j['win_to'] ?? '') !== '' ? '–' : '') . substr((string)($j['win_to'] ?? ''), 0, 5))) ?></td>
         <td style="white-space:nowrap;"><?php if ($isOpen): foreach (['up' => '↑', 'down' => '↓'] as $dir_ => $ar_): ?><form method="post" action="<?= url('drivers') ?>" style="display:inline;"><?= csrf_field() ?><input type="hidden" name="action" value="drv_move"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><input type="hidden" name="dir" value="<?= $dir_ ?>"><input type="hidden" name="date" value="<?= e($F['date']) ?>"><input type="hidden" name="f_driver" value="<?= (int)$F['driver'] ?>"><button class="btn btn--ghost btn--sm" type="submit" title="<?= tt('drv.order') ?>"><?= $ar_ ?></button></form><?php endforeach; endif; ?></td></tr>
-    <?php endforeach; ?></tbody></table></div>
+    <?php endforeach; ?></tbody></table></details></div>
   <?php endforeach; ?>
-  <p class="hint" style="margin-top:8px;">🔒 <?= tt('drv.pos_hint') ?></p>
+  <p class="hint" style="margin-top:8px;">🔒 <?= tt('drv.pos_hint') ?> <?= tt('drv.line_hint') ?></p>
+  <?php if ($runs && $F['date'] === drv_today()): ?><script nonce="<?= csp_nonce() ?>">setInterval(function () { var a = document.activeElement; if (document.visibilityState !== 'visible' || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('details#people[open], #pool input:checked')) return; location.reload(); }, 60000);</script><?php endif; ?>
 </div>
 <?php $pp = max(1, (int)($_GET['pp'] ?? 1)); $per = 25; $pool = drv_pool($F['q'], $per, ($pp - 1) * $per, $poolN); ?>
 <div class="card" id="pool">

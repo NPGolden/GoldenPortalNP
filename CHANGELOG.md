@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.311.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.312.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.312.0 | GAS-CP-R97-359 | 2026-12-09 | Transport and drivers: each run drawn as a line from start to finish with its stops and the driver on it, online state; addresses of the stops located through OpenStreetMap; weekly clean-up of positions | `install/migrate_cp_r97_359_transport_stop_coordinates.sql` |
 | 1.311.0 | GAS-CP-R97-358 | 2026-12-09 | Transport and drivers: collections from suppliers and deliveries programmed per person and day by project managers, Procurement and the Warehouse; route order changed during the run; My transport in the Employee app with Collected and Delivered and position | `install/migrate_cp_r97_358_transport_drivers.sql` |
 | 1.310.0 | GAS-CP-R97-357 | 2026-12-09 | Subcontract orders: the approval of the Project Manager creates a payment request, approved like every supplier payment in Payables and in the app; supplier from the register required; invoice linked to the request | `install/migrate_cp_r97_357_subcontract_payment_requests.sql` |
 | 1.309.1 | GAS-CP-R97-356 | 2026-12-09 | Subcontract orders in My approvals: listed in the portal register and opened, approved or rejected in the Golden PM app (1.0.33) like a supplier payment | — |

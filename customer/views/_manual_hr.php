@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Transport (v1.312.0): no change in HR. Positions of staff are still only the last one per person while transport of the day is open; a weekly clean-up removes anything left.',
       'Transport (v1.311.0): nothing changes in HR. Any member of staff may be given a transport; the position of a person is taken only while transport of the day is given to him — see the IT and Cybersecurity handbook.',
       'My approvals (v1.310.0): the second approval of a subcontract order is now a Supplier payment request. Nothing changes for the HR approvals.',
       'My approvals (v1.309.1): one more kind in the register — subcontract orders of production (Project Manager, then Accounting). Nothing changes for the HR approvals.',
