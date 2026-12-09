@@ -344,6 +344,7 @@ function ps_feed_unit(int $psId): void {
 function ps_delete(int $psId): int {
     $ps = one('SELECT * FROM production_subs WHERE id = ?', [$psId]); if (!$ps) throw new RuntimeException(t('err.notfound'));
     $o = pd_get((int)$ps['order_id']); if (!$o || !pd_can_edit($o)) throw new RuntimeException(t('err.noaccess'));
+    if (function_exists('psa_req_void')) psa_req_void($psId, t('psa.req_void'));   // R97-357
     q('DELETE FROM production_subs WHERE id = ?', [$psId]); pd_log((int)$o['id'], 'sub_removed', $ps['supplier'] . ' · ' . $ps['scope']); pd_feed_order((int)$o['id']);
     return (int)$o['id'];
 }
@@ -551,6 +552,7 @@ function pd_file_remove(int $pfId): int {
 }
 function pd_delete(int $id): void {
     require_cp_admin(); $o = pd_get($id); if (!$o) throw new RuntimeException(t('err.notfound'));
+    if (ps_has() && function_exists('psa_req_void')) { try { foreach (all('SELECT id FROM production_subs WHERE order_id = ?', [$id]) as $x) psa_req_void((int)$x['id'], t('psa.req_void')); } catch (Throwable $e) {} }   // R97-357
     if (ps_has()) q('DELETE FROM production_subs WHERE order_id = ?', [$id]);   // R97-163: the subcontract lines go with the order (and any line left by an earlier deletion)
     ps_orphans_purge();
     q('DELETE FROM production_files WHERE order_id = ?', [$id]); q('DELETE FROM production_units WHERE order_id = ?', [$id]); q('DELETE FROM production_log WHERE order_id = ?', [$id]); q('DELETE FROM production_orders WHERE id = ?', [$id]);

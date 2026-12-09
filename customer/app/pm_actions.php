@@ -971,7 +971,7 @@ function pm_handle_action(string $action, string $page): bool {
         case 'pd_file_add': { require_staff(); $oid = (int)$_POST['id']; $n = pd_file_add($oid); flash('good', t('pd.files_added', ['n' => $n])); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
         case 'pd_file_link': { require_staff(); $oid = (int)$_POST['id']; pd_file_link($oid); flash('good', t('pd.files_added', ['n' => 1])); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
         case 'pd_file_remove': { require_staff(); $oid = pd_file_remove((int)$_POST['pf_id']); flash('good', t('pd.file_removed')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
-        case 'psa_decide': case 'psa_send': { psa_handle_action($action); exit; }   // R97-353
+        case 'psa_decide': case 'psa_send': case 'psa_req_invoice': { psa_handle_action($action); exit; }   // R97-353
         case 'ps_save': { require_staff(); $oid = (int)$_POST['id']; ps_save_from_post(); flash('good', t('ps.saved')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#subs'); }
         case 'ps_delete': { require_staff(); $oid = ps_delete((int)$_POST['ps_id']); flash('good', t('ps.deleted')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#subs'); }
         case 'pd_stages': { require_staff(); $oid = (int)$_POST['id']; pd_stages_save_from_post($oid); flash('good', t('pd.stages_saved')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#stages'); }

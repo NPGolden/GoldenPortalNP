@@ -5972,3 +5972,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** No test against a database in this release: the test bench was lost with the work container, so the server part was checked by reading and syntax only. Decided subcontract orders are not added to the history part of My approvals. An account with an older app (before 1.0.33 is loaded) sees the line with the remark «in the portal».
 
 **Security.** See the IT handbook entry. Proposed: (1) the second approval not by the person who gave the first; (2) a second sign-in step (code) for decisions on amounts in the app, as for leave and timesheets.
+
+## §635 Payment request of a subcontract order (GAS-CP-R97-357, v1.310.0)
+
+**Asked.** From a subcontract order no payment order arrives, only the subcontract order: a payment order must be created. Decided with the two questions: the request is created by the approval of the Project Manager and replaces the separate Accounting step; the supplier must be chosen from the register first.
+
+**Database.** `install/migrate_cp_r97_357_subcontract_payment_requests.sql`: `si_requests.sub_id` (+ index). Key `r9bf`.
+
+**Code.**
+- `app/psa.php`: `psa_req_has()`, `psa_req_map()` / `psa_req_of()` (live request per line), `psa_req_create()` (status `submitted`, or `mgmt` over `proc_pay_threshold`; note «Subcontract order {order} · {scope}»; pay-by = due date of the line; notice to Accounting or the Management), `psa_req_backfill()` (once, setting `psa_fix_357`: lines at `acc` with a registered supplier), `psa_req_void()` (line changed, cancelled, removed), `psa_req_decided()` (approve → line `ok`; reject / cancel → line `rej` with the request number and reason), `psa_req_scope()`, `psa_req_invoices()`, `psa_req_link_can()`, `psa_req_invoice_from_post()` (action `psa_req_invoice`), `psa_req_block()` (request page). `psa_step_for()`: the Accounting step of the line only while it has no request. `psa_after_save()`, `psa_send_from_post()`, `psa_decide()`: registered supplier required (`psa.e_company`).
+- `app/si.php`: `si_request_decide()` and `si_request_cancel()` call `psa_req_decided()`; `si_request_scope()` reads the order when no invoice is linked.
+- `app/pd.php`: `ps_delete()` and `pd_delete()` withdraw the open requests. `app/apr.php`: requests for waiting lines are made before the payments are listed. `views/payables.php`: block of the order on the request page.
+- App interface: `payment()` returns `subcontract` (order, scope, PM approval). Golden PM 1.0.34: card of the order on the payment request, texts, demonstration request (invented).
+
+**Tests (bench, invented data, 4 accounts: management, project manager, accounting, production).** Line without registered supplier not sent, resend and approval refused; PM approval creates the request in his name; the Accounting button of the line refused when a request exists; one-time creation for a line already at Accounting, no duplicate on the next call; request page block and line cell; approval by Accounting → line approved; rejection → line rejected with reason; amount changed → request cancelled, line sent again; over the limit → Management, Accounting refused; invoice linking refused for the project manager and for a draft invoice, done by Accounting; payment of the invoice → request paid; cancellation of a request → line rejected; removal of a line → request cancelled; app interface: list, detail with the order, approval. App in demonstration mode: request with the order card opens and is decided, no script errors.
+
+**Not done.** The amount of the order is taken as it is (no VAT added): the linked invoice may differ and the difference is only written in the history. One invoice per request. A request that was paid is not withdrawn when the line changes later. Lines whose supplier is not from the register and already waited for Accounting keep the former button. The page of Payables was not opened in a browser on the bench (the block was produced and read as HTML).
+
+**Security.** See the IT handbook entry. Proposed: (1) a code (second sign-in step) for payment decisions in the app; (2) refuse the linking of an invoice that exceeds the approved amount by more than a set percentage until the Management confirms.

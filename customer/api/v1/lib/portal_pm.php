@@ -323,7 +323,8 @@ final class PortalPM {
     /** One payment request that waits for me: supplier, amount, pay-by date, note and its invoices. */
     public static function payment(int $id): array {
         $R = self::payLoad($id); $f = fn($v) => $v === null ? null : round((float)$v, 2);
-        return ['id' => (int)$R['id'], 'req_no' => (string)$R['req_no'], 'supplier' => (string)$R['supplier'], 'amount' => $f($R['amount']), 'currency' => (string)$R['currency'], 'status' => (string)$R['status'],
+        $sub = null; if (!empty($R['sub_id']) && function_exists('psa_row') && ($ps = psa_row((int)$R['sub_id']))) $sub = ['order_no' => (string)$ps['order_no'], 'order_title' => (string)($ps['order_title'] ?? ''), 'scope' => (string)$ps['scope'], 'pm_name' => (string)($ps['pm_name'] ?? ''), 'pm_at' => $ps['pm_at'] ?? null, 'due' => $ps['due_at'] ?? null];   // R97-357: the request of a subcontract order
+        return ['subcontract' => $sub, 'id' => (int)$R['id'], 'req_no' => (string)$R['req_no'], 'supplier' => (string)$R['supplier'], 'amount' => $f($R['amount']), 'currency' => (string)$R['currency'], 'status' => (string)$R['status'],
                 'with' => t($R['status'] === 'mgmt' ? 'apr.w_mgmt' : 'apr.w_acc'), 'pay_by' => $R['pay_by'] ?? null, 'late' => !empty($R['pay_by']) && $R['pay_by'] < date('Y-m-d'), 'note' => (string)($R['note'] ?? ''),
                 'requested_by' => (string)($R['requested_name'] ?? ''), 'created_at' => $R['created_at'] ?? null,
                 'priority' => (string)($R['priority'] ?? 'normal'), 'priority_label' => function_exists('si_prio_has') && si_prio_has() ? t('si.prio_' . (in_array($R['priority'] ?? '', SI_PRIORITIES, true) ? $R['priority'] : 'normal')) : '', 'scope' => function_exists('si_request_scope') ? si_request_scope($id) : ['vessels' => [], 'projects' => [], 'subprojects' => [], 'text' => ''],   // R97-238

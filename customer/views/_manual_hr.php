@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'My approvals (v1.310.0): the second approval of a subcontract order is now a Supplier payment request. Nothing changes for the HR approvals.',
       'My approvals (v1.309.1): one more kind in the register — subcontract orders of production (Project Manager, then Accounting). Nothing changes for the HR approvals.',
       'Personal menu (v1.309.0): available to every account, HR pages included; it only holds pages the account may already open. No change to HR pages.',
       'Notifications (v1.308.1): HR notices and the daily planning are never held back by the module rule. To give a person the notices of a department, tick its module on the account (Accounts page).',

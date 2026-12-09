@@ -3,7 +3,7 @@
  * Mock mode: localStorage gpm.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "1.0.33";
+  const VERSION = "1.0.34";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gpm.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -168,6 +168,9 @@ window.API = (() => {
       { kind: "payment", icon: "💶", label: "Supplier payment", id: 72, ref: "GAS-PAY-26-0072", title: "Nordlicht Automation GmbH · 12.400,00 EUR", who: "Maria Demo", at: d(-6) + " 09:05", age: 6, with: "Management", late: true, action: "payment",
         detail: { id: 72, req_no: "GAS-PAY-26-0072", supplier: "Nordlicht Automation GmbH", amount: 12400, currency: "EUR", status: "mgmt", with: "Management", pay_by: d(-1), late: true, note: "", requested_by: "Maria Demo", created_at: d(-6) + " 09:05",
           invoices: [{ si_no: "GAS-SI-26-0398", inv_no: "RE-2026-7741", credit: false, gross: 12900, amount: 12900, currency: "EUR", due: d(-1), po_no: "GAS-PO-26-0170", project: "PRJ.000161 Y.010" }, { si_no: "GAS-SCN-26-0007", inv_no: "GS-2026-0112", credit: true, gross: 500, amount: -500, currency: "EUR", due: null, po_no: "GAS-PO-26-0170", project: "PRJ.000161 Y.010" }] } },
+      { kind: "payment", icon: "💶", label: "Supplier payment", id: 73, ref: "GAS-PAY-26-0073", title: "Demo Steelworks Ltd · 1.980,00 EUR", scope: "M/Y DEMO ONE · PRJ.900154 › GAS-PRD-26-0041 Mast bracket", who: "Maria Demo", at: d(0) + " 09:30", age: 0, with: "Accounting", late: false, action: "payment",   // R97-357 invented
+        detail: { id: 73, req_no: "GAS-PAY-26-0073", supplier: "Demo Steelworks Ltd", amount: 1980, currency: "EUR", status: "submitted", with: "Accounting", pay_by: d(20), late: false, note: "Subcontract order GAS-PRD-26-0041 · Mast bracket", requested_by: "Maria Demo", created_at: d(0) + " 09:30", scope: { vessels: ["M/Y DEMO ONE"], projects: ["PRJ.900154"], subprojects: ["GAS-PRD-26-0041 Mast bracket"], text: "" },
+          subcontract: { order_no: "GAS-PRD-26-0041", order_title: "Radar mast", scope: "Mast bracket", pm_name: "Maria Demo", pm_at: d(0) + " 09:30", due: d(20) }, invoices: [] } },
       { kind: "subcontract", icon: "🏭", label: "Subcontract order", id: 44, ref: "GAS-PRD-26-0044", title: "Demo Steelworks Ltd · Console frame, powder coated · 3.250,00 EUR", scope: "M/Y DEMO ONE · PRJ.900154", who: "Maria Demo", at: d(-1) + " 11:10", age: 1, with: "Project Manager", late: false, action: "subcontract",   // R97-356 invented
         detail: { id: 44, order_no: "GAS-PRD-26-0044", order_title: "Wheelhouse console", supplier: "Demo Steelworks Ltd", scope: "Console frame, powder coated", amount: 3250, currency: "EUR", step: "pm", with: "Project Manager", po_no: "", due: d(12), late: false, note: "Drawing BD-03 R1.", project: "PRJ.900154", vessel: "M/Y DEMO ONE", unit: "", sent_by: "Maria Demo", sent_at: d(-1) + " 11:10", pm_name: "", pm_at: null, files: 1 } },
       { kind: "requisition", icon: "🛒", label: "Purchase requisition", id: 318, ref: "GAS-PR-26-0318", title: "Spare PLC cards — over budget", who: "Oleksandr Bondarenko", at: d(-1) + " 16:40", age: 1, with: "Management", late: false, action: "portal" },

@@ -27,6 +27,7 @@ function apr_waiting(): array {
     static $v = null; if ($v !== null) return $v;
     if (!is_staff() || !apr_me()) return $v = [];
     $me = apr_me(); $o = [];
+    if (function_exists('psa_req_map')) psa_req_map();   // R97-357: the lines already waiting for Accounting get their payment request before the payments are listed
     // Leave and absence requests — the manager's step, then HR
     if (function_exists('hr2_has') && hr2_has()) apr_try($o, function () {
         $r = []; $seen = [];
