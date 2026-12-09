@@ -5990,3 +5990,20 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The amount of the order is taken as it is (no VAT added): the linked invoice may differ and the difference is only written in the history. One invoice per request. A request that was paid is not withdrawn when the line changes later. Lines whose supplier is not from the register and already waited for Accounting keep the former button. The page of Payables was not opened in a browser on the bench (the block was produced and read as HTML).
 
 **Security.** See the IT handbook entry. Proposed: (1) a code (second sign-in step) for payment decisions in the app; (2) refuse the linking of an invoice that exceeds the approved amount by more than a set percentage until the Management confirms.
+
+## §636 Transport and drivers (GAS-CP-R97-358, v1.311.0)
+
+**Asked.** Program our drivers to collect the purchase orders from the suppliers and show it in the process; drivers informed in the Employee app with their list of deliveries and receipts; any engineer may act as driver, to the warehouse or to the project; the active route must be changeable; position of the driver to adapt routes; full version; programmed by project managers, Procurement and the Warehouse; the driver only marks collected and delivered with the position; no prices; deliveries to shipyards and vessels in the same list.
+
+**Database.** `install/migrate_cp_r97_358_transport_drivers.sql`: `drv_jobs`, `drv_log`, `drv_pos`. Key `r9c0`.
+
+**Code.**
+- `app/drv.php`: access `drv_can()`; `drv_save_from_post()` (from `po_id`, `dn_id` or free; change during the run), `drv_assign_from_post()`, `drv_move_from_post()`, `drv_state_from_post()` (pool, cancelled), `drv_regular*()`; the driver: `drv_mark()` (collected, delivered, failed), `drv_mine()`, `drv_tracked()`, `drv_pos_save()`, `drv_positions()`; lists `drv_day()`, `drv_pool()`, `drv_history()`; maps `drv_map_url()`, `drv_route_url()`; blocks `drv_po_block()`, `drv_dn_block()`; notices `drv_tell()` (kind `drv`); purchase order history event `transport`.
+- Pages `drivers` (board, pool, all, regular drivers; one transport with history) and `my_run` (every member of staff; position read by the browser on this page only).
+- App interface `PortalDrv`: `GET /my-run`, `POST /my-run/{id}/collected|delivered|failed`, `POST /my-run/pos`. Employee app 1.1.18: `js/drv.js` (screen `#/run`, card on More).
+
+**Tests (bench, invented data).** Transport from two purchase orders (to the warehouse, direct to the project) and a free one; given to an employee-scope account; order of stops changed; lines without prices; Delivered before Collected refused; Collected and Delivered with position; another account refused; Could not be done needs a reason and returns to the list; change of person during the run; position accepted only with transport of the day and removed when none is open; notices and order history; pages rendered without warnings; app interface in Greek and English; app screen in demonstration mode (collect, deliver, fail) without script errors.
+
+**Not done.** No embedded live map and no computed arrival times: the route opens in Google Maps, which gives the times. The position is sent only while the app is open in front. The presses need a connection (not queued offline). Not shown yet on the requisition progress bar and the project dashboard. The driver's press does not book the goods receipt. No photo or signature at delivery. Self-assignment by an engineer is not offered. Service and PM apps do not carry the screen.
+
+**Security.** See the IT handbook entry.

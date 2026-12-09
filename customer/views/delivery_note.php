@@ -32,6 +32,7 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
   </form>
 </div>
 <?php endif; ?>
+<?= function_exists('drv_dn_block') ? drv_dn_block($d) : '' ?>
 <div class="grid grid-2">
 <div class="card">
   <h2><?= tt('dn.details') ?></h2>

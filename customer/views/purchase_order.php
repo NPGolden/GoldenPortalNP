@@ -70,6 +70,7 @@ layout_head(($o ? $o['po_no'] : ($isRfq ? t('po.new_rfq') : t('po.new_po'))) . '
 <?php endif; ?>
 <?php if ($o && function_exists('po_flow') && function_exists('hrf_html')): /* R97-132: where this order stands */ ?>
 <div class="card card--tight" id="po-flow" style="margin-bottom:12px;"><?= hrf_html(po_flow($o)) ?></div>
+<?= function_exists('drv_po_block') ? drv_po_block($o) : '' ?>
 <?php endif; ?>
 
 <?php if ($o && $priced && !($rfo && $o['status'] !== 'awarded')): ?>
