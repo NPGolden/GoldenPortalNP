@@ -6019,3 +6019,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented transports with public street addresses).** Three of four addresses located and kept, one not found and marked; second request for the same address answered from the kept answers; line with done, next and open stops, driver between them, distance to the next stop, online dot; run with all stops done; page without warnings; picture of the board checked.
 
 **Not done.** No geographic map. Distances are straight lines, not road distances, and no arrival time is computed. The position still comes only while the app is open in front.
+
+## §638 Transport: purchase orders to collect (GAS-CP-R97-360, v1.312.1)
+
+**Asked.** All purchase orders ready to pick up in a collection list, so that the programming is done every day in a simple way.
+
+**Code.** `app/drv.php`: `drv_po_open()` (orders of kind po, confirmed or partly received, with open lines, without a transport in the states to be programmed, planned, collected, not done; search; by expected date), `drv_po_add_from_post()` (action `drv_po_add`: ticked orders, optional driver, day, vehicle; at most 40 a time). A transport can be made only for an order that is sent, awarded, confirmed or partly received. `views/drivers.php`: section «Purchase orders to collect» with paging (`op`).
+
+**Tests (bench).** Draft order not listed and refused when posted directly; order with a transport under way not listed; order whose transport was delivered while lines are open listed again; ticked order without driver → to be programmed; with driver and day → in his run; page without warnings.
+
+**Order follows the driver.** `drv_po_live()`, `drv_po_transit()` (step «In transit» of `po_flow()`: to be programmed, planned with driver and day, collected with time, delivered — awaiting receipt, not done), `drv_po_pill()` next to the status on the order and in the list of orders. Notices: `drv_followers()` now adds Procurement (orders) and the Warehouse (orders, delivery notes, destination warehouse); new notice «planned» when a transport is given to a driver. Tested: bar and pill for each state; notices reach the project manager, a warehouse account and a procurement account.
+
+**Not done.** The statuses Partly received and Received are not set by the driver: they come from the goods receipt, which books the stock. The portal does not know by itself that the supplier has the goods ready: the list shows what is confirmed and expected, and the person programming ticks what is ready.
+
+**Security.** No change of access: the action is behind the same check as the programming (project managers, Procurement, Warehouse, Management).

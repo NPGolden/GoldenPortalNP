@@ -83,7 +83,23 @@ $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_i
   <p class="hint" style="margin-top:8px;">🔒 <?= tt('drv.pos_hint') ?> <?= tt('drv.line_hint') ?></p>
   <?php if ($runs && $F['date'] === drv_today()): ?><script nonce="<?= csp_nonce() ?>">setInterval(function () { var a = document.activeElement; if (document.visibilityState !== 'visible' || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('details#people[open], #pool input:checked')) return; location.reload(); }, 60000);</script><?php endif; ?>
 </div>
-<?php $pp = max(1, (int)($_GET['pp'] ?? 1)); $per = 25; $pool = drv_pool($F['q'], $per, ($pp - 1) * $per, $poolN); ?>
+<?php $per = 25; $op = max(1, (int)($_GET['op'] ?? 1)); $pos_ = drv_po_open($F['q'], $per, ($op - 1) * $per, $posN); ?>
+<datalist id="drv-veh2"><?php foreach (array_unique($veh) as $x): ?><option value="<?= e($x) ?>"><?php endforeach; ?></datalist>
+<div class="card" id="pos">
+  <h2>🛒 <?= tt('drv.po_list') ?> <span class="hint" style="font-weight:400;">(<?= (int)$posN ?>)</span></h2><p class="hint"><?= tt('drv.po_list_hint') ?></p>
+  <?php if (!$pos_): ?><div class="empty"><?= tt('drv.po_list_empty') ?></div><?php else: ?>
+  <form method="post" action="<?= url('drivers') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="drv_po_add">
+    <table class="tbl tbl--wrap" data-nosort><thead><tr><th style="width:28px;"></th><th><?= tt('po.one') ?></th><th>📦 <?= tt('sup.one') ?></th><th>🏁 <?= tt('drv.f_to') ?></th><th><?= tt('drv.po_due') ?></th><th class="num"><?= tt('drv.po_open') ?></th></tr></thead><tbody>
+    <?php foreach ($pos_ as $o): $late_ = $o['due'] && (string)$o['due'] < drv_today(); ?><tr><td><input type="checkbox" name="po[]" value="<?= (int)$o['id'] ?>"></td>
+      <td><a href="<?= url('purchase_order', ['id' => (int)$o['id']]) ?>" style="font-family:var(--mono);"><?= e((string)$o['po_no']) ?></a> <?= po_pill((string)$o['status']) ?><br><?= e((string)($o['title'] ?? '')) ?></td>
+      <td><?= e((string)$o['supplier']) ?><br><span class="hint"><?= e(trim((string)($o['city'] ?? '') . ' ' . (string)($o['incoterms'] ?? ''))) ?></span></td>
+      <td><?= e(trim((string)($o['wh_code'] ?? '') ?: trim((string)($o['vessel'] ?? '') . ' ' . (string)($o['project_code'] ?? '')))) ?></td>
+      <td><?= $o['due'] ? e(fmt_date((string)$o['due'])) . ($late_ ? ' ' . pill('bad', t('drv.late')) : '') : '<span class="hint">—</span>' ?></td><td class="num"><?= (int)$o['n_open'] ?></td></tr><?php endforeach; ?>
+    </tbody></table>
+    <div class="btn-row" style="margin-top:8px;"><label class="hint">🚚 <select name="driver_id"><?= drv_people_options() ?></select></label> <label class="hint"><?= tt('drv.f_day') ?> <input type="date" name="plan_date" value="<?= e($F['date']) ?>"></label> <input name="vehicle" maxlength="80" list="drv-veh2" placeholder="<?= tt('drv.f_vehicle') ?>" style="max-width:160px;"> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.po_add') ?></button> <span class="hint"><?= tt('drv.po_add_hint') ?></span></div>
+  </form><?= pager_html('drivers', $op, (int)$posN, $per, $keep, 'op') ?><?php endif; ?>
+</div>
+<?php $pp = max(1, (int)($_GET['pp'] ?? 1)); $pool = drv_pool($F['q'], $per, ($pp - 1) * $per, $poolN); ?>
 <div class="card" id="pool">
   <h2>📥 <?= tt('drv.pool') ?> <span class="hint" style="font-weight:400;">(<?= (int)$poolN ?>)</span></h2><p class="hint"><?= tt('drv.pool_hint') ?></p>
   <?php if (!$pool): ?><div class="empty"><?= tt('drv.pool_empty') ?></div><?php else: ?>
@@ -93,7 +109,7 @@ $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_i
       <td><a href="<?= url('drivers', ['id' => (int)$j['id']]) ?>" style="font-family:var(--mono);"><?= e((string)$j['job_no']) ?></a> <?= drv_pill((string)$j['status']) ?><br><?= e((string)$j['title']) ?><?= $j['status'] === 'failed' ? '<br><span class="hint">' . e((string)$j['driver_name'] . ' — ' . (string)$j['fail_note']) . '</span>' : '' ?></td>
       <td><?= e((string)$j['from_name']) ?><br><span class="hint"><?= e((string)$j['from_addr']) ?></span></td><td><?= e((string)$j['to_name']) ?><br><span class="hint"><?= tt('drv.to_' . $j['to_kind']) ?></span></td><td><?= $j['ready_date'] ? e(fmt_date((string)$j['ready_date'])) : '<span class="hint">—</span>' ?></td></tr><?php endforeach; ?>
     </tbody></table>
-    <div class="btn-row" style="margin-top:8px;"><label class="hint">🚚 <select name="driver_id" required><?= drv_people_options() ?></select></label> <label class="hint"><?= tt('drv.f_day') ?> <input type="date" name="plan_date" required value="<?= e($F['date']) ?>"></label> <input name="vehicle" maxlength="80" list="drv-veh2" placeholder="<?= tt('drv.f_vehicle') ?>" style="max-width:160px;"><datalist id="drv-veh2"><?php foreach (array_unique($veh) as $x): ?><option value="<?= e($x) ?>"><?php endforeach; ?></datalist> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.b_assign') ?></button></div>
+    <div class="btn-row" style="margin-top:8px;"><label class="hint">🚚 <select name="driver_id" required><?= drv_people_options() ?></select></label> <label class="hint"><?= tt('drv.f_day') ?> <input type="date" name="plan_date" required value="<?= e($F['date']) ?>"></label> <input name="vehicle" maxlength="80" list="drv-veh2" placeholder="<?= tt('drv.f_vehicle') ?>" style="max-width:160px;"> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.b_assign') ?></button></div>
   </form><?= pager_html('drivers', $pp, (int)$poolN, $per, $keep, 'pp') ?><?php endif; ?>
 </div>
 <?php $hp = max(1, (int)($_GET['hp'] ?? 1)); $hist = drv_history($F, $per, ($hp - 1) * $per, $histN); ?>

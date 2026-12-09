@@ -220,7 +220,9 @@ function po_flow(array $o, ?array $d = null): array {
     $add('confirmed', $off($conf ? 'done' : ($sent ? 'run' : 'todo')), $conf ? trim($dt($o['confirmed_at'] ?? null) . ((string)($o['supplier_ref'] ?? '') !== '' ? ' · ' . $o['supplier_ref'] : '')) : ($sent ? t('pof.n_waiting') : ''));
     $rp = $pct((float)($d['acc'] ?? 0), (float)($d['qty'] ?? 0)); $recv = in_array($st, ['received', 'closed'], true) || $rp >= 100; $exp = ($o['expected_date'] ?? null) ?: ($o['delivery_date'] ?? null);
     $late = !$recv && $exp && $exp < $today && in_array($st, PO_OPEN, true);
-    if ($recv) $add('transit', 'done', !empty($d['ms']) ? t('po.m_' . $d['ms']) : '');
+    $trn = !$recv && function_exists('drv_po_transit') ? drv_po_transit($id) : null;   // R97-360: our own driver collects — the step follows his presses
+    if ($trn) $add('transit', $off($trn['state'] === 'todo' && $late ? 'bad' : $trn['state']), $trn['note'] . ($late && $trn['state'] !== 'done' ? ' · ' . t('pof.n_late', ['d' => $dt($exp)]) : ''), $self . '#drv');
+    elseif ($recv) $add('transit', 'done', !empty($d['ms']) ? t('po.m_' . $d['ms']) : '');
     elseif (!empty($d['ms'])) $add('transit', $off($late ? 'bad' : 'run'), t('po.m_' . $d['ms']) . ' ' . $dt($d['ms_date']) . ($late ? ' · ' . t('pof.n_late', ['d' => $dt($exp)]) : ($exp ? ' · ' . t('pof.n_exp', ['d' => $dt($exp)]) : '')));
     else $add('transit', $off($late ? 'bad' : 'todo'), $late ? t('pof.n_late', ['d' => $dt($exp)]) : ($exp && $sent ? t('pof.n_exp', ['d' => $dt($exp)]) : ''));
     $add('received', $off($recv ? 'done' : ($rp > 0 ? 'run' : 'todo')), $rp > 0 || $recv ? ($recv ? '100' : $rp) . ' %' . (!empty($d['last_rc']) ? ' · ' . $dt($d['last_rc']) : '') : '', $self . '#receipts');

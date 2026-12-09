@@ -148,7 +148,7 @@ layout_head(t('po.title'), 'purchase_orders');
       <td class="num"><?= (int)$r['n_lines'] ?><?= (int)$r['n_open'] && in_array($r['status'], ['partial'], true) ? ' <span class="pill pill--gold">' . (int)$r['n_open'] . '</span>' : '' ?></td>
       <?php if ($priced): ?><td class="num"><?= e(po_money((float)$r['subtotal'], $r['currency'])) ?><?php if ((float)($r['logistics_total'] ?? 0) != 0.0): /* R97-069 */ ?><br><small class="hint" title="<?= tt('po.pay_total_long') ?>">+ <?= e(po_money((float)$r['logistics_total'], $r['currency'])) ?> 🚚 · <?= e(po_money((float)$r['gross_total'] + (float)$r['logistics_total'], $r['currency'])) ?></small><?php endif; ?></td><?php endif; ?>
       <td><?= function_exists('po_flow') && function_exists('hrf_html') ? hrf_html(po_flow($r, $flowD[(int)$r['id']] ?? []), true) : '' ?></td>
-      <td><?= po_pill($r['status']) ?></td>
+      <td><?= po_pill($r['status']) ?><?= function_exists('drv_po_pill') ? drv_po_pill((int)$r['id'], (string)$r['status']) : '' ?></td>
     </tr>
   <?php endforeach; ?>
   </tbody>
