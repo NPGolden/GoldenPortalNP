@@ -131,6 +131,8 @@ try {
         case $method === 'GET' && $path === '/pm/approvals': Response::json(PortalPM::approvals());   // R97-207: My approvals in Golden PM
         case $method === 'GET' && preg_match('#^/pm/approvals/payment/(\d+)$#', $path, $m): Response::json(PortalPM::payment((int)$m[1]));
         case $method === 'POST' && preg_match('#^/pm/approvals/payment/(\d+)/decide$#', $path, $m): RateLimit::check('decide', 'u' . $u['id'], 30); Response::json(PortalPM::paymentDecide((int)$m[1], $body));
+        case $method === 'GET' && preg_match('#^/pm/approvals/subcontract/(\d+)$#', $path, $m): Response::json(PortalPM::subcontract((int)$m[1]));   // R97-356
+        case $method === 'POST' && preg_match('#^/pm/approvals/subcontract/(\d+)/decide$#', $path, $m): RateLimit::check('decide', 'u' . $u['id'], 30); Response::json(PortalPM::subcontractDecide((int)$m[1], $body));
         case $method === 'GET' && $path === '/pm/inbox': Response::json(['items' => PortalPM::inbox($u, (int)($_GET['since'] ?? 0))]);
         case $method === 'GET' && $path === '/tickets': Response::json(['items' => Portal::tickets($u)]);
         case $method === 'GET' && $path === '/assignments': Response::json(['items' => Portal::assignments($u)]);

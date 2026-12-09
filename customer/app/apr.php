@@ -12,7 +12,7 @@ const APR_DAYS = 30;
 function apr_kinds(): array {
     return ['leave' => ['🏖', 'apr.k_leave'], 'timesheet' => ['⏱', 'apr.k_timesheet'], 'training' => ['🎓', 'apr.k_training'], 'requisition' => ['🛒', 'apr.k_requisition'],
             'payment' => ['💶', 'apr.k_payment'], 'eng' => ['📐', 'apr.k_eng'], 'bom' => ['🧾', 'apr.k_bom'], 'jd' => ['📄', 'apr.k_jd'], 'newsletter' => ['✉', 'apr.k_newsletter'],
-            'equipment' => ['🧰', 'apr.k_equipment'], 'hra' => ['🤖', 'apr.k_hra'], 'change' => ['🛠', 'apr.k_change'], 'rcoffer' => ['💼', 'apr.k_rcoffer']];
+            'equipment' => ['🧰', 'apr.k_equipment'], 'hra' => ['🤖', 'apr.k_hra'], 'change' => ['🛠', 'apr.k_change'], 'rcoffer' => ['💼', 'apr.k_rcoffer'], 'subcontract' => ['🏭', 'apr.k_subcontract']];
 }
 function apr_me(): int { return (int)(current_user()['id'] ?? 0); }
 function apr_age(?string $at): int { $ts = $at ? strtotime($at) : false; return $ts ? max(0, (int) floor((time() - $ts) / 86400)) : 0; }
@@ -46,6 +46,9 @@ function apr_waiting(): array {
     });
     // Supplier payment requests
     if (function_exists('si_my_pending')) apr_try($o, fn() => array_map(fn($x) => apr_row('payment', (string)$x['req_no'], $x['supplier'] . ' · ' . (function_exists('si_money') ? si_money((float)$x['amount'], $x['currency']) : number_format((float)$x['amount'], 2) . ' ' . $x['currency']), $x['requested_name'], $x['created_at'], url('payables', ['tab' => 'requests', 'id' => (int)$x['id']]), ['prio' => (string)($x['priority'] ?? 'normal'), 'scope' => function_exists('si_request_scope') ? si_request_scope((int)$x['id'])['text'] : '', 'with' => t($x['status'] === 'mgmt' ? 'apr.w_mgmt' : 'apr.w_acc'), 'late' => !empty($x['pay_by']) && $x['pay_by'] < date('Y-m-d')]), si_my_pending()));
+    // Subcontract orders of production — the Project Manager, then Accounting (R97-356)
+    if (function_exists('psa_waiting_mine')) apr_try($o, fn() => array_map(fn($x) => apr_row('subcontract', (string)$x['order_no'], psa_what($x), $x['my_step'] === 'acc' ? ($x['pm_name'] ?: $x['ap_sent_name']) : $x['ap_sent_name'], $x['my_step'] === 'acc' ? ($x['pm_at'] ?: $x['ap_sent_at']) : $x['ap_sent_at'],
+        url('production_order', ['id' => (int)$x['order_id']]) . '#subs', ['with' => t($x['my_step'] === 'acc' ? 'apr.w_acc' : 'apr.w_pm'), 'sub_id' => (int)$x['id'], 'scope' => trim((string)($x['vessel'] ?? '') . ((string)($x['vessel'] ?? '') !== '' && (string)($x['project_code'] ?? '') !== '' ? ' · ' : '') . (string)($x['project_code'] ?? ''))]), psa_waiting_mine()));
     // Engineering extra hours
     if (function_exists('eng_requests') && function_exists('eng_can_decide')) apr_try($o, function () {
         $r = []; foreach (eng_requests(['status' => 'pending']) as $x) if (eng_can_decide(['project_id' => (int)$x['project_id']], (string)$x['stage'])) $r[] = apr_row('eng', trim(($x['project_code'] ?: '') . ' ' . ($x['sub_code'] ?: '')), $x['section'] . ' · +' . rtrim(rtrim(number_format((float)$x['hours'], 2, '.', ''), '0'), '.') . ' h', $x['requested_name'], $x['requested_at'], url('eng_requests'));

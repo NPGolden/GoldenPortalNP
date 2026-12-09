@@ -5955,3 +5955,20 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Security.** See the IT handbook entry. No proposal specific to this change.
 
+## §634 Subcontract orders in My approvals and in the Golden PM app (GAS-CP-R97-356, v1.309.1)
+
+**Reported.** The phone shows a notification for the approval of a production subcontract order, but the order is not in the approvals of the app, so it cannot be approved there like the others.
+
+**Cause found.** The approval of subcontract orders (R97-353) sends a notice (`pd:sub`) but was not a kind of the approvals register `apr_waiting()`, from which the portal page My approvals and the app list are built.
+
+**Code.**
+- `app/psa.php`: `psa_decide($id, $ok, $note)` — the one decision routine (step mine, line unchanged, reason on rejection); `psa_decide_from_post()` calls it. `psa_waiting_mine()` — lines at step `pm` / `acc`, not cancelled, for which `psa_step_for()` gives a step to the account.
+- `app/apr.php`: kind `subcontract` (text `apr.k_subcontract`, step text `apr.w_pm` / `apr.w_acc`), row with `sub_id` and scope (vessel · project).
+- `api/v1/lib/portal_pm.php`: `approvals()` gives `action: "subcontract"` with the id of the line; `subcontract($id)`, `subcontractDecide($id, $body)`; routes `GET /pm/approvals/subcontract/{id}` and `POST …/decide` (rate limit `decide`).
+- Golden PM app 1.0.33: `API.subcontract`, `API.subcontractDecide`, screen `mysub` (`#/myappr/sub/{id}`), texts `mya.sub*` in six languages, demonstration line with invented data.
+
+**Tests.** Syntax of all PHP and JS files. App in demonstration mode (Playwright): the line is listed, opens, rejection without reason is refused, with reason the line leaves the list, no script errors. The existing UI test of the app stops at its second step with and without this change (old test, not touched).
+
+**Not done.** No test against a database in this release: the test bench was lost with the work container, so the server part was checked by reading and syntax only. Decided subcontract orders are not added to the history part of My approvals. An account with an older app (before 1.0.33 is loaded) sees the line with the remark «in the portal».
+
+**Security.** See the IT handbook entry. Proposed: (1) the second approval not by the person who gave the first; (2) a second sign-in step (code) for decisions on amounts in the app, as for leave and timesheets.

@@ -57,12 +57,20 @@ function psa_apply(array $ps, string $step, bool $ok, string $note): void {
     pd_log((int)$ps['order_id'], 'sub_update', t('psa.log_acc') . ' · ' . psa_what($ps), $ps['unit_id'] ? (int)$ps['unit_id'] : null); psa_tell([(int)$ps['created_by'], (int)$ps['manager_user_id'], (int)$ps['pm_user_id']], psa_row($id) ?: $ps, 'ok');
 }
 /** POST psa_decide: ps_id, decision approve|reject, note (needed to reject). The step is the one the line is waiting for; the account must be entitled to it. */
-function psa_decide_from_post(): array {
-    if (!psa_has()) throw new RuntimeException(t('ps.need_db')); $ps = psa_row((int)($_POST['ps_id'] ?? 0)); if (!$ps) throw new RuntimeException(t('err.notfound'));
+/** One decision (GAS-CP-R97-356): the same checks for the portal page and for the apps — the step must be mine, the line must not have changed since it was sent. */
+function psa_decide(int $psId, bool $ok, string $note): array {
+    if (!psa_has()) throw new RuntimeException(t('ps.need_db')); $ps = psa_row($psId); if (!$ps) throw new RuntimeException(t('err.notfound'));
     $step = psa_step_for($ps); if ($step === '') throw new RuntimeException(t(in_array($ps['ap_status'], ['pm', 'acc'], true) ? 'err.noaccess' : 'psa.e_state'));
     if ((string)$ps['ap_sig'] !== psa_sig($ps)) throw new RuntimeException(t('psa.e_changed'));
-    $ok = ($_POST['decision'] ?? '') === 'approve'; $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 500); if (!$ok && $note === '') throw new RuntimeException(t('psa.e_reason'));
+    $note = mb_substr(trim($note), 0, 500); if (!$ok && $note === '') throw new RuntimeException(t('psa.e_reason'));
     psa_apply($ps, $step, $ok, $note); return [$ps, $step, $ok];
+}
+function psa_decide_from_post(): array { return psa_decide((int)($_POST['ps_id'] ?? 0), ($_POST['decision'] ?? '') === 'approve', (string)($_POST['note'] ?? '')); }
+/** The subcontract orders that wait for the decision of the signed-in account — for My approvals in the portal and in the app (GAS-CP-R97-356). */
+function psa_waiting_mine(): array {
+    if (!psa_has()) return []; $o = [];
+    foreach (all(PS_SELECT . " WHERE ps.ap_status IN ('pm','acc') AND ps.status <> 'cancelled' ORDER BY ps.ap_sent_at LIMIT 600") as $ps) { $st = psa_step_for($ps); if ($st !== '') $o[] = $ps + ['my_step' => $st]; }
+    return $o;
 }
 /** POST psa_send: the editor of the order sends a rejected or not yet sent line (again). */
 function psa_send_from_post(): array {

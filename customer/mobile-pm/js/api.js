@@ -3,7 +3,7 @@
  * Mock mode: localStorage gpm.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "1.0.32";
+  const VERSION = "1.0.33";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gpm.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -72,7 +72,9 @@ window.API = (() => {
     absences: (project, from, to) => call("GET", `/pm/absences?project=${project}&from=${from}&to=${to}`),
     inbox: (since) => call("GET", `/pm/inbox${since ? `?since=${Math.floor(+since)}` : ""}`),
     /* R97-207 My approvals: what waits for my decision; a supplier payment request is opened and decided in the app */
-    myApprovals: () => call("GET", "/pm/approvals"), payment: (id) => call("GET", `/pm/approvals/payment/${+id}`), paymentDecide: (id, decision, note) => call("POST", `/pm/approvals/payment/${+id}/decide`, { decision, note: note || "" }),   // since = unix seconds
+    myApprovals: () => call("GET", "/pm/approvals"), payment: (id) => call("GET", `/pm/approvals/payment/${+id}`), paymentDecide: (id, decision, note) => call("POST", `/pm/approvals/payment/${+id}/decide`, { decision, note: note || "" }),
+    subcontract: (id) => call("GET", `/pm/approvals/subcontract/${+id}`), subcontractDecide: (id, decision, note) => call("POST", `/pm/approvals/subcontract/${+id}/decide`, { decision, note: note || "" }),   // R97-356
+      // since = unix seconds
     reminders: () => call("GET", "/reminders"), remindersPost: (what, b) => call("POST", "/reminders" + (what ? "/" + what : ""), b),   // R97-310
     wellness: () => call("GET", "/wellness"), wellnessPost: (what, b) => call("POST", "/wellness/" + what, b),   // R97-293
     toolsMine: (lg) => call("GET", "/my-tools?lang=" + encodeURIComponent(lg || "en")), toolsReport: (b, lg) => call("POST", "/my-tools/report?lang=" + encodeURIComponent(lg || "en"), b), toolsPartsBack: (id, b, lg) => call("POST", `/my-tools/parts/${id}/back?lang=` + encodeURIComponent(lg || "en"), b), toolsAnswer: (id, b, lg) => call("POST", `/my-tools/lists/${id}/answer?lang=` + encodeURIComponent(lg || "en"), b), toolsGive: (id, b, lg) => call("POST", `/my-tools/site/${id}/give?lang=` + encodeURIComponent(lg || "en"), b), toolsAck: (id, b, lg) => call("POST", `/my-tools/handed/${id}/ack?lang=` + encodeURIComponent(lg || "en"), b), toolsBack: (id, b, lg) => call("POST", `/my-tools/site/${id}/back?lang=` + encodeURIComponent(lg || "en"), b),   // R97-291 my tools
@@ -166,6 +168,8 @@ window.API = (() => {
       { kind: "payment", icon: "💶", label: "Supplier payment", id: 72, ref: "GAS-PAY-26-0072", title: "Nordlicht Automation GmbH · 12.400,00 EUR", who: "Maria Demo", at: d(-6) + " 09:05", age: 6, with: "Management", late: true, action: "payment",
         detail: { id: 72, req_no: "GAS-PAY-26-0072", supplier: "Nordlicht Automation GmbH", amount: 12400, currency: "EUR", status: "mgmt", with: "Management", pay_by: d(-1), late: true, note: "", requested_by: "Maria Demo", created_at: d(-6) + " 09:05",
           invoices: [{ si_no: "GAS-SI-26-0398", inv_no: "RE-2026-7741", credit: false, gross: 12900, amount: 12900, currency: "EUR", due: d(-1), po_no: "GAS-PO-26-0170", project: "PRJ.000161 Y.010" }, { si_no: "GAS-SCN-26-0007", inv_no: "GS-2026-0112", credit: true, gross: 500, amount: -500, currency: "EUR", due: null, po_no: "GAS-PO-26-0170", project: "PRJ.000161 Y.010" }] } },
+      { kind: "subcontract", icon: "🏭", label: "Subcontract order", id: 44, ref: "GAS-PRD-26-0044", title: "Demo Steelworks Ltd · Console frame, powder coated · 3.250,00 EUR", scope: "M/Y DEMO ONE · PRJ.900154", who: "Maria Demo", at: d(-1) + " 11:10", age: 1, with: "Project Manager", late: false, action: "subcontract",   // R97-356 invented
+        detail: { id: 44, order_no: "GAS-PRD-26-0044", order_title: "Wheelhouse console", supplier: "Demo Steelworks Ltd", scope: "Console frame, powder coated", amount: 3250, currency: "EUR", step: "pm", with: "Project Manager", po_no: "", due: d(12), late: false, note: "Drawing BD-03 R1.", project: "PRJ.900154", vessel: "M/Y DEMO ONE", unit: "", sent_by: "Maria Demo", sent_at: d(-1) + " 11:10", pm_name: "", pm_at: null, files: 1 } },
       { kind: "requisition", icon: "🛒", label: "Purchase requisition", id: 318, ref: "GAS-PR-26-0318", title: "Spare PLC cards — over budget", who: "Oleksandr Bondarenko", at: d(-1) + " 16:40", age: 1, with: "Management", late: false, action: "portal" },
     ],
     inbox: [
@@ -246,8 +250,8 @@ window.API = (() => {
     if (p === "/pm/drawings") return delay({ items: M.drawings.filter((x) => !q.project || x.project_id === +q.project) });
     if (p === "/pm/submittals") return delay({ items: M.submittals.filter((x) => !q.project || x.project_id === +q.project) });
     if (p === "/pm/approvals") return delay({ items: M.approvals.map(aprRow), count: M.approvals.length });   // R97-207 (invented data)
-    const pay_ = /^\/pm\/approvals\/payment\/(\d+)(\/decide)?$/.exec(p);
-    if (pay_) { const i = M.approvals.findIndex((x) => x.kind === "payment" && x.id === +pay_[1]); if (i < 0) { const e = new Error("Not found"); e.status = 404; throw e; }
+    const pay_ = /^\/pm\/approvals\/(payment|subcontract)\/(\d+)(\/decide)?$/.exec(p); if (pay_) { pay_.k = pay_[1]; pay_.splice(1, 1); }   // R97-356: subcontract orders decided the same way
+    if (pay_) { const i = M.approvals.findIndex((x) => x.kind === pay_.k && x.id === +pay_[1]); if (i < 0) { const e = new Error("Not found"); e.status = 404; throw e; }
       if (!pay_[2]) return delay(M.approvals[i].detail);
       if (body.decision === "reject" && !(body.note || "").trim()) { const e = new Error("Give the reason"); e.status = 422; e.data = { error: "Give the reason" }; throw e; }
       M.approvals.splice(i, 1); return delay({ id: +pay_[1], status: body.decision === "reject" ? "rejected" : "approved" }); }

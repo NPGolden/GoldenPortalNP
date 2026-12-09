@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.309.0** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.309.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.309.1 | GAS-CP-R97-356 | 2026-12-09 | Subcontract orders in My approvals: listed in the portal register and opened, approved or rejected in the Golden PM app (1.0.33) like a supplier payment | — |
 | 1.309.0 | GAS-CP-R97-355 | 2026-12-08 | Personal menu: each account assembles its own short menu on My account and switches between the full menu and its own at the top of the menu | `install/migrate_cp_r97_355_personal_menu.sql` |
 | 1.308.1 | GAS-CP-R97-354 | 2026-12-08 | Notifications by module: department notices reach the accounts that hold the module; own notices, HR and daily planning always | — |
 | 1.308.0 | GAS-CP-R97-353 | 2026-12-08 | Subcontract orders and their amounts: approval by the project manager, then by Accounting; listed in Payables | `install/migrate_cp_r97_353_subcontract_approval_pm_then_accounting.sql` |

@@ -264,8 +264,9 @@ window.SCREENS = (() => {
     UI.chrome(true, t("mya.title"), "more", true);
     let d = null, err = ""; try { d = await API.myApprovals(); aprN = d.count; } catch (e) { err = e && e.offline ? t("mya.offline") : ((e.data && e.data.error) || e.message || t("mya.offline")); }
     if (!d) return { html: `<p class="list-empty">${esc(err)}</p><button class="btn navy" id="again">${t("mya.again")}</button>`, bind(root) { root.querySelector("#again").onclick = () => UI.render(); } };
-    const where = (x) => x.action === "payment" ? "" : `<div class="s muted">${t(x.action === "team" ? "mya.in_team" : "mya.in_portal")}</div>`;
-    return { html: `<p class="muted">${t("mya.lede")}</p>${d.items.map((x) => `<div class="card ${x.action === "portal" ? "" : "tap"} ${x.late ? "c-red" : x.action === "payment" ? "c-gold" : "c-grey"}" ${x.action === "payment" ? `data-go="#/myappr/pay/${+x.id}"` : x.action === "team" ? `data-go="#/team?tab=${x.kind === "timesheet" ? "timesheets" : "requests"}"` : ""}>
+    const inApp = (x) => x.action === "payment" || x.action === "subcontract";
+    const where = (x) => inApp(x) ? "" : `<div class="s muted">${t(x.action === "team" ? "mya.in_team" : "mya.in_portal")}</div>`;
+    return { html: `<p class="muted">${t("mya.lede")}</p>${d.items.map((x) => `<div class="card ${x.action === "portal" ? "" : "tap"} ${x.late ? "c-red" : inApp(x) ? "c-gold" : "c-grey"}" ${x.action === "payment" ? `data-go="#/myappr/pay/${+x.id}"` : x.action === "subcontract" ? `data-go="#/myappr/sub/${+x.id}"` : x.action === "team" ? `data-go="#/team?tab=${x.kind === "timesheet" ? "timesheets" : "requests"}"` : ""}>
         <div class="t">${esc(x.icon)} ${esc(x.label)} <small>${esc(x.ref)}</small>${prioChip(x)}</div><div class="s">${esc(x.title)}</div>${x.scope ? `<div class="s">🚢 ${esc(x.scope)}</div>` : ""}
         <div class="s muted">${esc(x.who)}${x.who ? " • " : ""}${x.age ? t("mya.days", { n: x.age }) : t("mya.today")}${x.with ? ` • ${esc(x.with)}` : ""}${x.late ? ` • ${t("mya.late")}` : ""}</div>${where(x)}</div>`).join("") || `<p class="list-empty">${t("mya.none")}</p>`}`,
       bind(root) { UI.goLinks(root); } };
@@ -292,6 +293,31 @@ window.SCREENS = (() => {
           const b = el.querySelector("#go"); b.onclick = async () => { b.disabled = true; try { done(await API.paymentDecide(p.id, "approve", el.querySelector("#n").value), true); } catch (e) { b.disabled = false; const x = el.querySelector("#e2"); x.textContent = e && e.offline ? t("mya.offline") : ((e.data && e.data.error) || e.message || "Error"); x.classList.remove("hidden"); } }; });
         root.querySelector("#no").onclick = () => UI.sheet(`<h3>${t("mya.q_reject")}</h3><p>${esc(p.supplier)} • ${esc(money(p.amount, p.currency))}</p><textarea id="n" rows="3" maxlength="380" placeholder="${esc(t("mya.note_req"))}"></textarea><p id="e2" class="note red hidden"></p><button class="btn red" id="go">${t("team.reject")}</button>`, null, (el) => {
           const b = el.querySelector("#go"); b.onclick = async () => { const n = el.querySelector("#n").value.trim(); const x = el.querySelector("#e2"); if (!n) { x.textContent = t("mya.note_req"); x.classList.remove("hidden"); return; } b.disabled = true; try { done(await API.paymentDecide(p.id, "reject", n), false); } catch (e) { b.disabled = false; x.textContent = e && e.offline ? t("mya.offline") : ((e.data && e.data.error) || e.message || "Error"); x.classList.remove("hidden"); } }; });
+      } };
+  }
+  /* Subcontract order of production (GAS-CP-R97-356): the Project Manager decides first, then Accounting — opened and decided here like a payment request */
+  async function mysub(id) {
+    UI.chrome(true, t("mya.sub"), "more", true);
+    let p = null, err = ""; try { p = await API.subcontract(id); } catch (e) { err = e && e.offline ? t("mya.offline") : ((e.data && e.data.error) || e.message || ""); }
+    if (!p) return { html: `<p class="list-empty">${esc(err || t("mya.gone"))}</p><button class="btn navy" data-go="#/myappr">${t("mya.title")}</button>`, bind(root) { UI.goLinks(root); } };
+    const amt = p.amount === null || p.amount === undefined ? "—" : money(p.amount, p.currency);
+    return { html: `<div class="card ${p.late ? "c-red" : "c-gold"}"><div class="t">${esc(p.supplier)} <small>${esc(p.order_no)}</small></div>
+        <div class="s">${esc(p.scope)}</div>
+        <div class="s" style="font-size:22px;font-weight:700;margin:6px 0">${esc(amt)}</div>
+        <div class="s muted">${t("mya.asked_by")} ${esc(p.sent_by)}${p.sent_at ? ` • ${fmt(String(p.sent_at).slice(0, 10))}` : ""}${p.due ? ` • ${t("mya.due")} ${fmt(p.due)}` : ""} • ${esc(p.with)}</div>
+        ${p.pm_name ? `<div class="s muted">✔ ${t("mya.sub_pm")} ${esc(p.pm_name)}${p.pm_at ? ` • ${fmt(String(p.pm_at).slice(0, 10))}` : ""}</div>` : ""}
+        ${p.note ? `<div class="s">${esc(p.note)}</div>` : ""}</div>
+      <div class="card c-grey"><div class="s"><b>🏭 ${t("mya.sub_order")}</b><br>${esc(p.order_no)}${p.order_title ? ` — ${esc(p.order_title)}` : ""}${p.unit ? `<br>${esc(p.unit)}` : ""}${p.po_no ? `<br>${esc(p.po_no)}` : ""}</div>
+        ${p.vessel ? `<div class="s" style="margin-top:6px"><b>🚢 ${t("mya.vessel")}</b><br>${esc(p.vessel)}</div>` : ""}${p.project ? `<div class="s" style="margin-top:6px"><b>📁 ${t("mya.project")}</b><br>${esc(p.project)}</div>` : ""}</div>
+      <p class="muted">${t(p.step === "acc" ? "mya.sub_next_acc" : "mya.sub_next_pm")}</p>
+      <div class="row2"><button class="btn gold" id="ok">${t("team.approve")}</button><button class="btn line" id="no">${t("team.reject")}</button></div>`,
+      bind(root) {
+        const done = (r, ok) => { if (aprN) aprN--; UI.closeSheet(); UI.toast(t(ok ? "mya.approved" : "mya.rejected", { no: p.order_no })); location.hash = "#/myappr"; };
+        const fail = (el, b, e) => { b.disabled = false; const x = el.querySelector("#e2"); x.textContent = e && e.offline ? t("mya.offline") : ((e.data && e.data.error) || e.message || "Error"); x.classList.remove("hidden"); };
+        root.querySelector("#ok").onclick = () => UI.sheet(`<h3>${t("mya.q_approve")}</h3><p>${esc(p.supplier)}<br><b>${esc(amt)}</b></p><textarea id="n" rows="2" maxlength="380" placeholder="${esc(t("mya.note_opt"))}"></textarea><p id="e2" class="note red hidden"></p><button class="btn gold" id="go">${t("team.approve")}</button>`, null, (el) => {
+          const b = el.querySelector("#go"); b.onclick = async () => { b.disabled = true; try { done(await API.subcontractDecide(p.id, "approve", el.querySelector("#n").value), true); } catch (e) { fail(el, b, e); } }; });
+        root.querySelector("#no").onclick = () => UI.sheet(`<h3>${t("mya.q_reject")}</h3><p>${esc(p.supplier)} • ${esc(amt)}</p><textarea id="n" rows="3" maxlength="380" placeholder="${esc(t("mya.note_req"))}"></textarea><p id="e2" class="note red hidden"></p><button class="btn red" id="go">${t("team.reject")}</button>`, null, (el) => {
+          const b = el.querySelector("#go"); b.onclick = async () => { const n = el.querySelector("#n").value.trim(); if (!n) { const x = el.querySelector("#e2"); x.textContent = t("mya.note_req"); x.classList.remove("hidden"); return; } b.disabled = true; try { done(await API.subcontractDecide(p.id, "reject", n), false); } catch (e) { fail(el, b, e); } }; });
       } };
   }
   // ---------------------------------------------------------------- sync log (outbox)
@@ -349,5 +375,5 @@ window.SCREENS = (() => {
     } };
   }
 
-  return { load, ctx, esc, fmt, today, weekOf, subName, projName, findSub, project, staffName, pstChip, sstChip, login, lock, home, projects, project: projectScreen, sub, approvals, notes, docs, inbox, synclog, more, myappr, mypay };
+  return { load, ctx, esc, fmt, today, weekOf, subName, projName, findSub, project, staffName, pstChip, sstChip, login, lock, home, projects, project: projectScreen, sub, approvals, notes, docs, inbox, synclog, more, myappr, mypay, mysub };
 })();

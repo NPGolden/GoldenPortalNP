@@ -116,7 +116,7 @@ window.UI = (() => {
     [/^#\/team(\?.*)?$/, (m, q) => HR.team(q)], [/^#\/approvals(\?.*)?$/, (m, q) => SCREENS.approvals(q)],
     [/^#\/notes(\?.*)?$/, (m, q) => SCREENS.notes(q)], [/^#\/docs$/, () => SCREENS.docs()], [/^#\/inbox$/, () => SCREENS.inbox()], [/^#\/synclog$/, () => SCREENS.synclog()],
     [/^#\/parts$/, () => PARTS.list({})], [/^#\/parts\?(.*)$/, (m) => PARTS.list(query("#/parts?" + m[1]))], [/^#\/parts\/new$/, () => PARTS.create()], [/^#\/parts\/(\d+)$/, (m) => PARTS.one(+m[1])],   // R82-003
-    [/^#\/myappr$/, () => SCREENS.myappr()], [/^#\/myappr\/pay\/(\d+)$/, (m) => SCREENS.mypay(+m[1])],   // R97-207
+    [/^#\/myappr$/, () => SCREENS.myappr()], [/^#\/myappr\/pay\/(\d+)$/, (m) => SCREENS.mypay(+m[1])], [/^#\/myappr\/sub\/(\d+)$/, (m) => SCREENS.mysub(+m[1])],   // R97-207
     [/^#\/more$/, () => SCREENS.more()], [/^#\/io$/, () => IO.page()], [/^#\/tools$/, () => TOOLS.page()], [/^#\/reminders$/, () => REM.page()], [/^#\/wellness$/, () => WL.page()],   // R97-291
     [/^#\/hr(\?.*)?$/, (m, q) => HR.page(q)],
   ];

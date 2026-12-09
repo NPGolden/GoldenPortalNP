@@ -282,15 +282,37 @@ final class PortalPM {
         if (!function_exists('apr_waiting')) return ['items' => [], 'count' => 0];
         $K = apr_kinds(); $out = [];
         foreach (apr_waiting() as $r) {
-            $id = preg_match('/[?&](?:amp;)?id=(\d+)/', (string)$r['url'], $m) ? (int)$m[1] : 0; $k = (string)$r['kind'];
+            $k = (string)$r['kind']; $id = $k === 'subcontract' ? (int)($r['sub_id'] ?? 0) : (preg_match('/[?&](?:amp;)?id=(\d+)/', (string)$r['url'], $m) ? (int)$m[1] : 0);
             $out[] = ['key' => $k . ':' . ($id ?: md5($r['ref'] . '|' . $r['title'] . '|' . $r['at'])), 'kind' => $k, 'icon' => $K[$k][0] ?? '•', 'label' => isset($K[$k]) ? t($K[$k][1]) : $k, 'id' => $id, 'ref' => (string)$r['ref'], 'title' => (string)$r['title'],
                       'who' => (string)$r['who'], 'at' => $r['at'], 'age' => (int)$r['age'], 'with' => (string)$r['with'], 'late' => !empty($r['late']),
                       'priority' => isset($r['prio']) ? (string)$r['prio'] : '', 'priority_label' => isset($r['prio']) && in_array($r['prio'], ['urgent', 'high', 'normal', 'low'], true) ? t('si.prio_' . $r['prio']) : '', 'scope' => (string)($r['scope'] ?? ''),   // R97-238 payments, R97-239 requisitions
-                      'action' => $k === 'payment' && $id ? 'payment' : (in_array($k, ['leave', 'timesheet'], true) ? 'team' : 'portal')];
+                      'action' => $k === 'payment' && $id ? 'payment' : ($k === 'subcontract' && $id ? 'subcontract' : (in_array($k, ['leave', 'timesheet'], true) ? 'team' : 'portal'))];
         }
         $rk = ['urgent' => 0, 'high' => 1, 'normal' => 2, '' => 2, 'low' => 3]; $i = 0; foreach ($out as &$o) $o['_i'] = $i++; unset($o);
         usort($out, fn($a, $b) => (($rk[$a['priority']] ?? 2) <=> ($rk[$b['priority']] ?? 2)) ?: ($a['_i'] <=> $b['_i'])); foreach ($out as &$o) unset($o['_i']); unset($o);   // urgent payments first, the rest in the order of the register
         return ['items' => $out, 'count' => count($out)];
+    }
+    /* ---- Subcontract orders of production (GAS-CP-R97-356): opened and decided in the app like a payment request */
+    private static function subLoad(int $id): array {
+        if (!function_exists('psa_row') || !function_exists('psa_step_for')) throw new ApiException(404, 'Not found');
+        $ps = psa_row($id); if (!$ps) throw new ApiException(404, 'Not found');
+        $st = psa_step_for($ps); if ($st === '') throw new ApiException(403, t('err.noaccess'));   // only a line that waits for THIS person
+        return $ps + ['my_step' => $st];
+    }
+    public static function subcontract(int $id): array {
+        $ps = self::subLoad($id); $acc = $ps['my_step'] === 'acc';
+        return ['id' => (int)$ps['id'], 'order_no' => (string)$ps['order_no'], 'order_title' => (string)($ps['order_title'] ?? ''), 'supplier' => (string)$ps['supplier'], 'scope' => (string)$ps['scope'],
+                'amount' => $ps['amount'] === null ? null : round((float)$ps['amount'], 2), 'currency' => (string)$ps['currency'], 'step' => $ps['my_step'], 'with' => t($acc ? 'apr.w_acc' : 'apr.w_pm'),
+                'po_no' => (string)($ps['po_no'] ?? ''), 'due' => $ps['due_at'] ?? null, 'late' => !empty($ps['due_at']) && $ps['due_at'] < date('Y-m-d'), 'note' => (string)($ps['note'] ?? ''),
+                'project' => (string)($ps['project_code'] ?? ''), 'vessel' => (string)($ps['vessel'] ?? ''), 'unit' => trim((string)($ps['model'] ?? '') . ' ' . (string)($ps['serial_no'] ?? '')),
+                'sent_by' => (string)($ps['ap_sent_name'] ?? ''), 'sent_at' => $ps['ap_sent_at'] ?? null, 'pm_name' => $acc ? (string)($ps['pm_name'] ?? '') : '', 'pm_at' => $acc ? ($ps['pm_at'] ?? null) : null, 'files' => (int)($ps['n_files'] ?? 0)];
+    }
+    /** Approve or reject — the portal's own function decides: my step, the line unchanged since it was sent, history line and notifications. */
+    public static function subcontractDecide(int $id, array $b): array {
+        self::subLoad($id); $dec = ($b['decision'] ?? '') === 'reject' ? 'reject' : (($b['decision'] ?? '') === 'approve' ? 'approve' : ''); if ($dec === '') throw new ApiException(422, 'decision: approve or reject');
+        $note = mb_substr(trim((string)($b['note'] ?? '')), 0, 380); if ($dec === 'reject' && $note === '') throw new ApiException(422, t('psa.e_reason'));
+        try { psa_decide($id, $dec === 'approve', trim($note . ' (Golden PM app)')); } catch (ApiException $e) { throw $e; } catch (RuntimeException $e) { throw new ApiException(422, $e->getMessage()); }
+        return ['id' => $id, 'status' => $dec === 'reject' ? 'rejected' : 'approved'];
     }
     private static function payLoad(int $id): array {
         if (!function_exists('si_request_load')) throw new ApiException(404, 'Not found');
