@@ -6069,3 +6069,18 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The goods receipt is not booked from the apps: it stays with the warehouse in the portal. The Golden HR and the customer app do not carry the screen. The presses need a connection. Not tried on real phones.
 
 **Security.** No new call and no new right: a person reads and presses only his own transport in whichever app he signs in to.
+
+## §642 Delivery notes: ready in the warehouse, shipped, dispatch fields; transport link; notices to the driver only (GAS-CP-R97-364, v1.313.0)
+
+**Asked.** When goods are received and the delivery note is issued, the plate number cannot be entered later when the goods leave; Reference, Attention and Carrier / forwarder must be enterable too. The note should be «ready in warehouse» until it is «shipped», when the operator completes these data. Ready notes must appear in the transport programming. Transport notifications only to the drivers assigned.
+
+**Database.** `install/migrate_cp_r97_364_delivery_note_dispatch.sql`: `inv_delivery_notes.ship` (ready / shipped, existing rows shipped), `vehicle_plate`, `shipped_at`, `shipped_name`, index. Key `r9c2`.
+
+**Code.**
+- `app/dns.php`: `dns_after_create()` (called at the end of `dn_create_x()`: ready unless the source is a mobile warehouse or the kind is test / back), `dns_write()` (changed fields + history text), `dns_save_from_post()`, `dns_ship_from_post()`, `dns_mark_shipped()`, `dns_reopen_from_post()`, `dns_by_transport()`, `dns_transport_note()`, `dns_card()`, `dns_pill()`, actions `dns_save`, `dns_ship`, `dns_reopen`. Events `ship_edit`, `shipped`, `ship_ready`, `transport`.
+- `app/dn.php`: plate and attention on the PDF; list filter `ship`. Views `delivery_note.php` (card Dispatch, pill), `delivery_notes.php` (filter, pill).
+- `app/drv.php`: `drv_dn_ready()`, `drv_dn_add_from_post()` (action `drv_dn_add`), Collected → `dns_by_transport()`, Delivered → note in the history; `drv_followers()` returns nobody unless setting `drv_nf_follow` = 1 (action `drv_notify`). `views/drivers.php`: section «Delivery notes ready in the warehouse», notification setting.
+
+**Tests (bench, invented data).** New notes start ready; fields saved while ready with history; account without rights refused; shipped with plate (upper case) and carrier; change after shipped refused; return to ready needs a reason; ready notes listed for transport and leave the list when given to a driver; driver's Collected ships the note with the plate of the car and his name; Delivered in the history; only the driver notified; PDF carries plate, carrier and attention; pages without warnings.
+
+**Not done.** The Service app still issues notes as before (from a van they count as shipped). The plate is free text. Lines and quantities of an issued note cannot be changed — cancel and issue again.

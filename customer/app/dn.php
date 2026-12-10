@@ -47,6 +47,7 @@ function dn_list(array $f = []): array {
     if (!dn_has()) return []; $w = ['1=1']; $a = [];
     if (!empty($f['kind']) && (in_array($f['kind'], DN_KINDS, true) || $f['kind'] === 'back' || $f['kind'] === 'test')) { $w[] = 'd.kind = ?'; $a[] = $f['kind']; }
     if (($f['status'] ?? '') !== '' && in_array($f['status'], ['issued', 'cancelled'], true)) { $w[] = 'd.status = ?'; $a[] = $f['status']; }
+    if (in_array($f['ship'] ?? '', ['ready', 'shipped'], true) && function_exists('dns_has') && dns_has()) { $w[] = "d.ship = ? AND d.status = 'issued'"; $a[] = $f['ship']; }   // R97-364
     if (!empty($f['delivery']) && in_array($f['delivery'], DN_DELIVERY, true) && dn_x_has()) { $w[] = "d.delivery = ? AND d.status = 'issued'"; $a[] = $f['delivery']; }
     if (!empty($f['project_id'])) { $w[] = 'd.project_id = ?'; $a[] = (int)$f['project_id']; }
     if (!empty($f['subproject_id'])) { $w[] = 'd.subproject_id = ?'; $a[] = (int)$f['subproject_id']; }
@@ -126,6 +127,7 @@ function dn_create_x(array $h, array $L): int {
     }
     if ($toU) { q('UPDATE inv_delivery_notes SET to_user_id = ?' . ($kind === 'transfer' ? '' : ", delivery = 'sent'") . ' WHERE id = ?', [$toU, $dnId]); dn_event($dnId, 'sent', '📱 ' . (string) scalar('SELECT full_name FROM customer_users WHERE id = ?', [$toU])); dn_notify_to($dnId, $toU); }
     if ($kind === 'transfer') { try { $hid = (int) scalar('SELECT holder_id FROM inv_warehouses WHERE id = ?', [$to]); if ($hid && $hid !== (int)$u['id'] && $hid !== (int)$toU && function_exists('nf_push')) nf_push([$hid], 'dn:xfer', 'dn:' . $dnId, t('dn.nf_xfer', ['no' => $no]), (string) scalar("SELECT CONCAT(a.code, ' → ', b.code, ' · ', b.name) FROM inv_warehouses a, inv_warehouses b WHERE a.id = ? AND b.id = ?", [$wh, $to]), url('delivery_note', ['id' => $dnId]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) { error_log('[dn] notify: ' . $e->getMessage()); } }
+    if (function_exists('dns_after_create')) dns_after_create($dnId);   // R97-364: ready in the warehouse, or already on its way
     cache_bump_later('inv'); return $dnId;
 }
 /** R97-279: what requisitions of the project hold of this item in the source warehouse leaves it with the transfer (oldest line first). Returns [[requisition line, quantity], …]. */
@@ -314,7 +316,7 @@ function dn_pdf(array $d): string {
     $pdf->setFont('R', 8.5); $pdf->setColor($ink); $yl = $y; foreach (array_merge([(string)$bd['name']], $bd['lines']) as $ln0) foreach ($pdf->wrap($ln0, 88) as $ln) { $pdf->text($Lm, $yl, $ln); $yl += 4; }
     $yr = $y; foreach (dn_recipient($d) as $ln0) foreach ($pdf->wrap($ln0, 85) as $ln) { $pdf->text(110, $yr, $ln); $yr += 4; }
     $y = max($yl, $yr) + 4;
-    $kv = [[$T('dn.kind'), $T('dn.k_' . $d['kind'])], [$T($d['kind'] === 'transfer' ? 'dn.from_wh' : 'stk.warehouse'), $d['kind'] === 'transfer' ? trim((string)($d['wh_code'] ?? '') . ' — ' . (string)($d['warehouse'] ?? ''), ' —') : (string)($d['warehouse'] ?? '')], [$T('stk.to_wh'), $d['kind'] === 'transfer' ? trim((string)($d['to_wh_code'] ?? '') . ' — ' . (string)($d['to_warehouse'] ?? ''), ' —') : ''], [$T('po.ref'), (string)($d['ref_no'] ?? '')], [$T('po.carrier'), (string)($d['carrier'] ?? '')], [$T('po.receipt_no'), (string)($d['receipt_no'] ?? '') . ($d['po_no'] ? ' · ' . $d['po_no'] : '')]];
+    $kv = [[$T('dn.kind'), $T('dn.k_' . $d['kind'])], [$T($d['kind'] === 'transfer' ? 'dn.from_wh' : 'stk.warehouse'), $d['kind'] === 'transfer' ? trim((string)($d['wh_code'] ?? '') . ' — ' . (string)($d['warehouse'] ?? ''), ' —') : (string)($d['warehouse'] ?? '')], [$T('stk.to_wh'), $d['kind'] === 'transfer' ? trim((string)($d['to_wh_code'] ?? '') . ' — ' . (string)($d['to_warehouse'] ?? ''), ' —') : ''], [$T('po.ref'), (string)($d['ref_no'] ?? '')], [$T('po.carrier'), (string)($d['carrier'] ?? '')], [$T('dns.f_vehicle_plate'), (string)($d['vehicle_plate'] ?? '')], [$T('dn.attention'), (string)($d['attention'] ?? '')], [$T('po.receipt_no'), (string)($d['receipt_no'] ?? '') . ($d['po_no'] ? ' · ' . $d['po_no'] : '')]];
     $kv = array_values(array_filter($kv, fn($r) => trim($r[1]) !== '')); $need(count($kv) * 4.5 + 6);
     $pdf->setColor($head); $pdf->rect($Lm, $y, $W, count($kv) * 4.5 + 3, 'F'); $yy = $y + 4;
     foreach ($kv as [$k, $v]) { $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($Lm + 2, $yy, $k); $pdf->setFont('R', 8); $pdf->setColor($ink); $pdf->text($Lm + 40, $yy, mb_substr($v, 0, 110)); $yy += 4.5; }

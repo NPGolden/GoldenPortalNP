@@ -111,6 +111,7 @@ function drv_tell(array $ids, array $j, string $key, string $extra = ''): void {
 }
 /** Who follows a job: who wrote it, the project manager of its project, who made the purchase order. */
 function drv_followers(array $j): array {
+    if (cp_setting('drv_nf_follow', '0') !== '1') return [];   // R97-364: transport notices go only to the driver it is given to; the office follows on the board and on the documents
     $a = [(int)($j['created_by'] ?? 0), (int)($j['pm_user_id'] ?? 0)];
     if (!empty($j['po_id'])) { try { $a[] = (int) scalar('SELECT created_by FROM po_orders WHERE id = ?', [(int)$j['po_id']]); } catch (Throwable $e) {} if (function_exists('prq_proc_ids')) $a = array_merge($a, prq_proc_ids()); }   // R97-360: Procurement follows the collection of its orders
     if (!empty($j['po_id']) || !empty($j['dn_id']) || ($j['to_kind'] ?? '') === 'warehouse') $a = array_merge($a, drv_wh_ids());   // the Warehouse: what comes to it and what leaves it
@@ -150,7 +151,7 @@ function drv_save_from_post(): int {
     $f = $old ?: ['src' => 'other', 'po_id' => null, 'dn_id' => null, 'status' => 'pool', 'seq' => 0];
     if (!$old) { $po = (int)($_POST['po_id'] ?? 0); $dn = (int)($_POST['dn_id'] ?? 0);
         if ($po) { $o = function_exists('po_load') ? po_load($po) : null; if (!$o || ($o['kind'] ?? 'po') !== 'po' || !in_array((string)$o['status'], ['sent', 'awarded', 'confirmed', 'partial'], true)) throw new RuntimeException(t('err.notfound')); $f = drv_prefill_po($o) + $f; }
-        elseif ($dn) { $d = function_exists('dn_load') ? dn_load($dn) : null; if (!$d) throw new RuntimeException(t('err.notfound')); $f = drv_prefill_dn($d) + $f; } }
+        elseif ($dn) { $d = function_exists('dn_load') ? dn_load($dn) : null; if (!$d || ($d['status'] ?? '') !== 'issued' || ($d['kind'] ?? '') === 'back') throw new RuntimeException(t('err.notfound')); $f = drv_prefill_dn($d) + $f; } }
     $g = fn(string $k, int $n) => array_key_exists($k, $_POST) ? drv_clean((string)$_POST[$k], $n) : (string)($f[$k] ?? '');
     $toKind = array_key_exists('to_kind', $_POST) && in_array($_POST['to_kind'], DRV_TO, true) ? (string)$_POST['to_kind'] : (string)($f['to_kind'] ?? 'warehouse');
     $wh = array_key_exists('warehouse_id', $_POST) ? ((int)$_POST['warehouse_id'] ?: null) : ($f['warehouse_id'] ?? null); $prj = array_key_exists('project_id', $_POST) ? ((int)$_POST['project_id'] ?: null) : ($f['project_id'] ?? null);
@@ -214,10 +215,12 @@ function drv_mark(int $id, string $what, array $p): array {
     $c = drv_coord($p['lat'] ?? null, $p['lng'] ?? null); $acc = isset($p['acc']) && is_numeric($p['acc']) ? max(0, min(100000, (int)$p['acc'])) : null; $note = drv_clean((string)($p['note'] ?? ''), 300); $u = current_user(); $by = $mine ? null : (string)($u['full_name'] ?? '');
     if ($what === 'collected') { if ($j['status'] !== 'planned') throw new RuntimeException(t('drv.e_state'));
         $n = q("UPDATE drv_jobs SET status = 'collected', collected_at = NOW(), c_lat = ?, c_lng = ?, c_acc = ?, updated_at = NOW() WHERE id = ? AND status = 'planned'", [$c[0] ?? null, $c[1] ?? null, $c ? $acc : null, $id])->rowCount(); if (!$n) throw new RuntimeException(t('drv.e_state'));
-        if (!empty($j['po_id']) && function_exists('po_event')) { try { po_event((int)$j['po_id'], 'transport', t('drv.po_ev_collected', ['no' => (string)$j['job_no'], 'n' => (string)$j['driver_name']])); } catch (Throwable $e) {} } }
+        if (!empty($j['po_id']) && function_exists('po_event')) { try { po_event((int)$j['po_id'], 'transport', t('drv.po_ev_collected', ['no' => (string)$j['job_no'], 'n' => (string)$j['driver_name']])); } catch (Throwable $e) {} }
+        if (!empty($j['dn_id']) && function_exists('dns_by_transport')) dns_by_transport((int)$j['dn_id'], $j); }   // R97-364: the goods left the warehouse with our driver — the note is shipped
     elseif ($what === 'delivered') { if ($j['status'] !== 'collected') throw new RuntimeException(t('drv.e_first'));
         $n = q("UPDATE drv_jobs SET status = 'delivered', delivered_at = NOW(), d_lat = ?, d_lng = ?, d_acc = ?, received_by = ?, updated_at = NOW() WHERE id = ? AND status = 'collected'", [$c[0] ?? null, $c[1] ?? null, $c ? $acc : null, drv_clean((string)($p['received_by'] ?? ''), 120) ?: null, $id])->rowCount(); if (!$n) throw new RuntimeException(t('drv.e_state'));
-        if (!empty($j['po_id']) && function_exists('po_event')) { try { po_event((int)$j['po_id'], 'transport', t('drv.po_ev_delivered', ['no' => (string)$j['job_no'], 'to' => (string)$j['to_name']])); } catch (Throwable $e) {} } }
+        if (!empty($j['po_id']) && function_exists('po_event')) { try { po_event((int)$j['po_id'], 'transport', t('drv.po_ev_delivered', ['no' => (string)$j['job_no'], 'to' => (string)$j['to_name']])); } catch (Throwable $e) {} }
+        if (!empty($j['dn_id']) && function_exists('dns_transport_note')) dns_transport_note((int)$j['dn_id'], t('drv.po_ev_delivered', ['no' => (string)$j['job_no'], 'to' => (string)$j['to_name']]) . ((string)($p['received_by'] ?? '') !== '' ? ' · ' . drv_clean((string)$p['received_by'], 120) : '')); }
     elseif ($what === 'failed') { if (!in_array($j['status'], DRV_OPEN, true)) throw new RuntimeException(t('drv.e_state')); if ($note === '') throw new RuntimeException(t('drv.e_reason'));
         q("UPDATE drv_jobs SET status = 'failed', fail_note = ?, updated_at = NOW() WHERE id = ?", [$note, $id]); }
     else throw new RuntimeException(t('err.notfound'));
@@ -273,6 +276,25 @@ function drv_po_add_from_post(): array {
     $_POST = $keep; return [$ok, $bad];
 }
 
+/* ---- delivery notes ready in the warehouse (GAS-CP-R97-364): issued, not yet shipped, no transport under way */
+function drv_dn_ready(string $q, int $limit, int $offset, ?int &$total = null): array {
+    if (!drv_has() || !function_exists('dns_has') || !dns_has()) { $total = 0; return []; } $a = [];
+    $w = " FROM inv_delivery_notes d LEFT JOIN inv_warehouses w ON w.id = d.warehouse_id LEFT JOIN inv_warehouses tw ON tw.id = d.to_warehouse_id LEFT JOIN projects p ON p.id = d.project_id LEFT JOIN vessels v ON v.id = d.vessel_id LEFT JOIN companies co ON co.id = d.company_id
+           WHERE d.status = 'issued' AND d.ship = 'ready' AND NOT EXISTS (SELECT 1 FROM drv_jobs j WHERE j.dn_id = d.id AND j.status IN ('pool','planned','collected','failed'))";
+    if ($q !== '') { $l = '%' . $q . '%'; $w .= ' AND (d.dn_no LIKE ? OR co.name LIKE ? OR v.name LIKE ? OR p.project_code LIKE ? OR d.ref_no LIKE ?)'; array_push($a, $l, $l, $l, $l, $l); }
+    try { $total = (int) scalar('SELECT COUNT(*)' . $w, $a);
+        return all("SELECT d.id, d.dn_no, d.kind, d.issued_at, d.address, d.attention, w.code AS wh_code, tw.code AS to_wh_code, tw.name AS to_wh_name, p.project_code, v.name AS vessel, co.name AS company, (SELECT COUNT(*) FROM inv_dn_lines l WHERE l.dn_id = d.id) AS n_lines" . $w . ' ORDER BY d.issued_at, d.id LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset, $a);
+    } catch (Throwable $e) { $total = 0; return []; }
+}
+/** POST drv_dn_add: dn[] (+ driver_id + plan_date, vehicle) — a transport for each ticked delivery note. Returns [made, refused]. */
+function drv_dn_add_from_post(): array {
+    $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['dn'] ?? []))))), 0, 40); if (!$ids) throw new RuntimeException(t('drv.e_pick'));
+    $driver = (int)($_POST['driver_id'] ?? 0); $date = drv_date((string)($_POST['plan_date'] ?? '')); if ($driver && !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_vehicle_in((string)($_POST['vehicle'] ?? '')); $keep = $_POST; $ok = 0; $bad = 0;
+    foreach ($ids as $id) { if (scalar("SELECT 1 FROM drv_jobs WHERE dn_id = ? AND status IN ('pool','planned','collected','failed') LIMIT 1", [$id]) || !scalar("SELECT 1 FROM inv_delivery_notes WHERE id = ? AND status = 'issued' AND ship = 'ready'", [$id])) { $bad++; continue; }
+        $_POST = ['dn_id' => $id] + ($driver ? ['driver_id' => $driver, 'plan_date' => $date, 'vehicle' => $veh] : []); try { drv_save_from_post(); $ok++; } catch (RuntimeException $e) { $bad++; } }
+    $_POST = $keep; return [$ok, $bad];
+}
+
 /* ---- small pieces of pages */
 function drv_when(array $j): string { $h = ''; if (!empty($j['plan_date'])) $h .= fmt_date((string)$j['plan_date']); if (!empty($j['win_from']) || !empty($j['win_to'])) $h .= ' ' . substr((string)($j['win_from'] ?? ''), 0, 5) . '–' . substr((string)($j['win_to'] ?? ''), 0, 5); return trim($h); }
 function drv_stamp(array $j, string $k): string { $at = $j[$k === 'c' ? 'collected_at' : 'delivered_at'] ?? null; if (!$at) return ''; $m = drv_pos_url($j[$k . '_lat'] ?? null, $j[$k . '_lng'] ?? null); return e(fmt_datetime((string)$at)) . ($m !== '' ? ' <a href="' . e($m) . '" target="_blank" rel="noopener noreferrer" title="' . tt('drv.map') . '">📍</a>' : ''); }
@@ -297,7 +319,7 @@ function drv_dn_block(array $d): string { return drv_block('dn_id', (int)$d['id'
 
 /* ---- actions */
 function drv_handle_action(string $action): bool {
-    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
+    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
     $keep = array_filter(['date' => drv_date((string)($_POST['date'] ?? '')), 'driver' => (int)($_POST['f_driver'] ?? 0) ?: null, '_r' => uniqid()]);
     try {
         if ($action === 'drv_mark') {   // the driver himself (My transport page), or the dispatcher for him
@@ -310,6 +332,8 @@ function drv_handle_action(string $action): bool {
             redirect('drivers', ['id' => $id, '_r' => uniqid()]); }
         if ($action === 'drv_assign') { $n = drv_assign_from_post(); flash('good', t('drv.assigned', ['n' => $n])); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()]); }
         if ($action === 'drv_po_add') { [$n, $b] = drv_po_add_from_post(); flash($n ? 'good' : 'bad', t('drv.po_added', ['n' => $n]) . ($b ? ' ' . t('drv.po_refused', ['n' => $b]) : '')); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()], (int)($_POST['driver_id'] ?? 0) ? '#runs' : '#pool'); }
+        if ($action === 'drv_dn_add') { [$n, $b] = drv_dn_add_from_post(); flash($n ? 'good' : 'bad', t('drv.dn_added', ['n' => $n]) . ($b ? ' ' . t('drv.dn_refused', ['n' => $b]) : '')); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()], (int)($_POST['driver_id'] ?? 0) ? '#runs' : '#pool'); }
+        if ($action === 'drv_notify') { cp_setting_set('drv_nf_follow', ($_POST['follow'] ?? '') === '1' ? '1' : '0'); flash('good', t('drv.nf_saved')); redirect('drivers', $keep, '#people'); }
         if ($action === 'drv_move') { drv_move_from_post(); redirect('drivers', $keep, '#runs'); }
         if ($action === 'drv_state') { $j = drv_state_from_post(); flash('good', t('drv.saved', ['no' => (string)$j['job_no']])); redirect('drivers', $keep); }
         if ($action === 'drv_regular') { $n = drv_regular_save_from_post(); flash('good', t('drv.regular_saved', ['n' => $n])); redirect('drivers', $keep, '#people'); }

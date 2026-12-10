@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.312.4';
+const CP_VERSION = '1.313.0';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-364', 'version' => '1.313.0', 'date' => '2026-12-10', 'title' => 'Delivery notes: ready in the warehouse until shipped, vehicle plate, reference, attention and carrier filled in later; ready notes offered in Transport and drivers and shipped by the driver; transport notifications only to the assigned driver', 'db' => 'install/migrate_cp_r97_364_delivery_note_dispatch.sql', 'check' => 'r9c2'],
         ['ref' => 'GAS-CP-R97-363', 'version' => '1.312.4', 'date' => '2026-12-10', 'title' => 'My transport in the Service app (0.8.21) and the Golden PM app (1.0.35) as in the Employee app: list of the run, Collected, Delivered, Could not be done, position', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-362', 'version' => '1.312.3', 'date' => '2026-12-10', 'title' => 'Purchase orders: while an order is under transport, the list, the pipeline and the order page show the line of the run that carries it, with the driver on it', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-361', 'version' => '1.312.2', 'date' => '2026-12-10', 'title' => 'Transport and drivers: the vehicle is chosen from the cars defined in Planning; programming row aligned', 'db' => null, 'check' => null],
@@ -860,6 +861,7 @@ function cp_migration_state(): array {
         'r9bf' => $has("SHOW COLUMNS FROM si_requests LIKE 'sub_id'"),   // R97-357
         'r9c0' => $has("SHOW TABLES LIKE 'drv_jobs'"),   // R97-358
         'r9c1' => $has("SHOW TABLES LIKE 'drv_geo'"),   // R97-359
+        'r9c2' => $has("SHOW COLUMNS FROM inv_delivery_notes LIKE 'ship'"),   // R97-364
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

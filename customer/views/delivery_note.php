@@ -15,7 +15,7 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
 ?>
 <p class="eyebrow"><?php if ($full): ?><a href="<?= url('inventory') ?>"><?= tt('stk.title') ?></a> › <a href="<?= url('delivery_notes') ?>"><?= tt('dn.title') ?></a> › <?php endif; ?><?= e($d['dn_no']) ?></p>
 <div class="page-head">
-  <div><h1><?= $isX ? '🔁' : '🚚' ?> <?= e($d['dn_no']) ?> <?= dn_pill($d['status']) ?> <?= dn_delivery_pill($d) ?></h1>
+  <div><h1><?= $isX ? '🔁' : '🚚' ?> <?= e($d['dn_no']) ?> <?= dn_pill($d['status']) ?> <?= dn_delivery_pill($d) ?> <?= function_exists('dns_pill') ? dns_pill($d) : '' ?></h1>
     <p class="lede" style="margin-bottom:0;"><?= dn_kind_icon($d['kind']) ?> <?= e(t('dn.k_' . $d['kind'])) ?> · <?= e(fmt_date($d['issued_at'])) ?><?= $d['project_code'] ? ' · ' . pr_link((int)$d['project_id'], $d['project_code'], $d['project_name']) : '' ?><?= $d['sub_code'] ? ' › <a href="' . url('subproject', ['id' => (int)$d['subproject_id'], 'tab' => 'procurement']) . '">' . e($d['sub_code'] . ' · ' . $d['sub_name']) . '</a>' : '' ?><?= $d['company'] ? ' · <a href="' . url('companies', ['id' => (int)$d['company_id']]) . '">' . e($d['company']) . '</a>' : '' ?><?= $d['vessel'] ? ' · ' . e($d['vessel']) : '' ?><?= $isX ? ' · <b>' . e(dn_wh_label((string)$d['wh_code'], (string)$d['warehouse'], (string)($d['wh_kind'] ?? ''))) . ' → ' . e(dn_wh_label((string)$d['to_wh_code'], (string)$d['to_warehouse'], (string)($d['to_wh_kind'] ?? ''))) . '</b>' : '' ?></p></div>
   <div class="btn-row">
     <a class="btn btn--ghost btn--sm" href="<?= url('delivery_note', ['id' => $id, 'format' => 'pdf']) ?>" target="_blank">PDF</a>
@@ -32,6 +32,7 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
   </form>
 </div>
 <?php endif; ?>
+<?= function_exists('dns_card') ? dns_card($d) : '' /* R97-364 */ ?>
 <?= function_exists('drv_dn_block') ? drv_dn_block($d) : '' ?>
 <div class="grid grid-2">
 <div class="card">
@@ -133,7 +134,7 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
   </form><?php endif; ?>
 </div>
 <?php endif; ?>
-<?php if ($ev): /* R97-279: the log of the note */ $evTone = ['issued' => 'mute', 'sent' => 'gold', 'accepted' => 'green', 'paper' => 'green', 'received' => 'green', 'disputed' => 'bad', 'cancelled' => 'mute']; ?>
+<?php if ($ev): /* R97-279: the log of the note */ $evTone = ['ship_edit' => 'gold', 'shipped' => 'green', 'ship_ready' => 'gold', 'transport' => 'navy', 'issued' => 'mute', 'sent' => 'gold', 'accepted' => 'green', 'paper' => 'green', 'received' => 'green', 'disputed' => 'bad', 'cancelled' => 'mute']; ?>
 <div class="card" id="dnlog">
   <h2>🕓 <?= tt('dn.log') ?> <span class="count"><?= count($ev) ?></span></h2>
   <div class="table-scroll"><table class="tbl tbl--wrap"><thead><tr><th><?= tt('th.date') ?></th><th><?= tt('prq.status') ?></th><th><?= tt('th.by') ?></th><th><?= tt('prq.note') ?></th></tr></thead><tbody>

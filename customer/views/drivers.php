@@ -98,6 +98,22 @@ $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_i
     <div class="btn-row drv-prog" style="margin-top:8px;"><select name="driver_id" title="<?= tt('drv.f_driver') ?>"><?= drv_people_options() ?></select> <input type="date" name="plan_date" value="<?= e($F['date']) ?>" title="<?= tt('drv.f_day') ?>"> <?= drv_vehicle_field() ?> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.po_add') ?></button> <span class="hint"><?= tt('drv.po_add_hint') ?></span></div>
   </form><?= pager_html('drivers', $op, (int)$posN, $per, $keep, 'op') ?><?php endif; ?>
 </div>
+<?php $dp = max(1, (int)($_GET['dp'] ?? 1)); $dns_ = drv_dn_ready($F['q'], $per, ($dp - 1) * $per, $dnsN); if (function_exists('dns_has') && dns_has()): ?>
+<div class="card" id="dns">
+  <h2>📦 <?= tt('drv.dn_list') ?> <span class="hint" style="font-weight:400;">(<?= (int)$dnsN ?>)</span></h2><p class="hint"><?= tt('drv.dn_list_hint') ?></p>
+  <?php if (!$dns_): ?><div class="empty"><?= tt('drv.dn_list_empty') ?></div><?php else: ?>
+  <form method="post" action="<?= url('drivers') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="drv_dn_add">
+    <table class="tbl tbl--wrap" data-nosort><thead><tr><th style="width:28px;"></th><th><?= tt('dn.no') ?></th><th>📦 <?= tt('drv.f_from') ?></th><th>🏁 <?= tt('drv.f_to') ?></th><th><?= tt('dn.issued_at') ?></th><th class="num"><?= tt('prq.lines') ?></th></tr></thead><tbody>
+    <?php foreach ($dns_ as $o): ?><tr><td><input type="checkbox" name="dn[]" value="<?= (int)$o['id'] ?>"></td>
+      <td><a href="<?= url('delivery_note', ['id' => (int)$o['id']]) ?>#dispatch" style="font-family:var(--mono);"><?= e((string)$o['dn_no']) ?></a><br><span class="hint"><?= tt('dn.k_' . $o['kind']) ?></span></td>
+      <td><?= e((string)($o['wh_code'] ?? '')) ?></td>
+      <td><?= e(trim((string)($o['to_wh_code'] ?? '') . ' ' . (string)($o['to_wh_name'] ?? '')) ?: trim((string)($o['vessel'] ?? '') ?: (string)($o['company'] ?? ''))) ?><br><span class="hint"><?= e(trim((string)($o['project_code'] ?? '') . ' ' . (string)($o['address'] ?? ''))) ?></span></td>
+      <td><?= e(fmt_date((string)$o['issued_at'])) ?></td><td class="num"><?= (int)$o['n_lines'] ?></td></tr><?php endforeach; ?>
+    </tbody></table>
+    <div class="btn-row drv-prog" style="margin-top:8px;"><select name="driver_id" title="<?= tt('drv.f_driver') ?>"><?= drv_people_options() ?></select> <input type="date" name="plan_date" value="<?= e($F['date']) ?>" title="<?= tt('drv.f_day') ?>"> <?= drv_vehicle_field() ?> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.dn_add') ?></button> <span class="hint"><?= tt('drv.po_add_hint') ?></span></div>
+  </form><?= pager_html('drivers', $dp, (int)$dnsN, $per, $keep, 'dp') ?><?php endif; ?>
+</div>
+<?php endif; ?>
 <?php $pp = max(1, (int)($_GET['pp'] ?? 1)); $pool = drv_pool($F['q'], $per, ($pp - 1) * $per, $poolN); ?>
 <div class="card" id="pool">
   <h2>📥 <?= tt('drv.pool') ?> <span class="hint" style="font-weight:400;">(<?= (int)$poolN ?>)</span></h2><p class="hint"><?= tt('drv.pool_hint') ?></p>
@@ -121,5 +137,7 @@ $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_i
   </tbody></table><?= pager_html('drivers', $hp, (int)$histN, $per, $keep, 'hp') ?><?php endif; ?>
 </div>
 <details class="card" id="people"><summary><b>👥 <?= tt('drv.regular') ?></b> <span class="hint">(<?= count(drv_regular()) ?>)</span></summary><p class="hint"><?= tt('drv.regular_hint') ?></p>
-  <form method="post" action="<?= url('drivers') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="drv_regular"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;"><?php foreach (drv_people() as $pid => $pp_): ?><label><input type="checkbox" name="ids[]" value="<?= $pid ?>"<?= $pp_['regular'] ? ' checked' : '' ?>> <?= e($pp_['name']) ?></label><?php endforeach; ?></div><div class="btn-row" style="margin-top:8px;"><button class="btn btn--sm" type="submit"><?= tt('btn.save') ?></button></div></form></details>
+  <form method="post" action="<?= url('drivers') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="drv_regular"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;"><?php foreach (drv_people() as $pid => $pp_): ?><label><input type="checkbox" name="ids[]" value="<?= $pid ?>"<?= $pp_['regular'] ? ' checked' : '' ?>> <?= e($pp_['name']) ?></label><?php endforeach; ?></div><div class="btn-row" style="margin-top:8px;"><button class="btn btn--sm" type="submit"><?= tt('btn.save') ?></button></div></form>
+  <form method="post" action="<?= url('drivers') ?>" data-lock style="margin-top:12px;border-top:1px solid var(--line,#E3E7EE);padding-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="drv_notify"><b>🔔 <?= tt('drv.nf_title') ?></b><p class="hint"><?= tt('drv.nf_hint') ?></p>
+    <label><input type="checkbox" name="follow" value="1"<?= cp_setting('drv_nf_follow', '0') === '1' ? ' checked' : '' ?>> <?= tt('drv.nf_follow') ?></label> <button class="btn btn--sm" type="submit"><?= tt('btn.save') ?></button></form></details>
 <?php layout_foot();

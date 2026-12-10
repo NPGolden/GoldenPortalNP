@@ -56,6 +56,7 @@ require __DIR__ . '/app/sales.php';
 require __DIR__ . '/app/pd.php';
 require __DIR__ . '/app/um.php';    // R97-355: personal menu
 require __DIR__ . '/app/psa.php';
+require __DIR__ . '/app/dns.php';   // R97-364: delivery notes ready in the warehouse / shipped, dispatch fields
 require __DIR__ . '/app/drv.php';   // R97-358: transport by our own people — collections from suppliers and deliveries, programmed per person and day   // R97-353: subcontract orders approved by the project manager, then Accounting; listed in Payables
 require __DIR__ . '/app/num.php';
 require __DIR__ . '/app/cf.php';
