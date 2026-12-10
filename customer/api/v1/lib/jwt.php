@@ -28,12 +28,13 @@ final class Jwt {
         if (!preg_match('/^Bearer\s+(.+)$/i', $hdr, $m)) throw new ApiException(401, 'Unauthorized');
         $c = self::verify(trim($m[1])); if (!$c) throw new ApiException(401, 'Token expired');
         if (($c['app'] ?? '') !== api_app()) throw new ApiException(403, 'Token issued for another application');   // CS-01: claim must match X-App of this request
-        $d = one('SELECT id, revoked_at, platform FROM mob_devices WHERE id = ?', [(int)$c['dev']]);
+        $d = one('SELECT id, revoked_at, platform, app_version, (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 5 MINUTE) AS seen_old FROM mob_devices WHERE id = ?', [(int)$c['dev']]);   // R97-377: tells whether the row needs its stamp
         if (!$d || $d['revoked_at']) throw new ApiException(401, 'Device revoked');
         $u = api_act_as((int)$c['sub']);
         if (array_key_exists('session_epoch', $u) && (int)($c['ep'] ?? 0) !== (int)$u['session_epoch']) throw new ApiException(401, 'Signed out everywhere');   // R52: portal "Sign out everywhere" also ends app sessions
         if (function_exists('lic_locked') && lic_locked()) throw new ApiException(402, 'Portal licence locked');
-        q('UPDATE mob_devices SET last_seen_at = NOW(), app_version = COALESCE(?, app_version) WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 5 MINUTE OR (? IS NOT NULL AND (app_version IS NULL OR app_version <> ?)))', [$_SERVER['HTTP_X_APP_VERSION'] ?? null, (int)$c['dev'], $_SERVER['HTTP_X_APP_VERSION'] ?? null, $_SERVER['HTTP_X_APP_VERSION'] ?? null]);   // R97-079: the row is written at most every five minutes, or when the app version changes
+        $av_ = $_SERVER['HTTP_X_APP_VERSION'] ?? null;
+        if (!empty($d['seen_old']) || ($av_ !== null && (string)($d['app_version'] ?? '') !== (string)$av_)) q('UPDATE mob_devices SET last_seen_at = NOW(), app_version = COALESCE(?, app_version) WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 5 MINUTE OR (? IS NOT NULL AND (app_version IS NULL OR app_version <> ?)))', [$_SERVER['HTTP_X_APP_VERSION'] ?? null, (int)$c['dev'], $_SERVER['HTTP_X_APP_VERSION'] ?? null, $_SERVER['HTTP_X_APP_VERSION'] ?? null]);   // R97-079: the row is written at most every five minutes, or when the app version changes
         $u['device_id'] = (int)$c['dev']; $u['platform'] = (string)$d['platform'];
         return $u;
     }

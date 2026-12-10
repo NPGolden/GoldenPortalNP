@@ -6233,3 +6233,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data, small page size for the test).** Pages of each card independent of the other; search of one keeps the page of the other; search with one result, with none; page number too high; no warnings.
 
 **Not done.** The requisitions and BOM cards of the same tab are not paged. The page size is fixed at 15.
+
+## §655 Slow statements of the health report of 10/12/2026 (GAS-CP-R97-377, v1.316.0)
+
+**Asked.** Optimise all slow statements of System health › Slow statements (104 lines, last 7 days).
+
+**Reading of the list.** The top lines were plain reads by primary key (`SELECT k, v FROM cp_settings` 2 179 times, account, session number, role, app device) at 0,11–0,14 s each. `q()` started its clock before `db()`, so the time to open the connection fell on the first statement of each request. Schema checks were already answered from the kept schema (R97-079); presence and session stamps were already limited in time.
+
+**Database.** `install/migrate_cp_r97_377_indexes.sql`: `inv_dn_lines (po_line_id)`, `(pr_line_id)`; `inv_delivery_notes (subproject_id)`, `(vessel_id)`, `(order_id)`; `hr_people (jd_id)`. Key `r9c5`.
+
+**Code.** `app/db.php`: `q()` opens the connection, then starts the clock. `app/auth.php`: `staff_role_info()` (scope and name once per request) used by `hr_gm`, `hr_only`, `it_only`, `pa_only`, `emp_only` and the PM app check; `presence_ping()` does not write when the request already stamped the account or within the same minute. `api/v1/lib/jwt.php`: the device row tells whether its stamp is due — no update sent otherwise. `api/v1/bootstrap.php`: `api_act_as()` no longer reads the session number (JWT compares the token with the account row).
+
+**Tests (bench).** Role checks for five accounts unchanged; pages and the app interface without warnings; presence stamped once; statements valid; indexes used (`EXPLAIN`); database step run twice.
+
+**Not done.** Persistent connections (risk of reaching the connection limit of the shared hosting — to decide with the hosting figures). The settings are still read once per request. The daily size check of the tables (`information_schema`) stays. The statements of Collections and of the dashboard were left as they are: their times in the list are close to those of the plain reads, which points to the server, not to the statement.

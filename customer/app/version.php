@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.315.6';
+const CP_VERSION = '1.316.0';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-377', 'version' => '1.316.0', 'date' => '2026-12-10', 'title' => 'Slow statements of the health report: connection time no longer booked on the first statement, one role lookup per request, fewer writes for presence and app devices, six indexes', 'db' => 'install/migrate_cp_r97_377_indexes.sql', 'check' => 'r9c5'],
         ['ref' => 'GAS-CP-R97-376', 'version' => '1.315.6', 'date' => '2026-12-10', 'title' => 'Sub-project Procurement tab: purchase orders and delivery notes each with their own search and pages', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-375', 'version' => '1.315.5', 'date' => '2026-12-10', 'title' => 'Lists grouped by vessel: expand all and collapse all as a joined control with drawn icons; chevron in a ring on the group headings', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-374', 'version' => '1.315.4', 'date' => '2026-12-10', 'title' => 'Delivery notes: filters by project and vessel, register by page; delivery notes with their state on the Procurement tab of the sub-project', 'db' => null, 'check' => null],
@@ -876,6 +877,7 @@ function cp_migration_state(): array {
         'r9c2' => $has("SHOW COLUMNS FROM inv_delivery_notes LIKE 'ship'"),   // R97-364
         'r9c3' => $has("SHOW COLUMNS FROM drv_jobs LIKE 'ps_id'"),   // R97-367
         'r9c4' => $has("SHOW TABLES LIKE 'inv_lot_stock'"),   // R97-370
+        'r9c5' => $has("SHOW INDEX FROM inv_dn_lines WHERE Key_name = 'ix_dnl_po_line'"),   // R97-377
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

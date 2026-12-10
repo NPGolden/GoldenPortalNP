@@ -42,7 +42,7 @@ function db_revive(): bool {
     catch (Throwable $e) { try { db(true); return true; } catch (Throwable $e2) { error_log('[db] reconnect failed: ' . $e2->getMessage()); return false; } }
 }
 
-function q(string $sql, array $p = []): PDOStatement { $t = microtime(true); $s = db()->prepare($sql); $s->execute($p); if (function_exists('db_meter')) db_meter($sql, (microtime(true) - $t) * 1000); return $s; }   // R69-002: query meter
+function q(string $sql, array $p = []): PDOStatement { $pdo = db(); $t = microtime(true); $s = $pdo->prepare($sql);   /* R97-377: the connection is opened before the clock starts — reaching the server is measured apart (cp_conn_ms), not booked on the first statement of the page */ $s->execute($p); if (function_exists('db_meter')) db_meter($sql, (microtime(true) - $t) * 1000); return $s; }   // R69-002: query meter
 function all(string $sql, array $p = []): array { return q($sql, $p)->fetchAll(); }
 function one(string $sql, array $p = []): ?array {
     if (!$p && strncmp($sql, 'SHOW TABLES LIKE ', 17) === 0 && ($n = db_schema_answer($sql)) !== null) return ['t' => $n];   // R97-079

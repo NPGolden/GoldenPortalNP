@@ -109,15 +109,21 @@ function hr_owner(): bool {
     try { $r = one('SELECT scope, name FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']]); return $v = $r && ((string)$r['scope'] === 'owner' || in_array(strtolower(trim((string)$r['name'])), CP_CEO_ROLES, true)); } catch (Throwable $e) { return $v = false; }   // R97-323: the COO role counts as the CEO · R77-005: the CEO role counts as Owner for HR
 }
 /** R97-254: the General Manager works in HR like the HR role, except personal data, employee documents and confidential notes (hr_personal_can) and managing assessments (hrs_can). */
+/** R97-377: the staff role of the signed-in account — scope and name, read once per request (five checks asked for it one by one). */
+function staff_role_info(): array {
+    static $c = []; $u = current_user(); $id = (int)($u['staff_role_id'] ?? 0); if (!$id) return ['scope' => '', 'name' => ''];
+    if (!isset($c[$id])) { try { $r = one('SELECT * FROM staff_roles WHERE id = ?', [$id]) ?: []; } catch (Throwable $e) { $r = []; } $c[$id] = ['scope' => (string)($r['scope'] ?? ''), 'name' => (string)($r['name'] ?? '')]; }
+    return $c[$id];
+}
 function hr_gm(): bool {
     static $v = null; if ($v !== null) return $v; $u = current_user();
     if (!$u || !is_staff() || empty($u['staff_role_id'])) return $v = false;
-    try { return $v = strcasecmp(trim((string) scalar('SELECT name FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']])), 'General Manager') === 0; } catch (Throwable $e) { return $v = false; }
+    try { return $v = strcasecmp(trim(staff_role_info()['name']), 'General Manager') === 0; } catch (Throwable $e) { return $v = false; }
 }
 function hr_only(): bool {
     static $v = null; if ($v !== null) return $v; $u = current_user();
     if (!$u || !is_staff() || is_cp_admin() || empty($u['staff_role_id'])) return $v = false;
-    try { return $v = (string) scalar('SELECT scope FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']]) === 'hr'; } catch (Throwable $e) { return $v = false; }
+    try { return $v = staff_role_info()['scope'] === 'hr'; } catch (Throwable $e) { return $v = false; }
 }
 /* ---------------------------------------------------------- R75-005: Personal Assistant scope */
 const PA_PAGES = ['my_run', /* R97-358 */ 'it_help', /* R97-328 */ 'isms_inc', /* R97-325 */ 'hr_onboarding', /* R97-321: his own lines */ 'wellness', 'reminders', 'inout', 'process_flow', 'my_equipment', 'my_jd', 'isms_report', 'qhse_lib', 'hr_test_take', 'hr_test_result', 'vessels', 'vessel', 'vessel_view', 'vessel_new', 'vessel_edit', 'contacts', 'contact', 'contact_edit', 'companies', 'admin_customers', 'import', 'vessel_duplicates', 'admin_vessel_merge', 'organisations', 'contacts_json', 'my_leave', 'hr_doc', 'hr_pdoc', 'support', 'file', 'community', 'socphoto', 'account', 'manual', 'notifications', 'nf_open', 'kb', 'kb_q', 'kbfile', 'avatar', 'logout', 'login', 'twofa', 'ping', 'privacy', 'pk', 'clocks'];
@@ -131,14 +137,14 @@ const PA_ACTIONS = ['itk_new', 'itk_comment', 'itk_update', /* R97-328 */ 'isd_r
 function it_only(): bool {
     static $v = null; if ($v !== null) return $v; $u = current_user();
     if (!$u || !is_staff() || is_cp_admin() || empty($u['staff_role_id'])) return $v = false;
-    try { return $v = (string) scalar('SELECT scope FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']]) === 'it'; } catch (Throwable $e) { return $v = false; }
+    try { return $v = staff_role_info()['scope'] === 'it'; } catch (Throwable $e) { return $v = false; }
 }
 const IT_PAGES = ['isms', 'isms_rec', 'mcs', 'hr_equipment', 'eq_prepare', 'inv_equipment', 'inv_equipment_unit'];   // R97-330: + the register of the company equipment, to give units to people   // on top of EMP_PAGES; every page keeps its own rule (ISMS team, IT register)
 const IT_ACTIONS = ['ism_save', 'ism_delete', 'ism_file_add', 'ism_file_del', 'ism_import', 'ism_eq_add', 'ism_tr_attend', 'ism_tr_create', 'ism_tr_link', 'isd_send', 'hre_add', 'hre_del', 'eqp_give', 'eqp_give_many', 'eqp_save', 'eqp_take_back'];   // on top of EMP_ACTIONS
 function pa_only(): bool {
     static $v = null; if ($v !== null) return $v; $u = current_user();
     if (!$u || !is_staff() || is_cp_admin() || empty($u['staff_role_id'])) return $v = false;
-    try { return $v = (string) scalar('SELECT scope FROM staff_roles WHERE id = ?', [(int)$u['staff_role_id']]) === 'assistant'; } catch (Throwable $e) { return $v = false; }
+    try { return $v = staff_role_info()['scope'] === 'assistant'; } catch (Throwable $e) { return $v = false; }
 }
 function pa_gate(string $page): void { if (pa_only() && !in_array($page, PA_PAGES, true)) { flash('warn', t('pa.only')); redirect('contacts'); } }
 /** May manage the address book: companies, customer companies, contact deletion / bulk / imports — administrators, the Owner and the Personal Assistant. */
@@ -155,14 +161,14 @@ function hr_gate(string $page): void { if (hr_only() && !in_array($page, HR_PAGE
 function presence_touch(array $u): void {
     if (!array_key_exists('last_seen_at', $u) || !empty($GLOBALS['cp_no_presence'])) return;   // R97-058: the public acceptance page reads as the sender without marking them online
     if ($u['last_seen_at'] && tz_age((string)$u['last_seen_at']) < 120) return;   // R97-044: zone-safe · R97-079: written at most every two minutes (online = seen in the last PRESENCE_MINUTES)
-    try { q('UPDATE customer_users SET last_seen_at = NOW() WHERE id = ?', [$u['id']]); } catch (Throwable $e) {}
+    try { q('UPDATE customer_users SET last_seen_at = NOW() WHERE id = ?', [$u['id']]); $GLOBALS['cp_presence_done'] = true; } catch (Throwable $e) {}
 }
 const PRESENCE_MINUTES = 5;   // R69-002: heartbeat every 2 min (was 1 min / 3 min)
 /** Heartbeat endpoint (?p=ping): refresh the stamp without touching the idle timer; 204 when signed in, 401 otherwise. */
 function presence_ping(): void {
     $u = current_user();
     if (!$u) { http_response_code(401); exit; }
-    try { q('UPDATE customer_users SET last_seen_at = NOW() WHERE id = ?', [(int)$u['id']]); } catch (Throwable $e) {}
+    if (empty($GLOBALS['cp_presence_done']) && !(!empty($u['last_seen_at']) && tz_age((string)$u['last_seen_at']) < 60)) { try { q('UPDATE customer_users SET last_seen_at = NOW() WHERE id = ?', [(int)$u['id']]); } catch (Throwable $e) {} }   // R97-377: not when this request already stamped it, nor within the same minute (several tabs)
     header('Cache-Control: no-store'); http_response_code(204); exit;
 }
 /** Signing out = offline immediately. */

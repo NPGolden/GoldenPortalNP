@@ -23,7 +23,7 @@ final class PortalPM {
         // Administrators, HR managers and timesheet approvers no longer qualify on those grounds; the check runs on every request, so existing sessions of other accounts end at once.
         // R72-010: managers too — any staff role containing "Manager" (Technical, Production, Service…), CEO / Owner, or whoever manages a discipline or people in HR.
         // R72-011: HR accounts (staff role scope "hr") stay out whatever else they manage — a dedicated HR app is planned.
-        try { if ((string) scalar('SELECT scope FROM staff_roles WHERE id = ?', [(int)($u['staff_role_id'] ?? 0)]) === 'hr') throw new ApiException(403, 'HR accounts use the web portal'); } catch (ApiException $e) { throw $e; } catch (Throwable $e) {}
+        try { if ((function_exists('staff_role_info') ? staff_role_info()['scope'] : '') === 'hr') throw new ApiException(403, 'HR accounts use the web portal'); } catch (ApiException $e) { throw $e; } catch (Throwable $e) {}
         if (pm_is_pm((int)$u['id']) || pm_is_manager((int)$u['id']) || (function_exists('hr_owner') && hr_owner())) return;
         throw new ApiException(403, 'This account is not a project manager or manager');
     }

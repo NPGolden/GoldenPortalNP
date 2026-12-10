@@ -43,7 +43,7 @@ require_once API_ROOT . '/lib/portal_wellness.php';   // R97-293 wellness in the
 const API_IDLE_ONLINE = 300;   // seconds without a touch after which an open app no longer counts as «online»
 function api_act_as(int $uid): array {
     if (session_status() !== PHP_SESSION_ACTIVE) { session_id('api' . bin2hex(random_bytes(8))); session_start(); }
-    $_SESSION['cu_id'] = $uid; $_SESSION['epoch'] = (int)(scalar('SELECT session_epoch FROM customer_users WHERE id = ?', [$uid]) ?: 0);
+    $_SESSION['cu_id'] = $uid; unset($_SESSION['epoch']);   // R97-377: the token carries the epoch and JWT compares it with the account row that current_user() reads anyway — no extra statement
     /* R97-237: an app left open keeps calling the portal by itself (sync every 5 minutes, push token) — that is not a person at work.
        The app says how long ago the screen was last touched (X-Idle, seconds); after API_IDLE_ONLINE the call no longer marks the person online. */
     $idle = $_SERVER['HTTP_X_IDLE'] ?? null; if (is_string($idle) && ctype_digit($idle) && (int)$idle > API_IDLE_ONLINE) $GLOBALS['cp_no_presence'] = 1;
