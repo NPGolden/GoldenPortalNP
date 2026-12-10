@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Transport for a subcontractor (v1.314.0): on a production order, the Subcontracting table has the column Transport. Program a collection from the subcontractor or a delivery to him there, and follow the driver on the same line; his Collected and Delivered are written in the history of the order.',
       'Transport from project orders (v1.313.2): on Transport and drivers press New transport and pick the purchase orders of your project to send a driver to collect them; several orders of one supplier make one stop.',
       'Projects (v1.313.1): the page reads the offers and the tasks of all its projects together and opens faster on long lists; what you see is unchanged.',
       'Delivery notes ready in the warehouse (v1.313.0): on Transport and drivers you see the notes whose goods wait in the warehouse and can give them to a driver. Transport notifications go only to the driver; follow the progress on the board, the purchase order and the delivery note.',

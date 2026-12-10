@@ -6120,3 +6120,18 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The order between different suppliers is the order in which the transports were added (arrows on the list); the portal does not compute the shortest route — the map link does. Places are the same only when name and address are the same.
 
 **Also.** Two Georgian texts of v1.313.1 completed.
+
+## §645 Production orders: transport for a subcontract line (GAS-CP-R97-367, v1.314.0)
+
+**Asked.** When a transport is scheduled for a subcontractor, show the transport process also on the production order page (Subcontracting section).
+
+**Database.** `install/migrate_cp_r97_367_transport_subcontract.sql`: `drv_jobs.src` gains the value `sub`; `drv_jobs.ps_id` (subcontract line) with index. Key `r9c3`.
+
+**Code.**
+- `app/drv.php`: `drv_sub_has()`, `drv_prefill_sub($ps, $dir)` (collect = subcontractor → default warehouse; deliver = default warehouse → subcontractor; address from `companies` when the line has `company_id`), `drv_save_from_post()` accepts `ps_id` + `dir` for a new transport, `drv_sub_live()` (one query: line → transports), `drv_sub_cell($ps)` (transport line, compact line of the run while open, form for those with `drv_can()`), `drv_sub_log()` (history of the production order at Collected / Delivered), redirect `back=sub`.
+- `views/production_order.php`: column «Transport» in the Subcontracting table (only after the database step). `views/drivers.php`: link to the production order on the transport page.
+- Texts `drv.sub_*` in six languages.
+
+**Tests (bench, invented data).** Page renders without warnings before and after the database step, for management, project manager and employee; collection programmed with driver and day → planned, line shown with the run; delivery without driver → To be programmed; supplier typed by hand (no company) accepted, address empty; unknown line refused; Collected and Delivered written in the history of the order; board, transport page and My transport without warnings.
+
+**Not done.** The presses of the driver do not change status, % or incoming inspection of the subcontract line. Delivery to a project or vessel straight from the subcontractor is set by correcting the destination on the transport page. No link yet from the subcontract line to a delivery note for materials sent to the subcontractor.
