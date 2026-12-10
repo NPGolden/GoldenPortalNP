@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.317.1';
+const CP_VERSION = '1.317.2';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-381', 'version' => '1.317.2', 'date' => '2026-12-10', 'title' => 'ERGANI console: the tab Connection opens only with the authenticator code of two-step verification, for viewing and for changing; locks by itself after 2 minutes without activity; pause after five wrong codes', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-380', 'version' => '1.317.1', 'date' => '2026-12-10', 'title' => 'ERGANI console: a refusal by the gateway in front of ERGANI (web page with 403) is recognised and explained instead of showing page code; calls carry a client name', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-379', 'version' => '1.317.0', 'date' => '2026-12-10', 'title' => 'ERGANI console in the Accounting menu, in tabs: Digital Work Card events of In / Out queued and sent to the interface of ERGANI with protocol numbers, people, branch numbers, connection (trial environment first, credentials encrypted), log of calls, services; sending off until switched on', 'db' => 'install/migrate_cp_r97_379_ergani.sql', 'check' => 'r9c6'],
         ['ref' => 'GAS-CP-R97-378', 'version' => '1.316.1', 'date' => '2026-12-10', 'title' => 'Wellness: reminders with moving drawings, water motivation with a count of glasses, new reminder to talk with a colleague', 'db' => null, 'check' => null],

@@ -6283,3 +6283,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Page 403 → message in words with the title; JSON 401 → message of ERGANI as before; text with a style block → text only.
 
 **Open.** Whether ERGANI accepts calls from the address of the hosting (outside Greece) — to be asked at the ERGANI help desk; otherwise the calls need an exit address in Greece.
+
+## §659 ERGANI console: tab Connection behind the authenticator code, automatic lock (GAS-CP-R97-381, v1.317.2)
+
+**Asked.** Access to the connection page must require the code of two-step verification, to see and to modify any data; and the page must lock by itself after 2 minutes of inactivity.
+
+**Code.** `app/erg.php`: `ERG_LOCK_IDLE` 120 s, `ERG_LOCK_SECS` 1800 s, `ERG_LOCK_TRIES` 5, `ERG_LOCK_WAIT` 900 s; `erg_2fa_has()`, `erg_unlocked()` (session `erg_ok_until`, `erg_ok_seen`, `erg_ok_uid`), `erg_touch()`, `erg_lock()`, `erg_unlock_from_post()` (code checked with `totp_verify`, accepted once — hash kept in `erg_used_<id>`, wrong codes counted in `erg_fail_<id>`, log kind `unlock`); actions `erg_unlock`, `erg_lock`, `erg_touch` (204 open / 423 locked); `erg_conn` and `erg_test` refused while locked. `views/ergani.php`: locked card with the code field (or the link to My account when the account has no two-step verification); when open, a bar with the time left and Lock now, and a script (nonce) that tells the server about activity at most every 20 s and locks the page after 120 s without mouse or keyboard.
+
+**Tests (bench, invented account and secret).** Account without two-step verification: tab closed, link to My account, no setting in the page. With it: locked page carries no address, number, state or form; save and test refused, nothing changed. Five wrong codes, then the right code: pause. After the pause: right code opens; the same code again refused; opening of another account in the session not accepted. 100 s idle: still open and moved on; 121 s idle: locked and session cleared; 30 minutes: locked. Browser engine with a simulated clock: counter runs, activity sends one call, two minutes without activity lock the page. Other tabs unchanged, no warnings.
+
+**Proposal.** The same step-up could guard other pages that hold secrets (assistant key, mail and Graph settings, suppliers notes).

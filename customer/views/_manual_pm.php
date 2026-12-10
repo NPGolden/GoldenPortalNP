@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'ERGANI (v1.317.2): a security change for Accounting in the ERGANI console. Nothing changes in In / Out or approvals.',
       'ERGANI (v1.317.1): a correction for Accounting in the ERGANI console. Nothing changes in In / Out or approvals.',
       'In / Out and ERGANI (v1.317.0): Accounting can send the In / Out of the people to ERGANI as the Digital Work Card (Accounting, ERGANI). Approving or rejecting a punch in In / Out does not change what was already sent; tell Accounting when a punch was wrong.',
       'Wellness (v1.316.1): reminders with drawings, a glass count for water, and a new reminder to talk with a colleague about every two hours. Each person sets them on Wellness.',

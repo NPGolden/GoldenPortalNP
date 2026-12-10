@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'ERGANI (v1.317.2): the tab Connection of the ERGANI console now asks for the authenticator code of two-step verification and locks by itself after 2 minutes. People who keep that connection need two-step verification on their account.',
       'ERGANI (v1.317.1): a correction for Accounting in the ERGANI console: a refusal by the gateway of ERGANI is explained in words. Nothing changes on the HR card.',
       'ERGANI console (v1.317.0): the Digital Work Card is sent from Accounting, ERGANI. It reads the tax number (AFM) from the personal data of the HR card: a person without a valid nine-digit tax number cannot be ticked for sending. Surname and name as registered in ERGANI are kept in the console, not on the HR card. Before the switch is turned on the staff must be told in writing that their In / Out is sent to ERGANI.',
       'Wellness (v1.316.1): reminders with drawings, water motivation with a count kept only on the device of the person, and a new reminder Talk with a colleague. Nothing of it is recorded or reported.',

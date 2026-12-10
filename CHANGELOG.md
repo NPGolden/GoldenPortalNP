@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.317.1** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.317.2** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.317.2 | GAS-CP-R97-381 | 2026-12-10 | ERGANI console: the tab Connection opens only with the authenticator code of two-step verification, for viewing and for changing; locks by itself after 2 minutes without activity; pause after five wrong codes | — |
 | 1.317.1 | GAS-CP-R97-380 | 2026-12-10 | ERGANI console: a refusal by the gateway in front of ERGANI (web page with 403) is recognised and explained instead of showing page code; calls carry a client name | — |
 | 1.317.0 | GAS-CP-R97-379 | 2026-12-10 | ERGANI console in the Accounting menu, in tabs: Digital Work Card events of In / Out queued and sent to the interface of ERGANI with protocol numbers, people, branch numbers, connection (trial environment first, credentials encrypted), log of calls, services; sending off until switched on | `install/migrate_cp_r97_379_ergani.sql` |
 | 1.316.1 | GAS-CP-R97-378 | 2026-12-10 | Wellness: reminders with moving drawings, water motivation with a count of glasses, new reminder to talk with a colleague | — |
