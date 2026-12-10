@@ -6,13 +6,15 @@
 declare(strict_types=1);
 
 final class PortalTools {
+    /** R97-368: times leave in the time zone of the portal, with the offset — the apps print the clock digits as they come. */
+    private static function at($v): ?string { if (!$v) return null; $d = function_exists('tz_local') ? tz_local((string)$v) : null; return $d ? $d->format('Y-m-d\TH:i:sP') : (string)$v; }
     private static function guard(callable $fn) { try { return $fn(); } catch (ApiException $e) { throw $e; } catch (RuntimeException $e) { throw new ApiException(422, $e->getMessage()); } }
     private static function lang(): string { $l = strtolower(substr((string)($_GET['lang'] ?? 'en'), 0, 2)); return in_array($l, ['en', 'el', 'it', 'bg', 'uk', 'ka'], true) ? $l : 'en'; }
     private static function tr(string $k): string { return function_exists('t_in') ? (string) t_in($k, self::lang()) : t($k); }
     private static function cal(?array $c, $until): ?array { return $c ? ['state' => $c[0], 'tone' => $c[1], 'label' => self::tr('qh.cal_' . $c[0]), 'until' => $c[0] === 'na' ? null : ($until ?: null)] : null; }
     private static function unit(array $u): array {
         $f = ptl_flag($u); return ['id' => (int)$u['id'], 'no' => (string)($u['asset_tag'] ?: $u['serial_no']), 'description' => (string)$u['description'], 'maker' => trim((string)$u['maker'] . ' ' . (string)$u['factory_code']), 'flag' => $f,
-                'with' => (string)($u['d_person'] ?? ''), 'since' => $u['d_given_at'] ?: null, 'supervisor' => (string)($u['site_user'] ?? ''), 'due' => $u['site_due'] ?: null, 'can' => ptl_can_site($u), 'wait' => ptl_waits($u)];
+                'with' => (string)($u['d_person'] ?? ''), 'since' => self::at($u['d_given_at'] ?? null), 'supervisor' => (string)($u['site_user'] ?? ''), 'due' => $u['site_due'] ?: null, 'can' => ptl_can_site($u), 'wait' => ptl_waits($u)];
     }
     public static function mine(): array {
         if (!function_exists('hre_has') || !hre_has()) return ['enabled' => false, 'lists' => [], 'items' => [], 'handed' => [], 'site' => [], 'people' => [], 'parts' => self::parts()];
@@ -25,7 +27,7 @@ final class PortalTools {
                 if ($x && function_exists('eqp_cal')) { $c = eqp_cal($x); $until = $x['ism_until']; }
                 elseif (!empty($i['src_id']) && function_exists('ism_get') && ($r = ism_get((int)$i['src_id'])) && $r['reg'] === 'qequip') { $c = ism_cal_state($r); $until = $r['review_date']; }
                 $items[] = ['id' => (int)$i['id'], 'category' => hre_cat_icon((string)$i['category']) . ' ' . self::tr('hre.c_' . (in_array($i['category'], HRE_CATS, true) ? $i['category'] : 'other')), 'description' => (string)$i['description'], 'serial' => (string)$i['serial_no'], 'tag' => (string)$i['asset_tag'], 'qty' => (float)$i['qty'], 'status' => (string)$i['status'], 'status_label' => self::tr('hre.st_' . $i['status']), 'issued_on' => $i['issued_on'] ?: null, 'cal' => self::cal($c, $until)]; }
-            if (function_exists('ptl_with_person')) foreach (ptl_with_person($pid) as $x) $handed[] = ['id' => (int)$x['daily_id'], 'wait' => ptl_waits($x), 'no' => (string)($x['asset_tag'] ?: $x['serial_no']), 'description' => (string)$x['description'], 'project' => trim((string)$x['project_code'] . ' ' . (string)$x['project_name']), 'since' => (string)$x['d_given_at'], 'by' => (string)$x['d_given_by']];
+            if (function_exists('ptl_with_person')) foreach (ptl_with_person($pid) as $x) $handed[] = ['id' => (int)$x['daily_id'], 'wait' => ptl_waits($x), 'no' => (string)($x['asset_tag'] ?: $x['serial_no']), 'description' => (string)$x['description'], 'project' => trim((string)$x['project_code'] . ' ' . (string)$x['project_name']), 'since' => self::at($x['d_given_at'] ?? null), 'by' => (string)$x['d_given_by']];
         }
         if (function_exists('ptl_has') && ptl_has()) { foreach (ptl_projects(null, (int)($u['id'] ?? 0)) as $pid => $G) $site[] = ['project' => ['id' => $pid, 'code' => $G['p']['code'], 'name' => $G['p']['name'], 'done' => $G['p']['status'] === 'completed'], 'n' => $G['n'], 'units' => array_map([self::class, 'unit'], $G['units'])];
             if ($site) foreach (hr_people(true) as $p) $people[] = ['id' => (int)$p['id'], 'name' => (string)$p['name_en']]; }

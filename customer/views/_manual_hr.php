@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Times in the apps (v1.314.1): no change in HR.',
       'Transport for subcontractors (v1.314.0): no change in HR.',
       'Transport (v1.313.2): no change in HR.',
       'Delivery notes (v1.313.0): no change in HR.',

@@ -6135,3 +6135,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data).** Page renders without warnings before and after the database step, for management, project manager and employee; collection programmed with driver and day → planned, line shown with the run; delivery without driver → To be programmed; supplier typed by hand (no company) accepted, address empty; unknown line refused; Collected and Delivered written in the history of the order; board, transport page and My transport without warnings.
 
 **Not done.** The presses of the driver do not change status, % or incoming inspection of the subcontract line. Delivery to a project or vessel straight from the subcontractor is set by correcting the destination on the transport page. No link yet from the subcontract line to a delivery note for materials sent to the subcontractor.
+
+## §646 Apps: times of My transport and Tools in the time of the portal (GAS-CP-R97-368, v1.314.1)
+
+**Reported.** Drivers see their Collected / Delivered times two hours behind the real time in the app; Purchasing sees the same entries correctly on the portal.
+
+**Cause.** The database keeps times in UTC. The portal converts them for display (`tz_local`, `fmt_datetime`). `PortalDrv::job()` sent `collected_at` / `delivered_at` as stored, and `drv.js` prints the clock digits of the text as they come — so the app showed UTC. Same in `PortalTools` for `since` (`d_given_at`).
+
+**Code.** `api/v1/lib/portal_drv.php` and `api/v1/lib/portal_tools.php`: private `at()` returns the time in the time zone of the portal as `Y-m-dTH:i:sP`. The apps are unchanged (digits 11–16 are now local), so no app version and no waiting for the app cache.
+
+**Tests (bench, invented data).** Stored 07:53 UTC → interface gives 09:53+02:00 → app prints 09:53, equal to the portal page. Empty times stay empty.
+
+**Not done.** A phone set to another time zone still sees the time of the portal (Athens), by design: one time for everybody. Other app screens were not reviewed line by line for the same fault.

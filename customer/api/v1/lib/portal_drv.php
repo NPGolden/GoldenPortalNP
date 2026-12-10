@@ -9,12 +9,14 @@ final class PortalDrv {
     private static function guard(callable $fn) { try { return $fn(); } catch (ApiException $e) { throw $e; } catch (RuntimeException $e) { throw new ApiException(422, $e->getMessage()); } }
     private static function lang(): string { $l = strtolower(substr((string)($_GET['lang'] ?? 'en'), 0, 2)); return in_array($l, ['en', 'el', 'it', 'bg', 'uk', 'ka'], true) ? $l : 'en'; }
     private static function tr(string $k): string { return function_exists('t_in') ? (string) t_in($k, self::lang()) : t($k); }
+    /** R97-368: the stored time is the time of the database (UTC); the apps print the clock digits as they come, so the time leaves here in the time zone of the portal, with its offset. */
+    private static function at($v): ?string { if (!$v) return null; $d = function_exists('tz_local') ? tz_local((string)$v) : null; return $d ? $d->format('Y-m-d\TH:i:sP') : (string)$v; }
     private static function job(array $j): array {
         $side = fn(string $s) => ['name' => (string)$j[$s . '_name'], 'addr' => (string)$j[$s . '_addr'], 'contact' => (string)$j[$s . '_contact'], 'map' => drv_map_url(drv_point($j, $s))];
         return ['id' => (int)$j['id'], 'no' => (string)$j['job_no'], 'title' => (string)$j['title'], 'status' => (string)$j['status'], 'status_label' => self::tr('drv.s_' . $j['status']), 'date' => $j['plan_date'] ?: null, 'seq' => (int)$j['seq'],
                 'from_time' => $j['win_from'] ? substr((string)$j['win_from'], 0, 5) : null, 'to_time' => $j['win_to'] ? substr((string)$j['win_to'], 0, 5) : null, 'vehicle' => (string)$j['vehicle'], 'late' => in_array($j['status'], DRV_OPEN, true) && (string)$j['plan_date'] < drv_today(),
                 'from' => $side('from'), 'to' => $side('to') + ['kind' => self::tr('drv.to_' . $j['to_kind'])], 'note' => (string)$j['note'], 'ref' => (string)($j['po_no'] ?: ($j['dn_no'] ?: '')), 'lines' => drv_lines($j),
-                'collected_at' => $j['collected_at'] ?: null, 'delivered_at' => $j['delivered_at'] ?: null];
+                'collected_at' => self::at($j['collected_at'] ?? null), 'delivered_at' => self::at($j['delivered_at'] ?? null)];
     }
     public static function mine(): array {
         if (!function_exists('drv_has') || !drv_has()) return ['enabled' => false, 'jobs' => [], 'route' => '', 'track' => false, 'every' => 0, 'open' => 0];
