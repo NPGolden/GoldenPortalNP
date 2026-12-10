@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'The run on the purchase order (v1.312.3): on your purchase orders under transport you see the line of the run and where the driver is, without opening Transport and drivers.',
       'Vehicle (v1.312.2): when you program a transport, choose the vehicle from the drop-down of the cars of Planning.',
       'Purchase orders to collect (v1.312.1): the confirmed orders of all projects are listed on Transport and drivers; tick, choose the person and the day, press Collect.',
       'The run as a line (v1.312.0): on Transport and drivers you see for each person the stops in order, which are done, which is next, and whether the driver is online — write the address of a stop fully (street, number, town) so that it can be located.',

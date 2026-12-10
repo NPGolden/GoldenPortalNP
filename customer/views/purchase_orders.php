@@ -42,6 +42,7 @@ layout_head(t('po.title'), 'purchase_orders');
       <div class="hint"<?= in_array('late', $r['flags'], true) ? ' style="color:#B3261E;font-weight:600;"' : '' ?>><?= $exp ? '📅 ' . e(fmt_date($exp)) : '' ?></div>
       <?php if (!isset($polP)) $polP = function_exists('pol_of') ? pol_of(array_merge([], ...array_values(array_map(fn($x) => array_column($x, 'id'), $PP['stages'])))) : []; if (!empty($polP[(int)$r['id']])): ?><div class="hint"><?= pol_brief($polP[(int)$r['id']]) ?></div><?php endif; /* R97-146 */ ?>
       <div style="margin-top:6px;"><?= hrf_html($r['flow'], 'mini') ?></div>
+      <?= function_exists('drv_po_line') ? drv_po_line((int)$r['id'], (string)$r['status']) : '' /* R97-362 */ ?>
       <?php if ($r['flags']): ?><div style="margin-top:4px;"><?php foreach ($r['flags'] as $fl): ?><?= pill(in_array($fl, ['late', 'overdue'], true) ? 'bad' : ($fl === 'prepaid' ? 'navy' : 'warn'), t('pof.f_' . $fl)) ?> <?php endforeach; ?></div><?php endif; ?>
     </div>
     <?php endforeach; ?>
@@ -147,7 +148,7 @@ layout_head(t('po.title'), 'purchase_orders');
       <?php if (!isset($polL)) $polL = function_exists('pol_of') ? pol_of(array_column($rows, 'id')) : []; if (!empty($polL[(int)$r['id']])): /* R97-146 */ ?><td><?= pol_cell($polL[(int)$r['id']], $exp, in_array($r['status'], PO_OPEN, true)) ?></td><?php else: $dlv = in_array($r['status'], ['received', 'closed'], true) ? ($flowD[(int)$r['id']]['last_rc'] ?? null) : null; /* R97-345: received in full — the day it came */ ?><td<?= $late ? ' style="color:var(--red)"' : '' ?>><?= fmt_date($exp) ?><?= $dlv ? '<br><small style="color:var(--ok,#2E7D32);white-space:nowrap;" title="' . tt('po.dlv_by_receipt') . '">✓ ' . e(fmt_date(substr((string)$dlv, 0, 10))) . '</small>' : '' ?></td><?php endif; ?>
       <td class="num"><?= (int)$r['n_lines'] ?><?= (int)$r['n_open'] && in_array($r['status'], ['partial'], true) ? ' <span class="pill pill--gold">' . (int)$r['n_open'] . '</span>' : '' ?></td>
       <?php if ($priced): ?><td class="num"><?= e(po_money((float)$r['subtotal'], $r['currency'])) ?><?php if ((float)($r['logistics_total'] ?? 0) != 0.0): /* R97-069 */ ?><br><small class="hint" title="<?= tt('po.pay_total_long') ?>">+ <?= e(po_money((float)$r['logistics_total'], $r['currency'])) ?> 🚚 · <?= e(po_money((float)$r['gross_total'] + (float)$r['logistics_total'], $r['currency'])) ?></small><?php endif; ?></td><?php endif; ?>
-      <td><?= function_exists('po_flow') && function_exists('hrf_html') ? hrf_html(po_flow($r, $flowD[(int)$r['id']] ?? []), true) : '' ?></td>
+      <td><?= function_exists('po_flow') && function_exists('hrf_html') ? hrf_html(po_flow($r, $flowD[(int)$r['id']] ?? []), true) : '' ?><?= function_exists('drv_po_line') ? drv_po_line((int)$r['id'], (string)$r['status']) : '' /* R97-362 */ ?></td>
       <td><?= po_pill($r['status']) ?><?= function_exists('drv_po_pill') ? drv_po_pill((int)$r['id'], (string)$r['status']) : '' ?></td>
     </tr>
   <?php endforeach; ?>

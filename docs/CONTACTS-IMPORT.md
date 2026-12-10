@@ -6045,3 +6045,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The transport keeps the vehicle as text (name and plate), not as a link to the car: renaming a car in Planning does not rename it on earlier transports. The vehicles of the mobile warehouses are no longer offered here.
 
 **Security.** A posted vehicle is accepted only from the list — one free-text field less.
+
+## §640 Purchase orders: the run of the transport on the order (GAS-CP-R97-362, v1.312.3)
+
+**Asked.** In the purchase order dashboard, see the transport and the route line of the driver when the order is under transport.
+
+**Code.** `app/drv.php`: `drv_po_line()` (order with a transport planned or collected → the run of that driver and day, his last position, the two stops of the order ringed; compact form without names for lists), `drv_run_of()` (run kept per page), `drv_css_once()`; `drv_line_html()` takes the transport to ring and the compact form. Shown in `views/purchase_orders.php` (table and Pipeline cards) and in the transport block of the order page (full form).
+
+**Tests (bench).** Order planned in a run of three transports: line with six stops, two ringed, driver and online state; orders delivered, not done or without transport show no line; pages without warnings; picture checked.
+
+**Not done.** The line shows the whole run of the driver, so stops of other orders appear as boxes and flags with their names only on the order page and on hover.
+
+**Security.** The line is shown to staff who may open the purchase order; it carries the name of the driver and his online state, no coordinates.

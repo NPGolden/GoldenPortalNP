@@ -60,7 +60,7 @@ $form = function (?array $j) use ($whs, $projects, $F) { $v = fn(string $k) => e
     <button class="btn btn--sm" type="submit"><?= tt('btn.filter') ?></button> <a class="btn btn--ghost btn--sm" href="<?= url('drivers') ?>"><?= tt('drv.today') ?></a></div></form>
 <?php $day = drv_day($F); foreach ($day as $k_ => $j_) if (in_array($j_['status'], DRV_OPEN, true) && drv_geo_fill($j_)) $day[$k_] = drv_load((int)$j_['id']) ?: $j_;   /* R97-359: stops still without coordinates, two look-ups a page */
 $pos = drv_positions(); $runs = []; foreach ($day as $j) $runs[(int)$j['driver_id']][] = $j; ?>
-<style nonce="<?= csp_nonce() ?>"><?= DRV_LINE_CSS ?></style>
+<?= drv_css_once() ?>
 <div class="card" id="runs">
   <h2>🧭 <?= tt('drv.runs') ?> — <?= e(fmt_date($F['date'])) ?> <span class="hint" style="font-weight:400;">(<?= count($day) ?>)</span></h2>
   <?php if (!$runs): ?><div class="empty"><?= tt('drv.no_runs') ?></div><?php endif; ?>

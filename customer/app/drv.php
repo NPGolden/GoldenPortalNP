@@ -286,6 +286,7 @@ function drv_job_line(array $j): string {
 function drv_block(string $col, int $refId, bool $offer, string $back): string {
     if (!drv_has() || !is_staff()) return ''; $jobs = drv_of($col, $refId); if (!$jobs && !($offer && drv_can())) return '';
     $h = '<div class="card card--tight" id="drv" style="margin-bottom:12px;border-left:4px solid var(--cp-gold,#C9A227);"><b>🚚 ' . tt('drv.block') . '</b>'; foreach ($jobs as $j) $h .= '<div style="margin-top:4px;">' . drv_job_line($j) . '</div>';
+    if ($col === 'po_id') $h .= drv_po_line($refId, '', false);   // R97-362
     $open = array_filter($jobs, fn($j) => !in_array($j['status'], ['delivered'], true));
     if ($offer && drv_can() && !$open) $h .= '<form method="post" action="' . e(url('drivers')) . '" data-lock class="btn-row" style="margin-top:6px;">' . csrf_field() . '<input type="hidden" name="action" value="drv_save"><input type="hidden" name="' . ($col === 'po_id' ? 'po_id' : 'dn_id') . '" value="' . $refId . '"><input type="hidden" name="back" value="' . e($back) . '">'
         . '<label class="hint">' . tt('drv.f_driver') . ' <select name="driver_id">' . drv_people_options() . '</select></label> <label class="hint">' . tt('drv.f_day') . ' <input type="date" name="plan_date"></label> <button class="btn btn--sm" type="submit">🚚 ' . tt($col === 'po_id' ? 'drv.b_collect' : 'drv.b_deliver') . '</button> <span class="hint">' . tt('drv.block_hint') . '</span></form>';
@@ -367,29 +368,41 @@ function drv_line_nodes(array $jobs): array {
     return array_merge($done, $open);
 }
 /** The run as a straight line: start → stops → finish, with the driver on it. $pos = his last position row or null. */
-function drv_line_html(array $jobs, ?array $pos): string {
+function drv_line_html(array $jobs, ?array $pos, int $mark = 0, bool $compact = false): string {
     $N = drv_line_nodes($jobs); $n = count($N); if (!$n) return ''; $doneN = count(array_filter($N, fn($x) => $x['at'])); $slots = $n; $step = 100 / $slots;   // slot 0 = start, slots 1..n = the stops
     $p = $pos ? drv_coord($pos['lat'], $pos['lng']) : null; $pt = $pos ? tz_local((string)$pos['at']) : null; $age = $pt ? max(0, (int) floor((time() - $pt->getTimestamp()) / 60)) : null; $online = $age !== null && $age <= DRV_ONLINE_MIN;
     $f = 0.0; $km = null; $next = $N[$doneN] ?? null; $prev = $doneN ? $N[$doneN - 1] : null;
     if ($next && $p) { if ($next['c']) $km = drv_km($p[0], $p[1], $next['c'][0], $next['c'][1]); if ($next['c'] && $prev && $prev['c']) { $a = drv_km($prev['c'][0], $prev['c'][1], $p[0], $p[1]); $f = ($a + $km) > 0.02 ? $a / ($a + $km) : 0.0; } else $f = 0.5; }
     $at = $next ? min(100.0, ($doneN + max(0.06, min(0.94, $f))) * $step) : 100.0; if (!$p) $at = $doneN * $step;
-    $h = '<div class="drv-line" role="img" aria-label="' . tt('drv.line') . '"><div class="drv-track"><div class="drv-fill" style="width:' . round(min(100, $at), 1) . '%;"></div>';
+    $h = '<div class="drv-line' . ($compact ? ' drv-line--c' : '') . '" role="img" aria-label="' . tt('drv.line') . '"><div class="drv-track"><div class="drv-fill" style="width:' . round(min(100, $at), 1) . '%;"></div>';
     $h .= '<span class="drv-node drv-node--start" style="left:0%;" title="' . tt('drv.line_start') . '">▶</span>';
     foreach ($N as $i => $x) { $cls = $x['at'] ? 'done' : ($i === $doneN ? 'next' : 'todo');
         $tip = ($x['k'] === 'c' ? t('drv.f_from') : t('drv.f_to')) . ' ' . $x['name'] . ' · ' . $x['no'] . ($x['at'] ? ' · ' . fmt_datetime((string)$x['at']) : ($x['win'] !== '' ? ' · ' . $x['win'] : '')) . (!$x['c'] ? ' · ' . t('drv.line_nocoord') : '');
-        $h .= '<a class="drv-node drv-node--' . $cls . '" style="left:' . round(($i + 1) * $step, 2) . '%;" href="' . url('drivers', ['id' => $x['job']]) . '" title="' . e($tip) . '">' . ($x['k'] === 'c' ? '📦' : '🏁') . '</a>'; }
+        $h .= '<a class="drv-node drv-node--' . $cls . ($mark && $x['job'] === $mark ? ' drv-node--mine' : '') . '" style="left:' . round(($i + 1) * $step, 2) . '%;" href="' . url('drivers', ['id' => $x['job']]) . '" title="' . e($tip) . '">' . ($x['k'] === 'c' ? '📦' : '🏁') . '</a>'; }
     if ($doneN < $n || $p) $h .= '<span class="drv-van' . ($online ? ' drv-van--on' : '') . '" style="left:' . round($at, 2) . '%;" title="' . e($pos ? t('drv.last_pos') . ' ' . fmt_datetime((string)$pos['at']) : t('drv.no_pos')) . '">🚚</span>';
     $h .= '</div><div class="drv-labels">';
-    foreach ($N as $i => $x) $h .= '<span style="left:' . round(($i + 1) * $step, 2) . '%;" class="' . ($x['at'] ? 'is-done' : ($i === $doneN ? 'is-next' : '')) . '">' . e(mb_strimwidth($x['name'], 0, 22, '…')) . ($x['at'] ? '<br>' . e(substr((string) fmt_dt_doc((string)$x['at']), 11, 5)) : ($x['win'] !== '' ? '<br>' . e($x['win']) : '')) . '</span>';
+    if (!$compact) foreach ($N as $i => $x) $h .= '<span style="left:' . round(($i + 1) * $step, 2) . '%;" class="' . ($x['at'] ? 'is-done' : ($i === $doneN ? 'is-next' : '')) . '">' . e(mb_strimwidth($x['name'], 0, 22, '…')) . ($x['at'] ? '<br>' . e(substr((string) fmt_dt_doc((string)$x['at']), 11, 5)) : ($x['win'] !== '' ? '<br>' . e($x['win']) : '')) . '</span>';
     $h .= '</div><div class="hint drv-state">' . ($pos ? '<span class="drv-dot' . ($online ? ' drv-dot--on' : '') . '"></span> ' . ($online ? tt('drv.online') : e(t('drv.seen', ['m' => $age >= 120 ? (int) round($age / 60) . ' h' : $age . ' min']))) : '<span class="drv-dot"></span> ' . tt('drv.no_pos'));
     if ($next && $km !== null) $h .= ' · ' . e(t('drv.line_next', ['km' => $km < 10 ? number_format($km, 1, ',', '') : (string) round($km), 'n' => $next['name']]));
     elseif (!$next) $h .= ' · ' . tt('drv.line_done');
     return $h . '</div></div>';
 }
-const DRV_LINE_CSS = '.drv-prog{align-items:center;gap:8px;flex-wrap:wrap;}.drv-prog select,.drv-prog input[type=date]{height:40px;min-width:170px;max-width:260px;margin:0;}.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
+const DRV_LINE_CSS = '.drv-line--c{margin:22px 16px 0 14px;}.drv-line--c .drv-labels{display:none;}.drv-line--c .drv-state{margin-top:16px;}.drv-line--c .drv-node{width:20px;height:20px;font-size:10px;}.drv-line--c .drv-van{font-size:15px;top:-20px;}.drv-node--mine{outline:3px solid #1F3A5F;outline-offset:1px;}.drv-po-run{margin-top:6px;min-width:220px;}.drv-prog{align-items:center;gap:8px;flex-wrap:wrap;}.drv-prog select,.drv-prog input[type=date]{height:40px;min-width:170px;max-width:260px;margin:0;}.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
     . '.drv-node{position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;background:var(--card,#fff);border:2px solid #9AA5B4;}'
     . '.drv-node--done{border-color:#2E7D32;background:#E6F3E7;}.drv-node--next{border-color:#C9A227;background:#FBF4D9;box-shadow:0 0 0 3px rgba(201,162,39,.25);}.drv-node--start{border-color:#1F3A5F;color:#1F3A5F;font-size:10px;}'
     . '.drv-van{position:absolute;top:-24px;transform:translateX(-50%);font-size:18px;line-height:1;filter:grayscale(1);opacity:.75;}.drv-van--on{filter:none;opacity:1;}'
     . '.drv-labels{position:relative;height:34px;margin-top:18px;}.drv-labels span{position:absolute;transform:translateX(-50%);text-align:center;font-size:11px;line-height:1.25;color:#6B7686;white-space:nowrap;}.drv-labels .is-done{color:#2E7D32;}.drv-labels .is-next{color:#1F3A5F;font-weight:600;}'
     . '.drv-state{margin-top:2px;}.drv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#9AA5B4;vertical-align:middle;}.drv-dot--on{background:#2E7D32;box-shadow:0 0 0 3px rgba(46,125,50,.2);}'
     . '@media (max-width:760px){.drv-labels span{font-size:9px;max-width:64px;overflow:hidden;text-overflow:ellipsis;}}';
+
+/* ---- the run on the purchase order (GAS-CP-R97-362): while an order is under transport, the line of the run that carries it — its own two stops ringed */
+function drv_css_once(): string { static $done = false; if ($done) return ''; $done = true; return '<style nonce="' . csp_nonce() . '">' . DRV_LINE_CSS . '</style>'; }
+function drv_run_of(int $driverId, string $date): array { static $c = []; $k = $driverId . '|' . $date; if (!isset($c[$k])) { try { $c[$k] = all(DRV_SELECT . " WHERE j.driver_id = ? AND j.plan_date = ? AND j.status IN ('planned','collected','delivered') ORDER BY j.seq, j.id LIMIT 60", [$driverId, $date]); } catch (Throwable $e) { $c[$k] = []; } } return $c[$k]; }
+/** The line for an order whose transport is planned or collected; '' otherwise. $compact = for lists and cards (no names under the stops). */
+function drv_po_line(int $poId, string $poStatus = '', bool $compact = true): string {
+    if (!is_staff() || in_array($poStatus, ['received', 'closed', 'cancelled', 'draft'], true)) return ''; $j = drv_po_live()[$poId] ?? null; if (!$j || !in_array($j['status'], DRV_OPEN, true)) return '';
+    static $pos = null; $full = drv_load((int)$j['id']); if (!$full || !$full['driver_id'] || !$full['plan_date']) return ''; if ($pos === null) $pos = drv_positions();
+    $run = drv_run_of((int)$full['driver_id'], (string)$full['plan_date']); if (!$run) return '';
+    return drv_css_once() . '<div class="drv-po-run"><div class="hint">🚚 ' . e((string)$full['driver_name']) . ((string)$full['vehicle'] !== '' ? ' · ' . e((string)$full['vehicle']) : '') . ' · ' . e(fmt_date((string)$full['plan_date'])) . '</div>' . drv_line_html($run, $pos[(int)$full['driver_id']] ?? null, (int)$full['id'], $compact) . '</div>';
+}
+
