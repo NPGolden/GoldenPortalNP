@@ -6183,3 +6183,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data).** Categories found by name whatever the case; items with stock in two warehouses got an opening lot in each; an item of another category untouched; new item by quick create and by the form kept by lot, of another category not; category ticked on its form → its items taken at the next run; pages without warnings, also for an account without administration rights.
 
 **Not done.** Sub-categories do not inherit the tick. A category name not found on the live server is skipped silently — check the list on Inventory › Categories. Not run against the live data by me: it runs by itself at the first opening of the inventory.
+
+## §650 Purchase orders: several shipments by item and quantity; flow chart in the manuals (GAS-CP-R97-372, v1.315.2)
+
+**Asked.** To be able to do multiple shipments from a purchase order, in quantities and also in items; modify the flow chart and put it in the support files for the staff.
+
+**Code.** `app/dn.php`: `po_ship_rows($o)` — the lines of an order with ordered, received, in the warehouse for the project, sent and the delivery notes of each line; a line bought for a requisition is followed through its requisition line (key `pr-n`), the others through the order line (key `po-n`), the same keys as «Received per project and vessel». `views/purchase_order.php`: card «Shipments to the project» (order of a project, confirmed or later, something received); its form posts the existing action `whr_create` with `back_po`, so quantities are checked again on the server against what is in the warehouse. `app/pm_actions.php`: return to the order. Texts `po.ship_*` in six languages. `assets/manual/po-flow.svg` shown in the Golden, Staff and PM manuals. No database step.
+
+**Tests (bench, invented data).** Part receipt to stock; shipment of one item in part quantity; shipment of two items; more than is in the warehouse refused; second receipt and the rest shipped; stock of the item at zero; three notes listed per line; page without warnings; order without receipt shows no card.
+
+**Not done.** Goods received straight to the project still leave on one note. An issued note cannot be divided afterwards (cancel and issue again). Lot-kept items with several lots are issued from the delivery note form. Not tried on live orders.

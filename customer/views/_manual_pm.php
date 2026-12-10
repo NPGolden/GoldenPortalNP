@@ -5,6 +5,8 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Shipments of a purchase order (v1.315.2): on the page of an order of your project, the card Shipments to the project shows per line what was received, what waits in the warehouse and what was sent, with the delivery notes. The Warehouse sends the order in several shipments by item and quantity. The figure that follows shows the route from order to delivery.',
+      ['fig' => 'po-flow.svg', 'cap' => 'Purchase order: from draft to delivery status'],
       'Cable by lot (v1.315.1): all items of the cable categories are kept by lot; the card Lots of each item shows its drums.',
       'Items kept by lot (v1.315.0): delivery notes of cable show lot and drum number per line. On the item page, the card Lots shows every drum with what is left and where it lies.',
       'Tools and equipment (v1.314.2): the recipient e-mail of the delivery note for tools is chosen from the list of staff, and the person in charge on site is proposed.',

@@ -371,6 +371,35 @@ layout_head(($o ? $o['po_no'] : ($isRfq ? t('po.new_rfq') : t('po.new_po'))) . '
 </div>
 <?php endif; ?>
 
+<?php $shipRows = $o && $o['kind'] === 'po' && function_exists('po_ship_rows') && in_array($o['status'], ['confirmed', 'partial', 'received', 'closed'], true) ? po_ship_rows($o) : []; if ($shipRows && array_sum(array_column($shipRows, 'received')) > 0): $shipReady = array_sum(array_map(fn($x) => $x['dup'] ? 0 : $x['ready'], $shipRows)) > 0.0005; /* R97-372: shipments of the order to the project, by item and quantity */ ?>
+<div class="card" id="shipments">
+  <h2>🚚 <?= tt('po.ship_h') ?> <span class="hint" style="font-weight:400;">(<?= count(array_unique(array_merge(...array_map(fn($x) => array_map(fn($n) => (int)$n['id'], $x['notes']), $shipRows)) ?: [])) ?>)</span></h2>
+  <p class="hint"><?= tt('po.ship_lede') ?></p>
+  <form method="post" action="<?= url('purchase_order', ['id' => $id]) ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="whr_create"><input type="hidden" name="back_po" value="<?= $id ?>"><input type="hidden" name="split" value="project">
+  <div class="table-scroll"><table class="tbl tbl--compact" data-nosort><thead><tr><?php if ($wh && $shipReady): ?><th></th><?php endif; ?><th>#</th><th style="min-width:220px;"><?= tt('prq.desc') ?></th><th class="num"><?= tt('po.ship_ordered') ?></th><th class="num"><?= tt('po.ship_received') ?></th><th class="num"><?= tt('whr.c_ready') ?></th><th class="num"><?= tt('whr.c_sent') ?></th><th><?= tt('po.ship_notes') ?></th><?php if ($wh && $shipReady): ?><th class="num"><?= tt('whr.c_send') ?></th><?php endif; ?></tr></thead><tbody>
+  <?php foreach ($shipRows as $x): $can = $wh && $shipReady && !$x['dup'] && $x['ready'] > 0.0005; ?><tr>
+    <?php if ($wh && $shipReady): ?><td><?php if ($can): ?><input type="checkbox" name="pick[<?= e($x['key']) ?>]" value="1" class="ship-pick" aria-label="<?= tt('whr.c_send') ?>"><?php endif; ?></td><?php endif; ?>
+    <td><?= (int)$x['seq'] ?></td><td><?= $x['code'] !== '' ? '<span class="mono">' . e($x['code']) . '</span> · ' : '' ?><?= e($x['description']) ?><?= $x['pr_no'] !== '' ? ' <span class="hint">' . e($x['pr_no']) . '</span>' : '' ?></td>
+    <td class="num"><?= e(stk_qty($x['qty'])) ?> <?= e($x['unit']) ?></td><td class="num"><?= e(stk_qty($x['received'])) ?></td><td class="num"><b><?= $x['ready'] > 0.0005 ? e(stk_qty($x['ready'])) : '—' ?></b></td><td class="num"><?= $x['sent'] > 0.0005 ? e(stk_qty($x['sent'])) : '—' ?></td>
+    <td><?php foreach ($x['notes'] as $n): ?><div><a class="mono" href="<?= url('delivery_note', ['id' => (int)$n['id']]) ?>"><?= e((string)$n['dn_no']) ?></a> × <?= e(stk_qty((float)$n['qty'])) ?> <?= function_exists('dns_pill') ? dns_pill($n) : '' ?></div><?php endforeach; ?></td>
+    <?php if ($wh && $shipReady): ?><td class="num"><?php if ($can): ?><input name="qty[<?= e($x['key']) ?>]" type="number" step="0.001" min="0" max="<?= $x['ready'] ?>" value="<?= $x['ready'] ?>" class="ship-qty" style="width:7em;"><?php endif; ?></td><?php endif; ?>
+  </tr><?php endforeach; ?>
+  </tbody></table></div>
+  <?php if ($wh && $shipReady): ?>
+  <div class="grid grid-3" style="margin-top:10px;">
+    <div class="field"><label><?= tt('dn.issued_at') ?></label><input name="issued_at" type="date" value="<?= date('Y-m-d') ?>" required></div>
+    <div class="field"><label><?= tt('dn.attention') ?></label><input name="attention" maxlength="120"></div>
+    <div class="field"><label><?= tt('po.carrier') ?></label><input name="carrier" maxlength="120"></div>
+    <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80"></div>
+    <div class="field" style="grid-column:span 2;"><label><?= tt('dn.address') ?></label><input name="address" maxlength="240"></div>
+  </div>
+  <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit">🚚 <?= tt('po.ship_btn') ?></button><span class="hint"><?= tt('po.ship_hint') ?></span></div>
+  <script nonce="<?= csp_nonce() ?>">document.querySelectorAll('#shipments .ship-qty').forEach(function(q){var c=q.closest('tr').querySelector('.ship-pick');q.addEventListener('input',function(){if(c)c.checked=parseFloat(q.value)>0;});});</script>
+  <?php elseif (!$wh): ?><p class="hint"><?= tt('po.ship_wh_only') ?></p><?php endif; ?>
+  </form>
+</div>
+<?php endif; ?>
+
 <?php if ($receipts || $ncrs): ?>
 <div class="card" id="receipts">
   <h2><?= tt('po.receipts') ?> <span class="hint" style="font-weight:400;">(<?= count($receipts) ?>)</span></h2>

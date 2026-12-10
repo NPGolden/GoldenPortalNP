@@ -625,6 +625,21 @@ function whr_rows(array $f = []): array {
     usort($out, fn($a, $b) => [(string)$a['vessel'], (string)$a['project_code'], (string)$a['sub_code'], $a['src'], (int)$a['doc_id'], (int)$a['line_id']] <=> [(string)$b['vessel'], (string)$b['project_code'], (string)$b['sub_code'], $b['src'], (int)$b['doc_id'], (int)$b['line_id']]);
     return $out;
 }
+/** R97-372: the lines of one purchase order as shipments — ordered, received, in the warehouse for the project, sent, and the notes that carried them. A line bought for a requisition is followed through its requisition line. */
+function po_ship_rows(array $o): array {
+    if (!dn_has() || empty($o['project_id']) || !function_exists('po_lines')) return [];
+    $L = array_values(array_filter(po_lines((int)$o['id']), fn($l) => ($l['status'] ?? '') !== 'cancelled')); if (!$L) return [];
+    $ids = ['pr' => [], 'po' => []]; foreach ($L as $l) { if ($l['pr_line_id'] && $l['item_id']) $ids['pr'][] = (int)$l['pr_line_id']; else $ids['po'][] = (int)$l['id']; }
+    $W = []; foreach (whr_rows(['ids' => $ids, 'show' => 'all']) as $x) $W[$x['key']] = $x;
+    $N = []; try { $pl = implode(',', array_map(fn($l) => (int)$l['id'], $L)); $pr = implode(',', $ids['pr'] ?: [0]);
+        foreach (all("SELECT d.po_line_id, d.pr_line_id, d.qty, n.* FROM inv_dn_lines d JOIN inv_delivery_notes n ON n.id = d.dn_id WHERE n.status = 'issued' AND n.kind <> 'transfer' AND (d.po_line_id IN ($pl) OR d.pr_line_id IN ($pr)) ORDER BY n.id") as $n) { if ($n['po_line_id']) $N['po-' . (int)$n['po_line_id']][(int)$n['id']] = $n; if ($n['pr_line_id']) $N['pr-' . (int)$n['pr_line_id']][(int)$n['id']] = $n; } } catch (Throwable $e) {}
+    $out = []; $seen = [];
+    foreach ($L as $l) { $viaPr = $l['pr_line_id'] && $l['item_id']; $key = $viaPr ? 'pr-' . (int)$l['pr_line_id'] : 'po-' . (int)$l['id']; $w = $W[$key] ?? null; $notes = ($N['po-' . (int)$l['id']] ?? []) + ($viaPr ? ($N[$key] ?? []) : []); ksort($notes);
+        $sent = 0.0; foreach ($notes as $n) $sent += (float)$n['qty'];
+        $out[] = ['key' => $key, 'dup' => isset($seen[$key]), 'seq' => (int)$l['seq'], 'item_id' => (int)$l['item_id'], 'code' => (string)($l['item_code'] ?? ''), 'description' => (string)$l['description'], 'unit' => (string)$l['unit'], 'qty' => (float)$l['qty'], 'received' => (float)$l['qty_accepted'],
+                  'ready' => $w ? (float)$w['ready'] : 0.0, 'sent' => $sent, 'notes' => array_values($notes), 'pr_no' => (string)($l['pr_no'] ?? '')]; $seen[$key] = true; }
+    return $out;
+}
 /** Delivery notes from the ticked lines: one per sub-project (or one per project) and warehouse. Quantities are checked again against what is in the warehouse now. Returns the ids. */
 function whr_create_from_post(): array {
     require_pr_wh(); $pick = (array)($_POST['pick'] ?? []); $qty = (array)($_POST['qty'] ?? []); $ids = ['pr' => [], 'po' => []];
