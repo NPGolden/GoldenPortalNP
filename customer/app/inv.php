@@ -164,6 +164,7 @@ function stk_item_save_from_post(int $id): int {
     else { $u = current_user(); $vals[] = (int)$u['id']; q('INSERT INTO inv_items (code, description, description_en, category_id, unit, pack_qty, maker, factory_code, barcode, location, min_stock, status, currency, preferred_supplier_id, notes, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $vals); $id = (int) db()->lastInsertId(); }
     if (stk_nv_has() && isset($_POST['nv_sent'])) q('UPDATE inv_items SET no_valuation = ? WHERE id = ?', [(int)!empty($_POST['no_valuation']), $id]);   // R97-118
     if (function_exists('sn_has') && sn_has() && isset($_POST['sn_sent'])) { $as = (int)!empty($_POST['is_asset']); q('UPDATE inv_items SET is_asset = ?, track_serial = ? WHERE id = ?', [$as, (int)($as || !empty($_POST['track_serial'])), $id]); }   // R97-252: a company asset is always followed by serial number
+    if (function_exists('lot_has') && lot_has() && isset($_POST['lot_sent'])) lot_set_tracked($id, !empty($_POST['lot_tracked']));   // R97-370
     if (function_exists('swl_has') && swl_has()) q('UPDATE inv_items SET item_type = ? WHERE id = ?', [in_array($_POST['item_type'] ?? '', ITEM_TYPES, true) ? $_POST['item_type'] : 'part', $id]);   // R88-001
     if (function_exists('stc_has') && stc_has()) q('UPDATE inv_items SET is_consumable = ?, alert_low = ?, reorder_qty = ? WHERE id = ?', [(int)!empty($_POST['is_consumable']), (int)!empty($_POST['alert_low']), ($_POST['reorder_qty'] ?? '') !== '' ? (float) str_replace(',', '.', (string)$_POST['reorder_qty']) : null, $id]);   // R87-001
     if (!empty($_FILES['photo']['name']) && function_exists('cp_store_file')) { $fid = cp_store_file($_FILES['photo'], 0, null, 'photo', 'internal', $code); if ($fid) q('UPDATE inv_items SET file_id = ? WHERE id = ?', [$fid, $id]); }
@@ -189,6 +190,7 @@ function stk_move(int $itemId, int $whId, string $kind, float $qty, array $o = [
     q('INSERT INTO inv_stock (item_id, warehouse_id, qty_on_hand) VALUES (?,?,0) ON DUPLICATE KEY UPDATE item_id = item_id', [$itemId, $whId]);
     $cur = (float) scalar('SELECT qty_on_hand FROM inv_stock WHERE item_id = ? AND warehouse_id = ? FOR UPDATE', [$itemId, $whId]);   // R97-215: the row is held until the action ends, so two people cannot take the same goods at the same moment
     if ($cur + $delta < -0.0005 && empty($o['allow_negative'])) throw new RuntimeException(t('stk.not_enough', ['q' => stk_qty($cur)]));
+    $lotPlan = function_exists('lot_plan') ? lot_plan($itemId, $whId, $delta, $o) : null;   // R97-370: an item kept by lot names its lots — refused here, before anything is written
     if (in_array($kind, ['out', 'xfer_out'], true) && empty($o['allow_negative'])) {   // R97-213: goods reserved for a requisition cannot leave by another door; an issue of the requisition itself releases its reservation first
         $resv = (float) scalar('SELECT qty_reserved FROM inv_stock WHERE item_id = ? AND warehouse_id = ?', [$itemId, $whId]);
         if ($resv > 0.0005 && $cur + $delta < $resv - 0.0005) throw new RuntimeException(t('stk.not_free', ['q' => stk_qty(max(0.0, $cur - $resv)), 'r' => stk_qty($resv)]));
@@ -202,6 +204,7 @@ function stk_move(int $itemId, int $whId, string $kind, float $qty, array $o = [
     q('INSERT INTO inv_moves (item_id, warehouse_id, kind, qty, unit_price, project_id, subproject_id, ref_kind, ref_id, reason, note, user_id, user_name' . ($stc ? ', ref_no, company_id' : '') . ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?' . ($stc ? ',?,?' : '') . ')',
       array_merge([$itemId, $whId, $kind, $delta, $o['unit_price'] ?? null, $o['project_id'] ?? null, $o['subproject_id'] ?? null, $o['ref_kind'] ?? null, $o['ref_id'] ?? null, $reason, isset($o['note']) ? mb_substr((string)$o['note'], 0, 255) : null, $u['id'] ?? null, $u['full_name'] ?? null], $stc ? [isset($o['ref_no']) ? mb_substr(trim((string)$o['ref_no']), 0, 40) ?: null : null, (int)($o['company_id'] ?? 0) ?: null] : []));
     cache_bump_later('inv'); $mid = (int) db()->lastInsertId();
+    if ($lotPlan) lot_commit($mid, $itemId, $whId, $lotPlan);
     if ($stc && $delta < 0 && function_exists('stc_after_out')) stc_after_out($itemId);
     return $mid;
 }
@@ -215,7 +218,7 @@ function stk_move_from_post_x(): void {
         case 'in': $price = ($_POST['unit_price'] ?? '') !== '' ? (float) str_replace(',', '.', (string)$_POST['unit_price']) : null; $sup = (int)($_POST['supplier_id'] ?? 0) ?: null;
             $rin = in_array($_POST['reason_in'] ?? '', STK_IN_REASONS, true) ? $_POST['reason_in'] : 'manual'; if ($rin === 'return_project' && !$sid && !$pid) throw new RuntimeException(t('stk.need_sub')); if ($rin === 'return_customer' && empty($_POST['company_id'])) throw new RuntimeException(t('stk.need_company'));
             $snOn = function_exists('sn_tracked') && sn_tracked($item); $snTxt = (string)($_POST['serials'] ?? '');   // R97-252: the numbers that come in or leave are written with the movement
-            $mid = stk_move((int)$item['id'], $wh, 'in', $qty, ['unit_price' => $price, 'note' => $note, 'project_id' => $pid, 'subproject_id' => $sid, 'location' => $_POST['location'] ?? null, 'reason' => $rin, 'ref_no' => $_POST['ref_no'] ?? null, 'company_id' => (int)($_POST['company_id'] ?? 0) ?: null]);
+            $mid = stk_move((int)$item['id'], $wh, 'in', $qty, ['unit_price' => $price, 'note' => $note, 'project_id' => $pid, 'subproject_id' => $sid, 'location' => $_POST['location'] ?? null, 'reason' => $rin, 'ref_no' => $_POST['ref_no'] ?? null, 'company_id' => (int)($_POST['company_id'] ?? 0) ?: null, 'lots' => $_POST['lots'] ?? null]);
             if ($snOn && !sn_attach($mid, $snTxt, ['exact' => true])) throw new RuntimeException(t('sn.need_exact', ['n' => 0, 'q' => stk_qty(abs($qty)), 'c' => (string)$item['code']]));
             if ($price !== null && $price > 0 && pr_admin()) stk_price_add((int)$item['id'], $price, ['supplier_id' => $sup, 'qty' => $qty, 'source' => 'manual', 'note' => $note ?: t('stk.mv_in')]);
             break;
@@ -223,15 +226,18 @@ function stk_move_from_post_x(): void {
             if (in_array($rout, ['delivery_production', 'issue', 'consumption'], true) && !$sid && !$pid) throw new RuntimeException(t('stk.need_sub'));
             if ($rout === 'delivery_customer' && empty($_POST['company_id'])) throw new RuntimeException(t('stk.need_company'));
             if (in_array($rout, ['manual', 'scrap'], true) && $note === '') throw new RuntimeException(t('stk.need_note'));
-            $mid = stk_move((int)$item['id'], $wh, 'out', $qty, ['unit_price' => $item['last_price'], 'note' => $note, 'project_id' => $pid, 'subproject_id' => $sid, 'reason' => $rout, 'ref_no' => $_POST['ref_no'] ?? null, 'company_id' => (int)($_POST['company_id'] ?? 0) ?: null, 'item_consumable' => !empty($item['is_consumable'])]);
+            $mid = stk_move((int)$item['id'], $wh, 'out', $qty, ['unit_price' => $item['last_price'], 'note' => $note, 'project_id' => $pid, 'subproject_id' => $sid, 'reason' => $rout, 'ref_no' => $_POST['ref_no'] ?? null, 'company_id' => (int)($_POST['company_id'] ?? 0) ?: null, 'item_consumable' => !empty($item['is_consumable']), 'lots' => $_POST['lots'] ?? null]);
             if (function_exists('sn_tracked') && sn_tracked($item)) { if (!sn_attach($mid, (string)($_POST['serials'] ?? ''), ['exact' => true])) throw new RuntimeException(t('sn.need_exact', ['n' => 0, 'q' => stk_qty(abs($qty)), 'c' => (string)$item['code']])); }
             if ($sid && function_exists('bg_has') && bg_has() && $item['last_price']) { $u = current_user(); q('INSERT INTO sp_costs (subproject_id, cost_date, kind, supplier, description, ref_no, amount, currency, created_by, created_name) VALUES (?,CURDATE(),?,?,?,?,?,?,?,?)', [$sid, 'parts', t('stk.stock'), mb_substr($item['code'] . ' · ' . $item['description'] . ' × ' . stk_qty(abs($qty)), 0, 255), 'INV', round(abs($qty) * (float)$item['last_price'], 2), $item['currency'], $u['id'], $u['full_name']]); if (function_exists('eng_rows_reset')) eng_rows_reset(); }
             break;
         case 'adj': $reason = in_array($_POST['reason'] ?? '', STK_MOVE_REASONS, true) ? $_POST['reason'] : 'correction'; if ($note === '' && $reason !== 'stocktake') throw new RuntimeException(t('stk.need_note'));
-            $mode = (string)($_POST['adj_mode'] ?? 'delta'); if ($mode === 'count') { $cur = (float) scalar('SELECT COALESCE(qty_on_hand,0) FROM inv_stock WHERE item_id = ? AND warehouse_id = ?', [(int)$item['id'], $wh]); $qty = $qty - $cur; if ($qty == 0.0) throw new RuntimeException(t('stk.no_change')); }
-            stk_move((int)$item['id'], $wh, 'adj', $qty, ['reason' => $reason, 'note' => $note, 'allow_negative' => false]); break;
+            $mode = (string)($_POST['adj_mode'] ?? 'delta'); $adjLot = function_exists('lot_tracked') && lot_tracked($item) ? (int)($_POST['adj_lot_id'] ?? 0) : 0;   // R97-370: a lot is counted or corrected on its own
+            if (function_exists('lot_tracked') && lot_tracked($item) && !$adjLot) throw new RuntimeException(t('lot.need', ['c' => (string)$item['code']]));
+            if ($adjLot && $mode === 'count') { $cur = (float) scalar('SELECT COALESCE((SELECT qty FROM inv_lot_stock WHERE lot_id = ? AND warehouse_id = ?), 0)', [$adjLot, $wh]); $qty = $qty - $cur; if ($qty == 0.0) throw new RuntimeException(t('stk.no_change')); }
+            elseif ($mode === 'count') { $cur = (float) scalar('SELECT COALESCE(qty_on_hand,0) FROM inv_stock WHERE item_id = ? AND warehouse_id = ?', [(int)$item['id'], $wh]); $qty = $qty - $cur; if ($qty == 0.0) throw new RuntimeException(t('stk.no_change')); }
+            stk_move((int)$item['id'], $wh, 'adj', $qty, ['reason' => $reason, 'note' => $note, 'allow_negative' => false] + ($adjLot ? ['lots' => [['lot_id' => $adjLot, 'qty' => abs($qty)]]] : [])); break;
         case 'xfer': $to = (int)($_POST['to_warehouse_id'] ?? 0); if (!$to || $to === $wh) throw new RuntimeException(t('stk.need_to_wh'));
-            $xo = stk_move((int)$item['id'], $wh, 'xfer_out', $qty, ['note' => $note, 'ref_kind' => 'wh', 'ref_id' => $to]); if (function_exists('sn_tracked') && sn_tracked($item)) sn_transfer($xo, $to, (string)($_POST['serials'] ?? '')); stk_move((int)$item['id'], $to, 'xfer_in', $qty, ['note' => $note, 'ref_kind' => 'wh', 'ref_id' => $wh, 'location' => $_POST['location'] ?? null]); break;
+            $xo = stk_move((int)$item['id'], $wh, 'xfer_out', $qty, ['note' => $note, 'ref_kind' => 'wh', 'ref_id' => $to, 'lots' => $_POST['lots'] ?? null]); if (function_exists('sn_tracked') && sn_tracked($item)) sn_transfer($xo, $to, (string)($_POST['serials'] ?? '')); stk_move((int)$item['id'], $to, 'xfer_in', $qty, ['note' => $note, 'ref_kind' => 'wh', 'ref_id' => $wh, 'location' => $_POST['location'] ?? null, 'lots_from_move' => $xo]); break;
         default: throw new RuntimeException('bad kind');
     }
 }

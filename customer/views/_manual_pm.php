@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Items kept by lot (v1.315.0): delivery notes of cable show lot and drum number per line. On the item page, the card Lots shows every drum with what is left and where it lies.',
       'Tools and equipment (v1.314.2): the recipient e-mail of the delivery note for tools is chosen from the list of staff, and the person in charge on site is proposed.',
       'My transport and Tools in the app (v1.314.1): times are shown in the time of the portal; they were two hours behind in the app only.',
       'Transport for a subcontractor (v1.314.0): on a production order, the Subcontracting table has the column Transport. Program a collection from the subcontractor or a delivery to him there, and follow the driver on the same line; his Collected and Delivered are written in the history of the order.',

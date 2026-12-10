@@ -24,7 +24,7 @@ final class PortalDN {
     public static function one(int $id): array {
         $d = self::mine($id); $out = self::row($d); $L = dn_lines($id); $sn = function_exists('sn_of_moves') ? sn_of_moves(array_filter(array_column($L, 'move_id'))) : [];
         $out += ['ref' => (string)($d['ref_no'] ?? ''), 'carrier' => (string)($d['carrier'] ?? ''), 'attention' => (string)($d['attention'] ?? ''), 'address' => (string)($d['address'] ?? ''), 'note' => (string)($d['note'] ?? ''), 'remark' => (string)($d['accepted_remark'] ?? ''), 'can_answer' => dn_waits($d)];
-        $out['items'] = array_map(fn($l) => ['seq' => (int)$l['seq'], 'code' => (string)($l['item_code'] ?? ''), 'description' => (string)$l['description'], 'maker' => trim((string)($l['maker'] ?? '') . ' ' . (string)($l['factory_code'] ?? '')), 'qty' => (float)$l['qty'], 'unit' => (string)$l['unit'], 'note' => (string)($l['note'] ?? ''), 'serials' => $l['move_id'] ? ($sn[(int)$l['move_id']] ?? []) : []], $L);
+        $out['items'] = array_map(fn($l) => ['seq' => (int)$l['seq'], 'code' => (string)($l['item_code'] ?? ''), 'description' => (string)$l['description'], 'maker' => trim((string)($l['maker'] ?? '') . ' ' . (string)($l['factory_code'] ?? '')), 'qty' => (float)$l['qty'], 'unit' => (string)$l['unit'], 'note' => trim((string)($l['note'] ?? '') . (!empty($l['lots']) ? ' · ' . t('lot.one') . ': ' . $l['lots'] : ''), ' ·'), 'lots' => (string)($l['lots'] ?? ''), 'serials' => $l['move_id'] ? ($sn[(int)$l['move_id']] ?? []) : []], $L);
         $out['totals'] = array_map(fn($u, $q) => ['unit' => (string)$u, 'qty' => (float)$q], array_keys(dn_qty_totals($L)), array_values(dn_qty_totals($L)));
         return $out;
     }
