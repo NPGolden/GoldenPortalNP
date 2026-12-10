@@ -8,10 +8,10 @@
  * settings (wl_prefs) and the anonymous answers (wl_mood + wl_mood_seen, which holds who answered on which day and
  * not what).
  */
-const WL_DEFAULTS = ['breaks' => 1, 'break_min' => 50, 'eyes' => 1, 'hydrate' => 1, 'posture' => 1, 'eod' => 1, 'io_remind' => 1, 'plan' => 1, 'mood' => 1,
+const WL_DEFAULTS = ['breaks' => 1, 'break_min' => 50, 'eyes' => 1, 'hydrate' => 1, 'posture' => 1, 'talk' => 1, /* R97-378 */ 'eod' => 1, 'io_remind' => 1, 'plan' => 1, 'mood' => 1,
                      'desktop' => 0, 'push' => 1, 'timer_focus' => 25, 'timer_break' => 5, 'sound' => 'rain', 'volume' => 40,
                      'weather' => 1, 'rest' => 1, 'travel' => 1, 'leave_nudge' => 1, 'quiet' => 0, 'quiet_from' => 1200, 'quiet_to' => 420];   // R97-293 (quiet hours in minutes of the day, Athens time)
-const WL_BOOLS  = ['breaks', 'eyes', 'hydrate', 'posture', 'eod', 'io_remind', 'plan', 'mood', 'desktop', 'push', 'weather', 'rest', 'travel', 'leave_nudge', 'quiet'];
+const WL_BOOLS  = ['breaks', 'eyes', 'hydrate', 'posture', 'talk', 'eod', 'io_remind', 'plan', 'mood', 'desktop', 'push', 'weather', 'rest', 'travel', 'leave_nudge', 'quiet'];
 const WL_INTS   = ['break_min' => [20, 120], 'timer_focus' => [5, 90], 'timer_break' => [1, 30], 'volume' => [0, 100], 'quiet_from' => [0, 1439], 'quiet_to' => [0, 1439]];
 const WL_SOUNDS = ['rain', 'sea', 'wind', 'brown', 'pink', 'white'];
 const WL_MOOD_MIN = 5;                                  // a week is shown to HR only with at least this many answers
@@ -95,7 +95,7 @@ function wl_daily(): string { if (!wl_has()) return 'wl —'; if (function_exist
 
 /** The texts of assets/wellness.js. */
 function wl_texts(): array { $o = []; foreach (['title', 'sounds', 'snd_rain', 'snd_sea', 'snd_wind', 'snd_brown', 'snd_pink', 'snd_white', 'volume', 'timer', 'tm_start', 'tm_pause', 'tm_reset', 'tm_focus', 'tm_break',
-    'tm_done_focus', 'tm_done_break', 'breathe', 'br_in', 'br_hold', 'br_out', 'br_done', 'stretch', 'st_1', 'st_2', 'st_3', 'st_4', 'settings', 'close', 'ok', 'snooze', 'n_break_t', 'n_break', 'n_eyes_t', 'n_eyes', 'n_water_t', 'n_water',
+    'tm_done_focus', 'tm_done_break', 'breathe', 'br_in', 'br_hold', 'br_out', 'br_done', 'stretch', 'st_1', 'st_2', 'st_3', 'st_4', 'settings', 'close', 'ok', 'snooze', 'n_break_t', 'n_break', 'n_eyes_t', 'n_eyes', 'n_water_t', 'n_water', 'n_water_1', 'n_water_2', 'n_water_3', 'n_water_4', 'n_water_drank', 'n_water_count', 'n_water_goal', 'n_talk_t', 'n_talk_1', 'n_talk_2', 'n_talk_3',
     'n_posture_t', 'n_posture', 'n_eod_t', 'n_eod', 'n_in_t', 'n_in', 'n_out_t', 'n_out', 'n_open', 'mood_t', 'mood_q', 'mood_anon', 'mood_thanks', 'mood_1', 'mood_2', 'mood_3', 'mood_4', 'mood_5', 'later'] as $k) $o[$k] = t('wl.' . $k);
     return $o; }
 /** The button in the top bar and the data of the page. */

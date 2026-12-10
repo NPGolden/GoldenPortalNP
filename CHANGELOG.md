@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.316.0** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.316.1** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.316.1 | GAS-CP-R97-378 | 2026-12-10 | Wellness: reminders with moving drawings, water motivation with a count of glasses, new reminder to talk with a colleague | — |
 | 1.316.0 | GAS-CP-R97-377 | 2026-12-10 | Slow statements of the health report: connection time no longer booked on the first statement, one role lookup per request, fewer writes for presence and app devices, six indexes | `install/migrate_cp_r97_377_indexes.sql` |
 | 1.315.6 | GAS-CP-R97-376 | 2026-12-10 | Sub-project Procurement tab: purchase orders and delivery notes each with their own search and pages | — |
 | 1.315.5 | GAS-CP-R97-375 | 2026-12-10 | Lists grouped by vessel: expand all and collapse all as a joined control with drawn icons; chevron in a ring on the group headings | — |

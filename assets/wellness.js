@@ -8,7 +8,7 @@
   function $(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
   function nowMin() { return (S.now + Math.floor((Date.now() - loadedAt) / 60000)) % 1440; }
   function hm(s) { if (!s) return null; var p = s.split(':'); return (+p[0]) * 60 + (+p[1]); }
-  function store(patch) { var o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} if (o.day !== S.today.day) o = { day: S.today.day, act: 0, brk: 0, eyes: 0, water: 0, post: 0 };
+  function store(patch) { var o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} if (o.day !== S.today.day) o = { day: S.today.day, act: 0, brk: 0, eyes: 0, water: 0, post: 0, talk: 0, cups: 0, wn: 0, tn: 0 };
     if (patch) { for (var k in patch) o[k] = patch[k]; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} } return o; }
   function post(action, data, cb) { var b = new URLSearchParams(); b.set('_csrf', D.csrf); b.set('action', action); for (var k in data) b.set(k, data[k]);
     fetch(D.post, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch' }, body: b.toString() })
@@ -17,10 +17,25 @@
 
   /* ---------- reminders ---------- */
   var box = $('div', 'wl-toasts'); box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box);
-  function toast(o) {   // {t, p, green, life, buttons:[{label, fn, primary}], node}
-    var c = $('div', 'wl-toast' + (o.green ? ' g' : '')); c.appendChild($('b', '', o.t)); if (o.p) c.appendChild($('p', '', o.p)); if (o.node) c.appendChild(o.node);
+  /* R97-378: a small moving drawing per kind of reminder — drawn here, animated by wellness.css, still when the device asks for less motion */
+  var SV = '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">';
+  var IC = {
+    eyes: SV + '<path d="M4 24c5-9 12-13 20-13s15 4 20 13c-5 9-12 13-20 13S9 33 4 24z"/><g class="wa-look"><circle cx="24" cy="24" r="6.5" fill="#C9A227" stroke="none"/><circle cx="24" cy="24" r="2.6" fill="#1F3A5F" stroke="none"/></g><path class="wa-lid" d="M4 24c5-9 12-13 20-13s15 4 20 13" stroke-width="3"/></svg>',
+    water: SV + '<defs><clipPath id="wl-glass"><path d="M13 14h22l-3 27H16z"/></clipPath></defs><g clip-path="url(#wl-glass)"><rect class="wa-fill" x="10" y="14" width="28" height="28" fill="#4A7FB5" stroke="none"/></g><path d="M13 14h22l-3 27H16z"/><path class="wa-drop" d="M24 2c2 3 3 4.6 3 6a3 3 0 0 1-6 0c0-1.400 1-3 3-6z" fill="#4A7FB5" stroke="none"/></svg>',
+    posture: SV + '<path d="M12 42h20" opacity=".5"/><path d="M30 42V30H18" opacity=".5"/><g class="wa-sit"><circle cx="19" cy="9" r="4" fill="#C9A227" stroke="none"/><path d="M19 14v15"/><path d="M19 19l8 4"/></g><path d="M19 29h10v12"/></svg>',
+    break: SV + '<path d="M9 22h24v10a9 9 0 0 1-9 9h-6a9 9 0 0 1-9-9z" fill="#C9A227" fill-opacity=".25"/><path d="M33 25h3a4 4 0 0 1 0 8h-3"/><path class="wa-steam s1" d="M15 16c-2-3 2-4 0-8"/><path class="wa-steam s2" d="M21 16c-2-3 2-4 0-8"/><path class="wa-steam s3" d="M27 16c-2-3 2-4 0-8"/></svg>',
+    talk: SV + '<g class="wa-pop p1"><path d="M5 9h22a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H15l-6 5v-5H5a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z" fill="#C9A227" fill-opacity=".3"/><path d="M9 14h14M9 19h9"/></g><g class="wa-pop p2"><path d="M43 22H27a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h10l6 5v-5a3 3 0 0 0 3-3v-9a3 3 0 0 0-3-3z" fill="#2E7D32" fill-opacity=".28"/><path d="M29 28h12M29 32h8"/></g></svg>',
+    eod: SV + '<path d="M30 8a15 15 0 1 0 10 26A17 17 0 0 1 30 8z" fill="#C9A227" fill-opacity=".35"/><path class="wa-star s1" d="M38 8v5M35.500 10.500h5"/><path class="wa-star s2" d="M43 18v4M41 20h4"/><path class="wa-star s3" d="M8 9v4M6 11h4"/></svg>',
+    clock: SV + '<circle cx="24" cy="24" r="18" fill="#C9A227" fill-opacity=".18"/><path d="M24 24v-9"/><path class="wa-hand" d="M24 24l8 5" stroke="#C9A227" stroke-width="3"/><circle cx="24" cy="24" r="1.600" fill="currentColor"/></svg>',
+    leaf: SV + '<g class="wa-sway"><path d="M24 42V24"/><path d="M24 26C12 26 8 16 9 7c10 0 16 6 15 19z" fill="#2E7D32" fill-opacity=".3"/><path d="M24 32c10 0 14-8 13-15-8 0-13 5-13 15z" fill="#2E7D32" fill-opacity=".3"/></g></svg>'
+  };
+  function pick(pre, n, i) { var k = pre + ((i % n) + 1); return T[k] || ''; }
+  function toast(o) {   // {t, p, green, life, ic, buttons:[{label, fn, primary}], node}
+    var c = $('div', 'wl-toast' + (o.green ? ' g' : '') + (o.ic && IC[o.ic] ? ' has-ic' : '')), host = c;
+    if (o.ic && IC[o.ic]) { var ic = $('div', 'wl-ic wl-ic--' + o.ic); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = IC[o.ic]; c.appendChild(ic); host = $('div', 'wl-body'); c.appendChild(host); }
+    host.appendChild($('b', '', o.t)); if (o.p) host.appendChild($('p', '', o.p)); if (o.node) host.appendChild(o.node);
     var row = $('div', 'wl-row'); (o.buttons || [{ label: T.ok }]).forEach(function (b) { var x = $('button', 'wl-chip' + (b.primary ? ' on' : ''), b.label); x.type = 'button'; x.addEventListener('click', function () { c.remove(); if (b.fn) b.fn(); }); row.appendChild(x); });
-    c.appendChild(row); box.appendChild(c); if (o.life) setTimeout(function () { c.remove(); }, o.life * 1000);
+    host.appendChild(row); box.appendChild(c); if (o.life) setTimeout(function () { c.remove(); }, o.life * 1000);
     if (P.desktop && document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification(o.t, { body: o.p || '', tag: 'gas-wl', icon: '../assets/apps/icon-employee.png' }); } catch (e) {} }
     return c;
   }
@@ -34,23 +49,26 @@
     if (idle > 300000) { patch.brk = st.act || 0; patch.eyes = st.act || 0; } // five quiet minutes are a break
     st = store(patch); var a = st.act || 0, m = nowMin(), t = S.today;
     if (P.breaks && a - (st.brk || 0) >= P.break_min * 60) { store({ brk: a, eyes: a });
-      toast({ t: T.n_break_t, p: T.n_break.replace('{n}', P.break_min), buttons: [{ label: T.snooze, fn: function () { var s = store(); store({ brk: (s.act || 0) - P.break_min * 60 + 600 }); } }, { label: T.ok, primary: true }] }); }
-    else if (P.eyes && a - (st.eyes || 0) >= 1200) { store({ eyes: a }); toast({ t: T.n_eyes_t, p: T.n_eyes, life: 25 }); }
-    if (P.hydrate && a - (st.water || 0) >= 5400) { store({ water: a }); toast({ t: T.n_water_t, p: T.n_water, green: true, life: 25 }); }
-    if (P.posture && a - (st.post || 0) >= 3600 && a - (st.water || 0) > 600) { store({ post: a }); toast({ t: T.n_posture_t, p: T.n_posture, green: true, life: 25 }); }
+      toast({ ic: 'break', t: T.n_break_t, p: T.n_break.replace('{n}', P.break_min), buttons: [{ label: T.snooze, fn: function () { var s = store(); store({ brk: (s.act || 0) - P.break_min * 60 + 600 }); } }, { label: T.ok, primary: true }] }); }
+    else if (P.eyes && a - (st.eyes || 0) >= 1200) { store({ eyes: a }); toast({ ic: 'eyes', t: T.n_eyes_t, p: T.n_eyes, life: 25 }); }
+    var one = false;   // water, posture and the colleague: one of them at a time, the others wait for a later moment
+    if (P.hydrate && a - (st.water || 0) >= 5400) { one = true; var wn = st.wn || 0; store({ water: a, wn: wn + 1 });   // R97-378: a reason to drink, a different one each time, and the glasses of today counted on this device only
+      toast({ ic: 'water', t: T.n_water_t, p: T.n_water + ' ' + pick('n_water_', 4, wn), green: true, life: 60, buttons: [{ label: T.later }, { label: '💧 ' + T.n_water_drank, primary: true, fn: function () { var s2 = store(), n = (s2.cups || 0) + 1; store({ cups: n }); toast({ ic: 'water', t: (n >= 8 ? T.n_water_goal : T.n_water_count).replace('{n}', n), green: true, life: 6 }); } }] }); }
+    if (!one && P.posture && a - (st.post || 0) >= 3600 && a - (st.water || 0) > 600) { one = true; store({ post: a }); toast({ ic: 'posture', t: T.n_posture_t, p: T.n_posture, green: true, life: 25 }); }
+    if (!one && P.talk && a - (st.talk || 0) >= 7200 && a - (st.water || 0) > 300 && a - (st.post || 0) > 300) { var tn = st.tn || 0; store({ talk: a, tn: tn + 1 }); toast({ ic: 'talk', t: T.n_talk_t, p: pick('n_talk_', 3, tn), life: 40 }); }   // about every two hours of work
     if (!t.workday || t.leave) return;                                   // a day off or on leave: nothing about working hours, In / Out or the day
     var s0 = hm(t.start), e0 = hm(t.end), go = function () { location.href = D.urlIo; };
     if (P.io_remind && t.io && s0 != null) {
-      if (!t.in && !st.ioIn && m >= s0 - 5 && m <= s0 + 90) { store({ ioIn: 1 }); toast({ t: T.n_in_t, p: T.n_in.replace('{t}', t.start), buttons: [{ label: T.later }, { label: T.n_open, fn: go, primary: true }] }); }
-      if (t.open && !st.ioOut && e0 != null && m >= e0) { store({ ioOut: 1, eod: 1 }); toast({ t: T.n_out_t, p: T.n_out.replace('{t}', t.end), buttons: [{ label: T.later }, { label: T.n_open, fn: go, primary: true }] }); }
+      if (!t.in && !st.ioIn && m >= s0 - 5 && m <= s0 + 90) { store({ ioIn: 1 }); toast({ ic: 'clock', t: T.n_in_t, p: T.n_in.replace('{t}', t.start), buttons: [{ label: T.later }, { label: T.n_open, fn: go, primary: true }] }); }
+      if (t.open && !st.ioOut && e0 != null && m >= e0) { store({ ioOut: 1, eod: 1 }); toast({ ic: 'clock', t: T.n_out_t, p: T.n_out.replace('{t}', t.end), buttons: [{ label: T.later }, { label: T.n_open, fn: go, primary: true }] }); }
     }
-    if (P.eod && e0 != null && !st.eod && m >= e0 + 20) { store({ eod: 1 }); toast({ t: T.n_eod_t, p: T.n_eod.replace('{t}', t.end) }); }
+    if (P.eod && e0 != null && !st.eod && m >= e0 + 20) { store({ eod: 1 }); toast({ ic: 'eod', t: T.n_eod_t, p: T.n_eod.replace('{t}', t.end) }); }
     if (P.mood && !S.mood_done && !st.mood && e0 != null && m >= e0 - 90) { store({ mood: 1 }); mood(); }
   }
   function mood() {
     var f = $('div', 'wl-faces'), c; ['😞', '🙁', '😐', '🙂', '😀'].forEach(function (face, i) { var b = $('button', '', face); b.type = 'button'; b.title = T['mood_' + (i + 1)]; b.setAttribute('aria-label', T['mood_' + (i + 1)]);
-      b.addEventListener('click', function () { c.remove(); post('wl_mood', { mood: i + 1 }, function (j) { S.mood_done = true; if (j && j.ok) toast({ t: T.mood_thanks, green: true, life: 6 }); }); }); f.appendChild(b); });
-    var w = $('div'); w.appendChild(f); w.appendChild($('p', 'wl-anon', T.mood_anon)); c = toast({ t: T.mood_t, p: T.mood_q, node: w, buttons: [{ label: T.later }] });
+      b.addEventListener('click', function () { c.remove(); post('wl_mood', { mood: i + 1 }, function (j) { S.mood_done = true; if (j && j.ok) toast({ ic: 'leaf', t: T.mood_thanks, green: true, life: 6 }); }); }); f.appendChild(b); });
+    var w = $('div'); w.appendChild(f); w.appendChild($('p', 'wl-anon', T.mood_anon)); c = toast({ ic: 'leaf', t: T.mood_t, p: T.mood_q, node: w, buttons: [{ label: T.later }] });
   }
   function refresh() { fetch(D.urlState, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.prefs) { S = j; P = S.prefs; loadedAt = Date.now(); } }).catch(function () {}); }
   setInterval(tick, 30000); setTimeout(tick, 4000); setInterval(refresh, 300000);

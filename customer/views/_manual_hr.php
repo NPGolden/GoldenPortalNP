@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Wellness (v1.316.1): reminders with drawings, water motivation with a count kept only on the device of the person, and a new reminder Talk with a colleague. Nothing of it is recorded or reported.',
       'Speed (v1.316.0): the list of job descriptions counts the people of each description through an index. Nothing changes in what you see.',
       'Sub-project, Procurement (v1.315.6): no change in HR.',
       'Lists grouped by vessel (v1.315.5): the expand and collapse buttons are redrawn; no change in HR.',

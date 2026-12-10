@@ -31,7 +31,33 @@
 .wl-over .wl-say { font: 600 24px/1.2 system-ui, sans-serif; min-height: 30px; }
 .wl-over ol { text-align: left; max-width: 520px; line-height: 1.6; margin: 0; padding-left: 22px; }
 .wl-over button { border: 1px solid #fff; background: transparent; color: #fff; border-radius: 999px; padding: 8px 20px; cursor: pointer; font-size: 14px; }
-@media (prefers-reduced-motion: reduce) { .wl-ball { transition: none; } .wl-toast { animation: none; } }
+/* R97-378: the drawing of a reminder and its movement */
+.wl-toast.has-ic { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: start; }
+.wl-ic { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #1F3A5F; background: rgba(201,162,39,.12); overflow: hidden; }
+.wl-toast.g .wl-ic { background: rgba(46,125,50,.12); }
+html[data-theme="dark"] .wl-ic { color: #E8EEF5; background: rgba(255,255,255,.08); }
+.wl-ic svg { display: block; }
+.wl-ic .wa-look { animation: wa-look 4s ease-in-out infinite; }
+.wl-ic .wa-lid { transform-origin: 24px 24px; animation: wa-blink 4s ease-in-out infinite; opacity: 0; }
+.wl-ic .wa-fill { animation: wa-fill 3.2s ease-in-out infinite; }
+.wl-ic .wa-drop { animation: wa-drop 3.2s ease-in infinite; }
+.wl-ic .wa-sit { transform-origin: 19px 29px; animation: wa-sit 3.6s ease-in-out infinite; }
+.wl-ic .wa-steam { animation: wa-steam 2.4s ease-in-out infinite; opacity: 0; } .wl-ic .wa-steam.s2 { animation-delay: .5s; } .wl-ic .wa-steam.s3 { animation-delay: 1s; }
+.wl-ic .wa-pop { transform-box: fill-box; transform-origin: center; animation: wa-pop 2.8s ease-in-out infinite; } .wl-ic .wa-pop.p2 { animation-delay: 1.4s; }
+.wl-ic .wa-star { animation: wa-star 2.2s ease-in-out infinite; } .wl-ic .wa-star.s2 { animation-delay: .7s; } .wl-ic .wa-star.s3 { animation-delay: 1.3s; }
+.wl-ic .wa-hand { transform-origin: 24px 24px; animation: wa-hand 6s linear infinite; }
+.wl-ic .wa-sway { transform-origin: 24px 42px; animation: wa-sway 3s ease-in-out infinite; }
+@keyframes wa-look { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-5px); } 70% { transform: translateX(5px); } }
+@keyframes wa-blink { 0%, 44%, 56%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes wa-fill { 0% { transform: translateY(26px); } 55%, 80% { transform: translateY(7px); } 100% { transform: translateY(26px); } }
+@keyframes wa-drop { 0% { transform: translateY(-6px); opacity: 0; } 15% { opacity: 1; } 45% { transform: translateY(14px); opacity: 1; } 55%, 100% { transform: translateY(18px); opacity: 0; } }
+@keyframes wa-sit { 0%, 100% { transform: rotate(16deg); } 45%, 75% { transform: rotate(0deg); } }
+@keyframes wa-steam { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: .9; } 100% { transform: translateY(-5px); opacity: 0; } }
+@keyframes wa-pop { 0%, 100% { transform: scale(.82); opacity: .55; } 25%, 45% { transform: scale(1); opacity: 1; } }
+@keyframes wa-star { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes wa-hand { to { transform: rotate(360deg); } }
+@keyframes wa-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .wl-ball { transition: none; } .wl-toast { animation: none; } .wl-ic * { animation: none !important; } .wl-ic .wa-lid, .wl-ic .wa-drop { opacity: 0; } .wl-ic .wa-steam { opacity: .8; } .wl-ic .wa-fill { transform: translateY(9px); } }
 @media print { .wl-panel, .wl-toasts, .wl-over, .wlbtn { display: none !important; } }
 
 /* Personal reminders (GAS-CP-R97-310) — the button of the top bar */

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.316.0';
+const CP_VERSION = '1.316.1';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-378', 'version' => '1.316.1', 'date' => '2026-12-10', 'title' => 'Wellness: reminders with moving drawings, water motivation with a count of glasses, new reminder to talk with a colleague', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-377', 'version' => '1.316.0', 'date' => '2026-12-10', 'title' => 'Slow statements of the health report: connection time no longer booked on the first statement, one role lookup per request, fewer writes for presence and app devices, six indexes', 'db' => 'install/migrate_cp_r97_377_indexes.sql', 'check' => 'r9c5'],
         ['ref' => 'GAS-CP-R97-376', 'version' => '1.315.6', 'date' => '2026-12-10', 'title' => 'Sub-project Procurement tab: purchase orders and delivery notes each with their own search and pages', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-375', 'version' => '1.315.5', 'date' => '2026-12-10', 'title' => 'Lists grouped by vessel: expand all and collapse all as a joined control with drawn icons; chevron in a ring on the group headings', 'db' => null, 'check' => null],

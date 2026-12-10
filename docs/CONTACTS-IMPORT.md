@@ -6247,3 +6247,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Role checks for five accounts unchanged; pages and the app interface without warnings; presence stamped once; statements valid; indexes used (`EXPLAIN`); database step run twice.
 
 **Not done.** Persistent connections (risk of reaching the connection limit of the shared hosting — to decide with the hosting figures). The settings are still read once per request. The daily size check of the tables (`information_schema`) stays. The statements of Collections and of the dashboard were left as they are: their times in the list are close to those of the plain reads, which points to the server, not to the statement.
+
+## §656 Wellness: drawings on the reminders, water motivation, talk with a colleague (GAS-CP-R97-378, v1.316.1)
+
+**Asked.** An icon, gif or similar in the wellness messages to make them nicer; motivation for the water; advice to talk with colleagues to optimise the flow of the work.
+
+**Code.** `assets/wellness.js`: drawings `IC` (eyes, water, posture, break, talk, eod, clock, leaf) placed in the message by `toast({ic})`; water message = text + one of four reasons in turn, buttons Later / I drank a glass, count `cups` of the day in `localStorage`; new reminder `talk` every 7 200 s of work with three texts in turn; water, posture and talk one at a time. `assets/wellness.css`: layout of the drawing and its animations, still under `prefers-reduced-motion`, night view. `app/wl.php`: preference `talk` (default on), texts sent to the script. `views/wellness.php`: option. Texts `wl.n_water_1…4`, `n_water_drank`, `n_water_count`, `n_water_goal`, `n_talk_t`, `n_talk_1…3`, `o_talk`, `d_talk`; `d_hydrate` rewritten. Six languages. No image files, no database step.
+
+**Tests (bench).** Every kind of reminder rendered in a browser engine with the real stylesheet, day and night view, looked at as pictures; I drank a glass counts; no script error; Wellness page shows the new option without warnings; an account with saved settings gets the new reminder on.
+
+**Not done.** The apps keep their own wellness screen without the drawings. The drawings are vector animations, not gif files. The count of glasses is not shared between devices.

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Wellness (v1.316.1): reminders with drawings, a glass count for water, and a new reminder to talk with a colleague about every two hours. Each person sets them on Wellness.',
       'Speed (v1.316.0): Received per project and vessel and the shipments card of an order read faster with many delivery notes. Nothing changes in what you see.',
       'Sub-project, Procurement (v1.315.6): purchase orders and delivery notes each have a search box and pages of fifteen lines; searching one list leaves the other as it was.',
       'Lists grouped by vessel (v1.315.5): Expand all, Collapse all and the mark of each vessel heading are redrawn; they work as before.',
