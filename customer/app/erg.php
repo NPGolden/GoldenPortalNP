@@ -53,7 +53,7 @@ function erg_clean(string $s): string { $s = preg_replace('/[\x00-\x1F]+/', ' ',
 /** One call. Returns [http, decoded body or null, raw text, error of the network]. */
 function erg_http(string $method, string $path, ?array $body, ?string $token, string $what, int $timeout = 20): array {
     $base = erg_base(); if ($base === '' || !str_starts_with($base, 'https://')) return [0, null, '', 'no address'];
-    $ch = curl_init($base . '/' . ltrim($path, '/')); $h = ['Accept: application/json']; if ($body !== null) $h[] = 'Content-Type: application/json'; if ($token) $h[] = 'Authorization: Bearer ' . $token;
+    $ch = curl_init($base . '/' . ltrim($path, '/')); $h = ['Accept: application/json', 'User-Agent: GoldenPortal-ERGANI/' . (defined('CP_VERSION') ? CP_VERSION : '1')]; if ($body !== null) $h[] = 'Content-Type: application/json'; if ($token) $h[] = 'Authorization: Bearer ' . $token;
     $o = [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $h, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS];
     if ($body !== null) $o[CURLOPT_POSTFIELDS] = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if (defined('ERG_TEST_CA') && is_file((string) ERG_TEST_CA)) $o[CURLOPT_CAINFO] = ERG_TEST_CA;   // test bench only
@@ -66,7 +66,11 @@ function erg_http(string $method, string $path, ?array $body, ?string $token, st
 function erg_err_text(int $code, ?array $d, string $raw, string $net): string {
     if ($net !== '') return 'network: ' . $net;
     $m = is_array($d) ? (string)($d['message'] ?? $d['Message'] ?? $d['error'] ?? $d['title'] ?? '') : '';
-    if ($m === '') $m = trim(strip_tags(mb_substr($raw, 0, 240)));
+    if ($m === '' && $d === null && preg_match('/<(!doctype|html|head|body)\b/i', $raw)) {   // R97-380: a web page instead of an answer of the interface = refused by the gateway in front of ERGANI, before the sign-in
+        $ti = preg_match('~<title[^>]*>(.*?)</title>~is', $raw, $x) ? trim(html_entity_decode(strip_tags($x[1]), ENT_QUOTES, 'UTF-8')) : '';
+        return 'HTTP ' . $code . ' — ' . t('erg.e_gateway') . ($ti !== '' ? ' («' . mb_substr($ti, 0, 80) . '»)' : '');
+    }
+    if ($m === '') $m = trim(strip_tags(mb_substr((string) preg_replace('~<(style|script)\b.*?(</\1>|$)~is', ' ', $raw), 0, 240)));
     return 'HTTP ' . $code . ($m !== '' ? ' — ' . $m : '');
 }
 /** The access token, signed in when needed. $fresh = sign in again whatever is kept. Throws with the answer of ERGANI. */

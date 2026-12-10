@@ -12430,6 +12430,7 @@
 "the document was decided another way": "დოკუმენტი სხვა გზით გადაწყდა",
 "the field service report {no}": "საველე სერვისის ანგარიში {no}",
 "the field service reports written against this order": "ამ დავალებაზე დაწერილი საველე სერვისის ანგარიშები",
+"the gateway in front of ERGANI refused the call before the sign-in. This is not about the user name or the password: the address of the portal server is not accepted (to be confirmed with the ERGANI help desk; calls from outside Greece are the usual cause)": "ERGANI-ს წინ მდგარმა კარიბჭემ უარყო გამოძახება შესვლამდე. ეს არ ეხება მომხმარებლის სახელს ან პაროლს: პორტალის სერვერის მისამართი არ მიიღება (დასადასტურებელია ERGANI-ს დახმარების სამსახურთან; ჩვეული მიზეზია გამოძახებები საბერძნეთის გარედან)",
 "the header row starting with “{h}” was not found": "სათაურის სტრიქონი, რომელიც იწყება “{h}”-ით, ვერ მოიძებნა",
 "the inspection report {no}": "ინსპექტირების ანგარიში {no}",
 "the item does not exist — only the procurement administrator creates items": "ერთეული არ არსებობს — ერთეულებს მხოლოდ შესყიდვების ადმინისტრატორი ქმნის",

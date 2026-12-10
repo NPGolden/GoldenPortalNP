@@ -6273,3 +6273,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not verified.** The real trial environment of ERGANI was not called: credentials are entered by the company in the portal only. The request format follows the published description of the interface and an open-source client; the address of production is given by the Ministry. Whether breaks need their own events, and the exact wording of surname and name, are to be confirmed during the trial.
 
 **Open.** The In / Out notice of the staff does not yet name the transmission to ERGANI (changing it asks every person to accept again — to be decided). Working-time organisation and overtime declarations are listed in the tab Services as not built.
+
+## §658 ERGANI console: refusal by the gateway explained (GAS-CP-R97-380, v1.317.1)
+
+**Seen.** First Test the connection on the live portal against the trial environment: «HTTP 403 — 403 – Απαγορεύεται η πρόσβαση :root { --bg: #fafafa;» — the answer was a web page of the gateway in front of ERGANI (Microsoft Azure Application Gateway), not JSON of the interface, and its style sheet leaked into the message. The same page is returned to a call without credentials from another network outside Greece, so the refusal happens before the sign-in and does not depend on user name or password.
+
+**Code.** `app/erg.php` `erg_err_text()`: an answer that is a web page gives `erg.e_gateway` with the title of the page; `<style>` and `<script>` are removed from any other text answer. `erg_http()` sends `User-Agent: GoldenPortal-ERGANI/<version>`.
+
+**Tests (bench).** Page 403 → message in words with the title; JSON 401 → message of ERGANI as before; text with a style block → text only.
+
+**Open.** Whether ERGANI accepts calls from the address of the hosting (outside Greece) — to be asked at the ERGANI help desk; otherwise the calls need an exit address in Greece.
