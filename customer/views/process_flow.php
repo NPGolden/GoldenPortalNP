@@ -8,11 +8,20 @@ $can = fn(string $pg) => true;
 $FLOW = [
     'sales' => [['sb', '🧮', 'system_budgets', []], ['offer', '📄', 'offers', []], ['approved', '✅', 'offers', []]],
     'eng'   => [['bom', '🧾', 'projects', []]],
-    'buy'   => [['req', '📝', 'requisitions', ['res']], ['rfq', '📨', 'purchase_orders', []], ['po', '🛒', 'purchase_orders', []]],
-    'wh'    => [['receipt', '📥', 'purchase_orders', ['in', 'res']], ['issue', '📤', 'requisitions', ['out']], ['dn', '🚚', 'delivery_notes', ['out']]],
+    'buy'   => [['req', '📝', 'requisitions', ['res']], ['rfq', '📨', 'purchase_orders', []], ['po', '🛒', 'purchase_orders', []], ['poconf', '📅', 'purchase_orders', []], ['trans', '🚚', 'drivers', []]],   // R97-373: confirmation, transport
+    'wh'    => [['receipt', '📥', 'purchase_orders', ['in', 'res']], ['issue', '📤', 'requisitions', ['out']], ['ship', '📦', 'warehouse_ready', ['out']], ['dn', '🧾', 'delivery_notes', ['out']], ['accept', '✍', 'delivery_notes', []]],
     'acc'   => [['sinv', '🧾', 'payables', []], ['cinv', '💶', 'proformas', []]],
 ];
-layout_head(t('pf.title'), 'support');
+/* R97-373: a second page in the same form — the purchase order up to the delivery, with its diagram.  ?p=process_flow&flow=po */
+$isPo = ($_GET['flow'] ?? '') === 'po'; $P = $isPo ? 'pfo' : 'pf';
+if ($isPo) $FLOW = [
+    'order'     => [['draft', '📝', 'purchase_orders', []], ['sent', '📨', 'purchase_orders', []], ['conf', '📅', 'purchase_orders', []], ['ready', '📦', 'purchase_orders', []]],
+    'transport' => [['trans', '🚚', 'drivers', []]],
+    'receipt'   => [['recv', '📥', 'purchase_orders', ['in', 'res']], ['dest', '🔀', 'purchase_orders', []]],
+    'ship'      => [['ship', '📦', 'purchase_orders', ['out']], ['dnr', '🧾', 'delivery_notes', []], ['dns', '🚚', 'delivery_notes', []]],
+    'delivery'  => [['acc', '✍', 'delivery_notes', []]],
+];
+layout_head(t($P . '.title'), 'support');
 ?>
 <style>
 .pf { max-width: 980px; margin: 0 auto; }
@@ -46,30 +55,36 @@ layout_head(t('pf.title'), 'support');
 @media print { .sidebar, .topbar, .mn-back, nav, header, footer, .btn-row { display: none !important; } .pf { max-width: none; } .pf-row, .pf-phase, .card { break-inside: avoid; } body { background: #fff; } }
 </style>
 <div class="pf">
-<div class="page-head"><div><p class="eyebrow"><a href="<?= url('support') ?>">‹ <?= tt('nav.support') ?></a></p><h1>🧭 <?= tt('pf.title') ?></h1><p class="lede" style="margin-bottom:0;"><?= tt('pf.lede') ?></p></div>
+<div class="page-head"><div><p class="eyebrow"><a href="<?= url('support') ?>">‹ <?= tt('nav.support') ?></a></p><h1>🧭 <?= tt($P . '.title') ?></h1><p class="lede" style="margin-bottom:0;"><?= tt($P . '.lede') ?></p></div>
   <div class="btn-row"><button class="btn btn--ghost" type="button" data-print>🖨 <?= tt('pf.print') ?></button></div></div>
+<?php if ($isPo): $figSrc = '../assets/manual/po-flow.svg?v=' . (@filemtime(__DIR__ . '/../../assets/manual/po-flow.svg') ?: 1); ?>
+<div class="card" style="text-align:center;"><a href="<?= e($figSrc) ?>" target="_blank" rel="noopener"><img src="<?= e($figSrc) ?>" alt="<?= tt('pfo.fig') ?>" style="max-width:100%;height:auto;" loading="lazy"></a><p class="hint" style="margin:6px 0 0;"><?= tt('pfo.fig') ?></p></div>
+<?php endif; ?>
 <div class="card">
-  <div class="pf-legend"><span><i style="background:#1F3A5F;"></i><?= tt('pf.lg_step') ?></span><span><i style="background:#EEF6EF;border:1px solid #2E7D32;"></i><?= tt('pf.lg_qty') ?></span><span><i style="background:#FBF4DC;border:1px solid #C9A227;"></i><?= tt('pf.lg_money') ?></span>
+  <div class="pf-legend"><span><i style="background:#1F3A5F;"></i><?= tt('pf.lg_step') ?></span><span><i style="background:#EEF6EF;border:1px solid #2E7D32;"></i><?= tt($P . '.lg_qty') ?></span><span><i style="background:#FBF4DC;border:1px solid #C9A227;"></i><?= tt($P . '.lg_money') ?></span>
     <span><b class="pf-stk">＋ <?= tt('pf.stk_in') ?></b><b class="pf-stk res">◼ <?= tt('pf.stk_res') ?></b><b class="pf-stk out">− <?= tt('pf.stk_out') ?></b></span></div>
   <?php $n = 0; $first = true; foreach ($FLOW as $ph => $steps): ?>
     <?php if (!$first): ?><div class="pf-down"><div></div></div><?php endif; $first = false; ?>
-    <div class="pf-phase"><span><?= tt('pf.ph_' . $ph) ?></span></div>
-    <?php foreach ($steps as $i => [$k, $ico, $pg, $stk]): $n++; $q = t('pf.' . $k . '_q'); $m = t('pf.' . $k . '_m'); ?>
+    <div class="pf-phase"><span><?= tt($P . '.ph_' . $ph) ?></span></div>
+    <?php foreach ($steps as $i => [$k, $ico, $pg, $stk]): $n++; $q = t($P . '.' . $k . '_q'); $m = t($P . '.' . $k . '_m'); ?>
       <?php if ($i): ?><div class="pf-down"><div></div></div><?php endif; ?>
       <div class="pf-row">
-        <div class="pf-side pf-q<?= $q === '—' ? ' pf-none' : '' ?>"><b class="h"><?= tt('pf.h_qty') ?></b><?= e($q) ?><?php if ($stk): ?><br><?php foreach ($stk as $s): ?><b class="pf-stk <?= $s ?>"><?= $s === 'in' ? '＋' : ($s === 'out' ? '−' : '◼') ?> <?= tt('pf.stk_' . $s) ?></b><?php endforeach; endif; ?></div>
+        <div class="pf-side pf-q<?= $q === '—' ? ' pf-none' : '' ?>"><b class="h"><?= tt($P . '.h_qty') ?></b><?= e($q) ?><?php if ($stk): ?><br><?php foreach ($stk as $s): ?><b class="pf-stk <?= $s ?>"><?= $s === 'in' ? '＋' : ($s === 'out' ? '−' : '◼') ?> <?= tt('pf.stk_' . $s) ?></b><?php endforeach; endif; ?></div>
         <div class="pf-link <?= $q === '—' ? 'x' : 'q' ?>"></div>
-        <a class="pf-step" href="<?= url($pg) ?>" title="<?= tt('pf.open') ?>"><span class="n"><?= $n ?></span><span class="t"><?= $ico ?> <?= tt('pf.' . $k) ?></span><span class="w"><?= tt('pf.' . $k . '_w') ?></span></a>
+        <a class="pf-step" href="<?= url($pg) ?>" title="<?= tt('pf.open') ?>"><span class="n"><?= $n ?></span><span class="t"><?= $ico ?> <?= tt($P . '.' . $k) ?></span><span class="w"><?= tt($P . '.' . $k . '_w') ?></span></a>
         <div class="pf-link <?= $m === '—' ? 'x' : 'm' ?>"></div>
-        <div class="pf-side pf-m<?= $m === '—' ? ' pf-none' : '' ?>"><b class="h"><?= tt('pf.h_money') ?></b><?= e($m) ?></div>
+        <div class="pf-side pf-m<?= $m === '—' ? ' pf-none' : '' ?>"><b class="h"><?= tt($P . '.h_money') ?></b><?= e($m) ?></div>
       </div>
     <?php endforeach; ?>
   <?php endforeach; ?>
 </div>
+<?php if (!$isPo): ?>
 <div class="pf-notes">
   <div class="card"><h3 style="margin-top:0;">📦 <?= tt('pf.inv_title') ?></h3><ul style="margin:0;padding-left:18px;"><?php foreach (range(1, 6) as $i): ?><li><?= tt('pf.inv_' . $i) ?></li><?php endforeach; ?></ul></div>
-  <div class="card"><h3 style="margin-top:0;">🚚 <?= tt('pf.dn_title') ?></h3><ul style="margin:0;padding-left:18px;"><?php foreach (range(1, 5) as $i): ?><li><?= tt('pf.dn_' . $i) ?></li><?php endforeach; ?></ul></div>
+  <div class="card"><h3 style="margin-top:0;">🚚 <?= tt('pf.dn_title') ?></h3><ul style="margin:0;padding-left:18px;"><?php foreach (range(1, 7) as $i): ?><li><?= tt('pf.dn_' . $i) ?></li><?php endforeach; ?></ul></div>
 </div>
+<?php endif; ?>
+<p style="text-align:center;margin-top:14px;"><a class="btn btn--ghost" href="<?= url('process_flow', $isPo ? [] : ['flow' => 'po']) ?>">🧭 <?= tt($P . '.other') ?></a></p>
 <p class="hint" style="text-align:center;margin-top:12px;"><?= tt('pf.foot') ?></p>
 </div>
 <script nonce="<?= csp_nonce() ?>">document.querySelectorAll('[data-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });</script>

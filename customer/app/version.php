@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.315.2';
+const CP_VERSION = '1.315.3';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-373', 'version' => '1.315.3', 'date' => '2026-12-10', 'title' => 'Support: process flow from the purchase order to the delivery as its own page with the diagram; the offer to delivery flow enriched with order confirmation, transport, shipments and acceptance', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-372', 'version' => '1.315.2', 'date' => '2026-12-10', 'title' => 'Purchase orders: several shipments to the project by item and quantity from the order page; flow chart of the order up to the delivery status in the manuals', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-371', 'version' => '1.315.1', 'date' => '2026-12-10', 'title' => 'Inventory: the items of the cable categories are kept by lot automatically, existing and new; category tick', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-370', 'version' => '1.315.0', 'date' => '2026-12-10', 'title' => 'Inventory: items kept by lot (drums of cable) - lots with drum number and location per warehouse, chosen on every movement, goods receipt, delivery note and transfer; printed on the delivery note', 'db' => 'install/migrate_cp_r97_370_inventory_lots.sql', 'check' => 'r9c4'],

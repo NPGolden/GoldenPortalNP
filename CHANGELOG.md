@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.315.2** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.315.3** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.315.3 | GAS-CP-R97-373 | 2026-12-10 | Support: process flow from the purchase order to the delivery as its own page with the diagram; the offer to delivery flow enriched with order confirmation, transport, shipments and acceptance | — |
 | 1.315.2 | GAS-CP-R97-372 | 2026-12-10 | Purchase orders: several shipments to the project by item and quantity from the order page; flow chart of the order up to the delivery status in the manuals | — |
 | 1.315.1 | GAS-CP-R97-371 | 2026-12-10 | Inventory: the items of the cable categories are kept by lot automatically, existing and new; category tick | — |
 | 1.315.0 | GAS-CP-R97-370 | 2026-12-10 | Inventory: items kept by lot (drums of cable) - lots with drum number and location per warehouse, chosen on every movement, goods receipt, delivery note and transfer; printed on the delivery note | `install/migrate_cp_r97_370_inventory_lots.sql` |

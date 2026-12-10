@@ -6193,3 +6193,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data).** Part receipt to stock; shipment of one item in part quantity; shipment of two items; more than is in the warehouse refused; second receipt and the rest shipped; stock of the item at zero; three notes listed per line; page without warnings; order without receipt shows no card.
 
 **Not done.** Goods received straight to the project still leave on one note. An issued note cannot be divided afterwards (cancel and issue again). Lot-kept items with several lots are issued from the delivery note form. Not tried on live orders.
+
+## §651 Support: process flow purchase order to delivery; offer to delivery enriched (GAS-CP-R97-373, v1.315.3)
+
+**Asked.** The purchase order diagram as a separate diagram in Support, as was done for the offer to delivery; and the offer to delivery process flow enriched in detail with the deliveries and the purchase orders.
+
+**Code.** `views/process_flow.php` serves two flows: the existing one and `?p=process_flow&flow=po` (texts `pfo.*`): figure `assets/manual/po-flow.svg`, then eleven steps in five phases (order, transport, receipt, shipments, delivery) in the same three-column form; the right column carries the status instead of money. The offer flow gains the steps `poconf`, `trans`, `ship`, `accept`; `pf.receipt_q`, `pf.dn_1`, `pf.dn_2` rewritten, `pf.dn_6`, `pf.dn_7` added. `views/support.php`: second card. Each page links to the other. Texts in six languages. No database step.
+
+**Tests (bench).** Both pages and Support render without warnings and without a missing text, for management and for an employee account; Georgian 100 %.
+
+**Not done.** The diagram itself is in English only. The steps describe the process; they do not read live data.
