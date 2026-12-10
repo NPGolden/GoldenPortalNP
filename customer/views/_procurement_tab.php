@@ -50,3 +50,18 @@ $S = prq_sub_summary($id);
   </tbody></table>
 </div>
 <?php endif; ?>
+<?php if (function_exists('dn_has') && dn_has() && function_exists('dn_can') && dn_can()): $dnRows = dn_list(['sub_or_project' => [$id, $pid], 'limit' => 1000]); $dnPer = 25; $dnPg = max(1, (int)($_GET['dnp'] ?? 1)); $dnTot = count($dnRows); $dnOpen = count(array_filter($dnRows, fn($d) => $d['status'] === 'issued' && function_exists('dns_state') && dns_state($d) === 'ready')); /* R97-374: the delivery notes of the sub-project with their status */ ?>
+<div class="card" id="dnotes">
+  <div class="page-head" style="margin-bottom:6px;"><div><h2 style="margin:0;">🚚 <?= tt('dn.title') ?> <span class="hint" style="font-weight:400;">(<?= $dnTot ?>)</span></h2><p class="hint"><?= e(t('dn.tab_lede', ['n' => $dnOpen])) ?></p></div>
+    <div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= url('delivery_notes', ['project_id' => $pid]) ?>"><?= tt('dn.tab_all') ?></a></div></div>
+  <?php if (!$dnRows): ?><p class="hint"><?= tt('dn.none') ?></p><?php else: ?>
+  <div class="table-scroll"><table class="tbl tbl--wrap"><thead><tr><th><?= tt('dn.no') ?></th><th><?= tt('th.date') ?></th><th><?= tt('dn.kind') ?></th><th><?= tt('dn.recipient') ?></th><th><?= tt('po.ref') ?></th><th class="num"><?= tt('prq.lines') ?></th><th><?= tt('prq.status') ?></th></tr></thead><tbody>
+  <?php foreach (array_slice($dnRows, ($dnPg - 1) * $dnPer, $dnPer) as $d): ?><tr class="<?= $d['status'] === 'cancelled' ? 'is-retired' : '' ?>"><td><a href="<?= url('delivery_note', ['id' => (int)$d['id']]) ?>" class="mono"><b><?= e($d['dn_no']) ?></b></a><?= $d['po_no'] ? '<br><small class="hint">' . e((string)$d['po_no']) . '</small>' : '' ?></td><td class="date"><?= e(fmt_date($d['issued_at'])) ?></td><td><?= dn_kind_icon($d['kind']) ?> <?= e(t('dn.k_' . $d['kind'])) ?></td>
+    <td><?= $d['sub_code'] ? e((string)$d['sub_code']) : '<span class="hint">' . tt('dn.tab_whole') . '</span>' ?><?= $d['company'] ? ' · ' . e((string)$d['company']) : '' ?><?= $d['vessel'] ? ' <span class="hint">· ' . e((string)$d['vessel']) . '</span>' : '' ?><?= !empty($d['attention']) ? '<br><span class="hint">' . e((string)$d['attention']) . '</span>' : '' ?></td>
+    <td class="hint"><?= e((string)($d['ref_no'] ?? '')) ?><?= $d['carrier'] ? ' · ' . e((string)$d['carrier']) : '' ?><?= !empty($d['vehicle_plate']) ? ' · ' . e((string)$d['vehicle_plate']) : '' ?></td><td class="num"><?= (int)$d['n_lines'] ?></td>
+    <td><?= dn_pill($d['status']) ?> <?= $d['status'] === 'issued' && function_exists('dns_pill') ? dns_pill($d) : '' ?> <?= dn_delivery_pill($d) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <?= pager_html('subproject', $dnPg, $dnTot, $dnPer, ['id' => $id, 'tab' => 'procurement'], 'dnp') ?>
+  <?php endif; ?>
+</div>
+<?php endif; ?>

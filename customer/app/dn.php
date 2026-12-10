@@ -44,6 +44,9 @@ function dn_is_for(array $d, int $uid): bool { return $uid > 0 && ((int)($d['to_
 function dn_waits(array $d): bool { return $d['status'] === 'issued' && in_array((string)($d['delivery'] ?? 'open'), $d['kind'] === 'transfer' ? ['transit', 'disputed'] : ['open', 'sent', 'disputed'], true); }
 function dn_lines(int $id): array { $L = all('SELECT l.*, i.code AS item_code, i.maker, i.factory_code FROM inv_dn_lines l LEFT JOIN inv_items i ON i.id = l.item_id WHERE l.dn_id = ? ORDER BY l.seq, l.id', [$id]);
     $lots = function_exists('lot_of_moves') ? lot_of_moves(array_column($L, 'move_id')) : []; foreach ($L as &$l) $l['lots'] = $l['move_id'] ? ($lots[(int)$l['move_id']] ?? '') : ''; unset($l); return $L; }   // R97-370: the lots that left with the line
+/** R97-374: the projects and the vessels that have delivery notes — for the filters of the register. */
+function dn_filter_projects(): array { try { return dn_has() ? all('SELECT p.id, p.project_code, p.name FROM projects p WHERE p.id IN (SELECT DISTINCT project_id FROM inv_delivery_notes WHERE project_id IS NOT NULL) ORDER BY p.project_code DESC LIMIT 1500') : []; } catch (Throwable $e) { return []; } }
+function dn_filter_vessels(): array { try { return dn_has() ? all('SELECT v.id, v.name FROM vessels v WHERE v.id IN (SELECT DISTINCT vessel_id FROM inv_delivery_notes WHERE vessel_id IS NOT NULL) OR v.id IN (SELECT DISTINCT p.vessel_id FROM inv_delivery_notes d JOIN projects p ON p.id = d.project_id WHERE p.vessel_id IS NOT NULL) ORDER BY v.name LIMIT 1500') : []; } catch (Throwable $e) { return []; } }
 function dn_list(array $f = []): array {
     if (!dn_has()) return []; $w = ['1=1']; $a = [];
     if (!empty($f['kind']) && (in_array($f['kind'], DN_KINDS, true) || $f['kind'] === 'back' || $f['kind'] === 'test')) { $w[] = 'd.kind = ?'; $a[] = $f['kind']; }
@@ -52,6 +55,8 @@ function dn_list(array $f = []): array {
     if (!empty($f['delivery']) && in_array($f['delivery'], DN_DELIVERY, true) && dn_x_has()) { $w[] = "d.delivery = ? AND d.status = 'issued'"; $a[] = $f['delivery']; }
     if (!empty($f['project_id'])) { $w[] = 'd.project_id = ?'; $a[] = (int)$f['project_id']; }
     if (!empty($f['subproject_id'])) { $w[] = 'd.subproject_id = ?'; $a[] = (int)$f['subproject_id']; }
+    if (!empty($f['vessel_id'])) { $w[] = '(d.vessel_id = ? OR p.vessel_id = ?)'; $a[] = (int)$f['vessel_id']; $a[] = (int)$f['vessel_id']; }   // R97-374: the vessel of the note or of its project
+    if (!empty($f['sub_or_project']) && is_array($f['sub_or_project'])) { $w[] = '(d.subproject_id = ? OR (d.project_id = ? AND d.subproject_id IS NULL))'; $a[] = (int)$f['sub_or_project'][0]; $a[] = (int)$f['sub_or_project'][1]; }   // the notes of a sub-project and those issued for its project as a whole
     if (!empty($f['company_id'])) { $w[] = 'd.company_id = ?'; $a[] = (int)$f['company_id']; }
     if (!empty($f['item_id'])) { $w[] = 'EXISTS (SELECT 1 FROM inv_dn_lines l WHERE l.dn_id = d.id AND l.item_id = ?)'; $a[] = (int)$f['item_id']; }
     if (!empty($f['q'])) { $l = '%' . $f['q'] . '%'; $w[] = '(d.dn_no LIKE ? OR d.ref_no LIKE ? OR p.project_code LIKE ? OR p.name LIKE ? OR co.name LIKE ? OR v.name LIKE ? OR EXISTS (SELECT 1 FROM inv_dn_lines l LEFT JOIN inv_items i ON i.id = l.item_id WHERE l.dn_id = d.id AND (l.description LIKE ? OR i.code LIKE ?)))'; array_push($a, $l, $l, $l, $l, $l, $l, $l, $l); }

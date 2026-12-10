@@ -4,8 +4,8 @@
 require __DIR__ . '/_layout.php';
 $u = require_staff();
 if (!function_exists('dn_can') || !dn_can()) { http_response_code(403); layout_head(t('dn.title'), 'inventory'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
-$wh = dn_wh(); $f = ['kind' => (string)($_GET['kind'] ?? ''), 'status' => (string)($_GET['status'] ?? ''), 'q' => trim((string)($_GET['q'] ?? '')), 'project_id' => (int)($_GET['project_id'] ?? 0), 'company_id' => (int)($_GET['company_id'] ?? 0), 'delivery' => (string)($_GET['delivery'] ?? ''), 'ship' => (string)($_GET['ship'] ?? '')]; $x = dn_x_has();
-$rows = dn_list($f); $new = $wh && !empty($_GET['new']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
+$wh = dn_wh(); $f = ['kind' => (string)($_GET['kind'] ?? ''), 'status' => (string)($_GET['status'] ?? ''), 'q' => trim((string)($_GET['q'] ?? '')), 'project_id' => (int)($_GET['project_id'] ?? 0), 'company_id' => (int)($_GET['company_id'] ?? 0), 'delivery' => (string)($_GET['delivery'] ?? ''), 'ship' => (string)($_GET['ship'] ?? ''), 'vessel_id' => (int)($_GET['vessel_id'] ?? 0)]; $x = dn_x_has();
+$rows = dn_list($f + ['limit' => 2000]); $dnPer = 50; $dnPg = max(1, (int)($_GET['pg'] ?? 1)); $dnTot = count($rows);   /* R97-374: by page */ $new = $wh && !empty($_GET['new']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 $whs = stk_warehouses(); $projects = $new ? all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') ORDER BY project_code DESC LIMIT 400") : [];
 $subs = $new ? all("SELECT sp.id, sp.project_id, sp.code, sp.name FROM subprojects sp WHERE sp.status IN ('active','quoted','onhold') ORDER BY sp.sort_order, sp.code LIMIT 1500") : [];
 $orgs = $new && function_exists('co_all') ? co_all() : []; $vessels = $new ? all('SELECT id, name FROM vessels WHERE is_active = 1 AND merged_into IS NULL ORDER BY name LIMIT 600') : [];
@@ -78,8 +78,10 @@ layout_head(t('dn.title'), 'inventory');
   </script>
 </div>
 <?php else: ?>
-<form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1.6fr 1fr 1fr<?= $x ? ' 1fr' : '' ?> auto;"><input type="hidden" name="p" value="delivery_notes">
+<form method="get" action="index.php" class="fltbar" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));"><input type="hidden" name="p" value="delivery_notes">
   <div class="field"><label><?= tt('pr.search') ?></label><input name="q" value="<?= e($f['q']) ?>" placeholder="<?= tt('dn.search_ph') ?>"></div>
+  <div class="field"><label><?= tt('prq.project') ?></label><select name="project_id"><option value=""><?= tt('flt.any') ?></option><?php foreach (dn_filter_projects() as $fp): ?><option value="<?= (int)$fp['id'] ?>"<?= $sel($fp['id'], $f['project_id']) ?>><?= e(trim((string)$fp['project_code'] . ' · ' . (string)$fp['name'], ' ·')) ?></option><?php endforeach; ?></select></div>
+  <div class="field"><label><?= tt('th.vessel') ?></label><select name="vessel_id"><option value=""><?= tt('flt.any') ?></option><?php foreach (dn_filter_vessels() as $fv): ?><option value="<?= (int)$fv['id'] ?>"<?= $sel($fv['id'], $f['vessel_id']) ?>><?= e((string)$fv['name']) ?></option><?php endforeach; ?></select></div>
   <div class="field"><label><?= tt('dn.kind') ?></label><select name="kind" data-nosearch><option value=""><?= tt('flt.any') ?></option><?php foreach (dn_kinds() as $k): ?><option value="<?= $k ?>"<?= $sel($k, $f['kind']) ?>><?= e(t('dn.k_' . $k)) ?></option><?php endforeach; ?><?php if (function_exists('dn_ret_has') && dn_ret_has()): ?><option value="back"<?= $sel('back', $f['kind'] ?? '') ?>><?= dn_kind_icon('back') ?> <?= tt('dn.k_back') ?></option><?php endif; ?></select></div>
   <div class="field"><label><?= tt('prq.status') ?></label><select name="status" data-nosearch><option value=""><?= tt('flt.any') ?></option><option value="issued"<?= $sel('issued', $f['status']) ?>><?= tt('dn.s_issued') ?></option><option value="cancelled"<?= $sel('cancelled', $f['status']) ?>><?= tt('dn.s_cancelled') ?></option></select></div>
   <?php if (function_exists('dns_has') && dns_has()): /* R97-364 */ ?><div class="field"><label><?= tt('dns.title') ?></label><select name="ship" data-nosearch><option value=""><?= tt('flt.any') ?></option><option value="ready"<?= $sel('ready', $f['ship']) ?>><?= tt('dns.ready') ?></option><option value="shipped"<?= $sel('shipped', $f['ship']) ?>><?= tt('dns.shipped') ?></option></select></div><?php endif; ?>
@@ -94,13 +96,13 @@ layout_head(t('dn.title'), 'inventory');
 </details>
 <?php endif; ?>
 <div class="card">
-  <h2><?= tt('dn.register') ?> <span class="count"><?= count($rows) ?></span></h2>
+  <h2><?= tt('dn.register') ?> <span class="count"><?= $dnTot ?></span></h2>
   <?php if (!$rows): ?><p class="hint"><?= tt('dn.none') ?></p><?php else: ?>
   <div class="table-scroll"><table class="tbl tbl--wrap"><thead><tr><th><?= tt('dn.no') ?></th><th><?= tt('th.date') ?></th><th><?= tt('dn.kind') ?></th><th><?= tt('dn.recipient') ?></th><th><?= tt('po.ref') ?></th><th class="num"><?= tt('prq.lines') ?></th><th><?= tt('th.by') ?></th><th><?= tt('prq.status') ?></th></tr></thead><tbody>
-    <?php foreach ($rows as $d): ?><tr class="<?= $d['status'] === 'cancelled' ? 'is-retired' : '' ?>"><td><a href="<?= url('delivery_note', ['id' => (int)$d['id']]) ?>" class="mono"><b><?= e($d['dn_no']) ?></b></a><?= $d['receipt_no'] ? '<br><small class="hint">' . e($d['receipt_no']) . ($d['po_no'] ? ' · ' . e($d['po_no']) : '') . '</small>' : '' ?></td><td class="date"><?= e(fmt_date($d['issued_at'])) ?></td><td><?= dn_kind_icon($d['kind']) ?> <?= e(t('dn.k_' . $d['kind'])) ?></td>
+    <?php foreach (array_slice($rows, ($dnPg - 1) * $dnPer, $dnPer) as $d): ?><tr class="<?= $d['status'] === 'cancelled' ? 'is-retired' : '' ?>"><td><a href="<?= url('delivery_note', ['id' => (int)$d['id']]) ?>" class="mono"><b><?= e($d['dn_no']) ?></b></a><?= $d['receipt_no'] ? '<br><small class="hint">' . e($d['receipt_no']) . ($d['po_no'] ? ' · ' . e($d['po_no']) : '') . '</small>' : '' ?></td><td class="date"><?= e(fmt_date($d['issued_at'])) ?></td><td><?= dn_kind_icon($d['kind']) ?> <?= e(t('dn.k_' . $d['kind'])) ?></td>
       <td><?= $d['kind'] === 'transfer' ? '<b>' . e((string)($d['wh_code'] ?? '') . ' → ' . (string)($d['to_wh_code'] ?? '')) . '</b> <span class="hint" style="display:inline;">' . e((string)($d['to_warehouse'] ?? '')) . '</span><br>' : '' ?><?= $d['kind'] === 'test' && !empty($d['to_user_name']) ? '🧪 <b>' . e((string)$d['to_user_name']) . '</b><br>' : '' ?><?= $d['project_code'] ? pr_link((int)$d['project_id'], $d['project_code'], $d['project_name']) . ($d['sub_code'] ? ' <span class="hint">› ' . e($d['sub_code']) . '</span>' : '') : '' ?><?= $d['company'] ? ($d['project_code'] ? '<br>' : '') . e($d['company']) : '' ?><?= $d['vessel'] ? ' <span class="hint">· ' . e($d['vessel']) . '</span>' : '' ?></td>
       <td class="hint"><?= e($d['ref_no'] ?? '') ?><?= $d['carrier'] ? ' · ' . e($d['carrier']) : '' ?></td><td class="num"><?= (int)$d['n_lines'] ?></td><td class="hint"><?= e($d['user_name'] ?? '') ?></td><td><?= dn_pill($d['status']) ?> <?= function_exists('dns_pill') && dns_state($d) === 'ready' ? dns_pill($d) : '' ?> <?= dn_delivery_pill($d) ?></td></tr><?php endforeach; ?>
-  </tbody></table></div><?php endif; ?>
+  </tbody></table></div><?= pager_html('delivery_notes', $dnPg, $dnTot, $dnPer, array_filter($f), 'pg') ?><?php endif; ?>
 </div>
 <?php endif; ?>
 <?php layout_foot(); ?>

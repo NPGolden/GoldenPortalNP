@@ -6203,3 +6203,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Both pages and Support render without warnings and without a missing text, for management and for an employee account; Georgian 100 %.
 
 **Not done.** The diagram itself is in English only. The steps describe the process; they do not read live data.
+
+## §652 Delivery notes: project and vessel filters; notes on the sub-project (GAS-CP-R97-374, v1.315.4)
+
+**Asked.** To search delivery notes also by projects and vessels; and to have in the projects, in the procurement, the delivery notes and their status.
+
+**Code.** `app/dn.php`: `dn_list()` takes `vessel_id` (vessel of the note or of its project) and `sub_or_project` (notes of a sub-project plus those of its project without sub-project); `dn_filter_projects()`, `dn_filter_vessels()` (only those with notes). `views/delivery_notes.php`: filters Project and Vessel, register by page (50), filters kept over pages. `views/_procurement_tab.php`: card «Delivery notes» with state pills, by page (25), link to the register of the project. Texts `dn.tab_*` in six languages. No database step.
+
+**Tests (bench, invented data).** Filter by project, by vessel (also through the project of the note), unknown vessel empty; register pages; new note form still opens; sub-project tab lists its notes and the project-wide ones with the count of ready notes; pages without warnings for management and a project manager.
+
+**Not done.** The main project page has no delivery note list of its own; the project dashboard does not count them. Free-text search already matched project code, project name and vessel name.
