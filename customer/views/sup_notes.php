@@ -7,11 +7,13 @@
 require __DIR__ . '/_layout.php';
 $u = require_staff();
 if (!function_exists('supn_can') || !supn_can()) { http_response_code(403); layout_head(t('supn.nav'), 'sup_notes'); echo '<div class="card"><div class="empty">' . tt('err.noaccess') . '</div></div>'; layout_foot(); return; }
+if (function_exists('su_touch') && !su_touch('supn')) { layout_head(t('supn.nav'), 'sup_notes'); su_gate('supn'); layout_foot(); return; }   // R97-383: nothing of the notes without the authenticator code
 if (($_GET['format'] ?? '') === 'template') { supn_template(); exit; }
 $id = (int)($_GET['id'] ?? 0); $new = !empty($_GET['new']); $imp = !empty($_GET['import']);
 $r = $id ? supn_load($id) : null;
 if ($id && !$r) { http_response_code(404); layout_head(t('supn.nav'), 'sup_notes'); echo '<h1>' . tt('err.notfound') . '</h1><p><a href="' . url('sup_notes') . '">' . tt('supn.nav') . '</a></p>'; layout_foot(); return; }
 layout_head($r ? $r['name'] . ' · ' . t('supn.nav') : t('supn.nav'), 'sup_notes');
+if (function_exists('su_bar')) echo su_bar('supn');
 $stamp = fn(array $x) => $x['updated_at'] ? e(fmt_datetime((string)$x['updated_at'])) . ' · ' . e((string)$x['updated_name']) : '—';
 
 if ($r || $new): $v = $r ?? ['id' => 0, 'code' => '', 'name' => '', 'vat_no' => '', 'address' => '', 'postal_code' => '', 'notes' => '', 'company_id' => null]; ?>

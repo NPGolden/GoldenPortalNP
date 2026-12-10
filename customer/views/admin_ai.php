@@ -9,6 +9,7 @@ $m = fn(float $v) => number_format($v, 2, ',', '.');
 layout_head(t('ai.settings'), 'admin_ai');
 ?>
 <?php settings_tabs('admin_ai'); ?>
+<?php if (function_exists('su_gate')) { if (!su_gate('ai')) { layout_foot(); return; } echo su_bar('ai'); }   /* R97-383 */ ?>
 <h2 class="settings-h">✨ <?= tt('ai.settings') ?></h2>
 <p class="lede"><?= tt('ai.settings_lede') ?></p>
 <div class="kpi kpi--4" style="margin-bottom:14px;">

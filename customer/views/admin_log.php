@@ -10,7 +10,7 @@ $u = require_cp_admin();
 
 $q       = trim((string)($_GET['q'] ?? ''));
 $outcome = (string)($_GET['outcome'] ?? '');
-$outs    = ['success', 'failed', 'locked', 'disabled', 'logout', 'twofa_failed', 'twofa_enrolled', 'expired', 'device', 'revoked', 'closed', 'pw_changed', 'pw_reset', 'passkey', 'passkey_failed', 'passkey_added', 'passkey_removed'];   // R49-001
+$outs    = ['success', 'failed', 'locked', 'disabled', 'logout', 'twofa_failed', 'twofa_enrolled', 'expired', 'device', 'revoked', 'closed', 'pw_changed', 'pw_reset', 'passkey', 'passkey_failed', 'passkey_added', 'passkey_removed', 'stepup', 'stepup_failed'];   // R49-001
 if (!in_array($outcome, $outs, true)) $outcome = '';
 $llSrc = function_exists('ll_src_has') && ll_src_has(); $srcs = ['web', 'engineer', 'pm', 'hr', 'employee', 'customer']; $src = (string)($_GET['src'] ?? ''); if (!$llSrc || !in_array($src, array_merge($srcs, ['apps']), true)) $src = '';   // R97-254: where the sign-in came from
 $srcName = fn(?string $s) => $s === null || $s === '' ? t('ll.src_web') : t('ll.src_' . (in_array($s, $srcs, true) ? $s : 'web'));
@@ -51,7 +51,7 @@ $day = one("SELECT SUM(outcome IN ('success','passkey')) AS ok, SUM(outcome IN (
                    COUNT(DISTINCT CASE WHEN outcome IN ('success','passkey') THEN user_id END) AS people
             FROM login_log WHERE created_at >= NOW() - INTERVAL 1 DAY") ?: ['ok' => 0, 'bad' => 0, 'people' => 0];
 
-$tone = ['passkey' => 'green', 'passkey_failed' => 'bad', 'success' => 'green', 'failed' => 'bad', 'locked' => 'bad', 'disabled' => 'gold', 'logout' => 'mute', 'twofa_failed' => 'bad', 'twofa_enrolled' => 'green'];
+$tone = ['stepup' => 'green', 'stepup_failed' => 'bad', 'passkey' => 'green', 'passkey_failed' => 'bad', 'success' => 'green', 'failed' => 'bad', 'locked' => 'bad', 'disabled' => 'gold', 'logout' => 'mute', 'twofa_failed' => 'bad', 'twofa_enrolled' => 'green'];
 $sel  = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 /** Short browser label from the user agent. */
 $browser = function (?string $ua): string {

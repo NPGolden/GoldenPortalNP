@@ -6309,3 +6309,16 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 
 **Not done.** No calculation, payslips, bank file or declaration files (stages 2 to 4). The four payroll fields are not on the employee card form; they are edited in Payroll › Payroll record. The apps do not show Payroll. The texts are written in English and Greek; Italian, Bulgarian, Ukrainian and Georgian show the English text until they are translated (key counts equal in all six files).
 
+## §661 Pages that hold secrets: authenticator code and automatic lock (GAS-CP-R97-383, v1.319.0)
+
+**Asked.** The same code and automatic lock as on ERGANI › Connection for the other pages that hold secrets.
+
+**Scope.** Settings › Assistant (`admin_ai`), Settings › Website (`admin_website`, with the mail test and the send switch), Suppliers – Notes (`sup_notes`, whole section), ERGANI › Connection (moved to the shared module). Mail passwords and the Graph secret are not on any page (server configuration only). Payroll and the HR card were not changed in this release.
+
+**Database.** `install/migrate_cp_r97_383_stepup_log.sql`: `login_log.outcome` gains `stepup`, `stepup_failed`. Key `r9c8`.
+
+**Code.** New `app/stepup.php`: `SU_IDLE` 120, `SU_MAX` 1800, `SU_TRIES` 5, `SU_WAIT` 900; `su_areas()` (page, arguments, right, guarded actions, name); `su_open()`, `su_touch()`, `su_lock()`, `su_unlock()` (session `su[area]` = until, seen, uid; settings `su_fail_<id>`, `su_used_<id>_<area>`), `su_guard_action()`, `su_handle_action()` (`su_unlock`, `su_lock`, `su_touch` 204 / 423), `su_gate()` (locked card), `su_bar()` (time left, Lock now, script with nonce). `index.php`: module loaded; `su_handle_action` and `su_guard_action` run first in the dispatch, before the scope checks. Views `admin_ai.php`, `admin_website.php`, `sup_notes.php`, `ergani.php` call the gate; `app/erg.php` lost its own lock; texts `stp.*`, `ll.o_stepup*`; `admin_log.php` lists the two outcomes.
+
+**Tests (bench, invented accounts and secret).** For each of the four pages: account without two-step verification → closed with the link to My account; locked → no form, key field, address or note in the page; 121 s idle → locked; right code → page with the bar; every guarded action refused while locked and passed when open. Suppliers Notes: empty workbook and import also closed. An account without the right cannot open a page with a right code. An opening of one page does not open another. Activity call: 204 open, 423 locked. Sign-in history rows written. Database step twice.
+
+**Proposal.** Payroll pages and the personal data of the HR card as further areas; a shorter list of people with the Purchasing right for Suppliers – Notes.

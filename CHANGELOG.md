@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.318.0** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.319.0** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.319.0 | GAS-CP-R97-383 | 2026-12-10 | Pages that hold secrets open only with the authenticator code and lock by themselves after 2 minutes without activity: Settings Assistant, Settings Website and mail, Suppliers Notes, ERGANI Connection; openings and wrong codes in the sign-in history | `install/migrate_cp_r97_383_stepup_log.sql` |
 | 1.318.0 | GAS-CP-R97-382 | 2026-12-10 | Payroll, stage 1: page Accounting, Payroll — periods with the sheet of changes (presence, leaves, overtime to be paid, hirings, leavers) locked by HR, checked by the internal accountant and taken over by the external accountant; payroll record per person; pick lists with the import of the code guide of the social security fund, confirmed by the external accountant; staff role External Accountant limited to Payroll; nothing calculated or sent to a State system | `install/migrate_cp_r97_382_payroll_stage1.sql` |
 | 1.317.2 | GAS-CP-R97-381 | 2026-12-10 | ERGANI console: the tab Connection opens only with the authenticator code of two-step verification, for viewing and for changing; locks by itself after 2 minutes without activity; pause after five wrong codes | — |
 | 1.317.1 | GAS-CP-R97-380 | 2026-12-10 | ERGANI console: a refusal by the gateway in front of ERGANI (web page with 403) is recognised and explained instead of showing page code; calls carry a client name | — |

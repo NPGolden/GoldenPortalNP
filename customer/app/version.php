@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.318.0';
+const CP_VERSION = '1.319.0';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-383', 'version' => '1.319.0', 'date' => '2026-12-10', 'title' => 'Pages that hold secrets open only with the authenticator code and lock by themselves after 2 minutes without activity: Settings Assistant, Settings Website and mail, Suppliers Notes, ERGANI Connection; openings and wrong codes in the sign-in history', 'db' => 'install/migrate_cp_r97_383_stepup_log.sql', 'check' => 'r9c8'],
         ['ref' => 'GAS-CP-R97-382', 'version' => '1.318.0', 'date' => '2026-12-10', 'title' => 'Payroll, stage 1: page Accounting, Payroll — periods with the sheet of changes (presence, leaves, overtime to be paid, hirings, leavers) locked by HR, checked by the internal accountant and taken over by the external accountant; payroll record per person; pick lists with the import of the code guide of the social security fund, confirmed by the external accountant; staff role External Accountant limited to Payroll; nothing calculated or sent to a State system', 'db' => 'install/migrate_cp_r97_382_payroll_stage1.sql', 'check' => 'r9c7'],
         ['ref' => 'GAS-CP-R97-381', 'version' => '1.317.2', 'date' => '2026-12-10', 'title' => 'ERGANI console: the tab Connection opens only with the authenticator code of two-step verification, for viewing and for changing; locks by itself after 2 minutes without activity; pause after five wrong codes', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-380', 'version' => '1.317.1', 'date' => '2026-12-10', 'title' => 'ERGANI console: a refusal by the gateway in front of ERGANI (web page with 403) is recognised and explained instead of showing page code; calls carry a client name', 'db' => null, 'check' => null],
@@ -885,6 +886,7 @@ function cp_migration_state(): array {
         'r9c5' => $has("SHOW INDEX FROM inv_dn_lines WHERE Key_name = 'ix_dnl_po_line'"),   // R97-377
         'r9c6' => $has("SHOW TABLES LIKE 'erg_events'"),   // R97-379
         'r9c7' => $has("SHOW TABLES LIKE 'pyr_lists'") && $has("SHOW COLUMNS FROM hr_people LIKE 'pay_run'"),   // R97-382
+        'r9c8' => $has("SHOW COLUMNS FROM login_log WHERE Field = 'outcome' AND Type LIKE '%stepup%'"),   // R97-383
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

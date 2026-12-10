@@ -103,34 +103,9 @@ layout_head(t('erg.title'), 'ergani');
   <div class="btn-row" style="margin-top:10px;"><button class="btn" type="submit"><?= tt('erg.b_save') ?></button></div></form>
 </div>
 
-<?php elseif ($tab === 'conn' && !erg_touch()): ?>
-<div class="card" style="border-left:4px solid var(--gold, #C9A227);max-width:640px;">
-  <h2 style="margin-top:0;">🔒 <?= tt('erg.lock_title') ?></h2>
-  <?php if (!erg_2fa_has()): ?>
-  <p><?= tt('erg.lock_need2fa') ?></p><p><a class="btn" href="<?= url('account') ?>"><?= tt('erg.lock_goto') ?></a></p>
-  <?php else: ?>
-  <p class="hint"><?= tt('erg.lock_hint2', ['i' => intdiv(ERG_LOCK_IDLE, 60)]) ?></p>
-  <form method="post" action="<?= url('ergani', ['tab' => 'conn']) ?>" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="erg_unlock">
-    <div class="field" style="max-width:220px;"><label for="erg-totp"><?= tt('erg.lock_code') ?></label><input id="erg-totp" type="text" name="totp" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div>
-    <div class="btn-row" style="margin-top:10px;"><button class="btn" type="submit"><?= tt('erg.lock_btn') ?></button></div></form>
-  <?php endif; ?>
-</div>
+<?php elseif ($tab === 'conn' && !su_gate('erg')): /* locked: the card with the code field was printed */ ?>
 <?php elseif ($tab === 'conn'): $hasCred = erg_set('user_enc') !== '' && erg_set('pass_enc') !== ''; $lt = json_decode(erg_set('test'), true); ?>
-<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px;"><span>🔓 <?= tt('erg.lock_idle', ['i' => intdiv(ERG_LOCK_IDLE, 60)]) ?> <strong id="erg-left" aria-live="off"></strong></span>
-  <form method="post" action="<?= url('ergani', ['tab' => 'conn']) ?>" class="inline" id="erg-lock-form"><?= csrf_field() ?><input type="hidden" name="action" value="erg_lock"><button class="btn btn--ghost btn--sm" type="submit"><?= tt('erg.lock_now') ?></button></form></div>
-<script nonce="<?= csp_nonce() ?>">
-(function () {   /* R97-381: the tab locks by itself after two minutes without mouse or keyboard */
-  var idle = <?= (int) ERG_LOCK_IDLE ?>, last = Date.now(), told = Date.now(), done = false, left = document.getElementById('erg-left'), f = document.getElementById('erg-lock-form');
-  function lock() { if (done) return; done = true; f.submit(); }
-  function seen() { last = Date.now(); }
-  ['mousemove', 'mousedown', 'keydown', 'input', 'scroll', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, seen, { passive: true }); });
-  function tell() { told = Date.now(); var d = new FormData(); d.append('_csrf', f.querySelector('[name=_csrf]').value); d.append('action', 'erg_touch');
-    fetch(f.getAttribute('action'), { method: 'POST', body: d, credentials: 'same-origin' }).then(function (r) { if (r.status === 423) { done = true; location.reload(); } }).catch(function () {}); }
-  setInterval(function () { if (done) return; var s = idle - Math.floor((Date.now() - last) / 1000); if (s <= 0) { lock(); return; }
-    left.textContent = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); if (last > told && Date.now() - told > 20000) tell(); }, 1000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - last >= idle * 1000) lock(); });
-})();
-</script>
+<?= su_bar('erg') ?>
 <div class="card" style="border-left:4px solid var(--<?= $miss ? 'gold, #C9A227' : 'green, #2E7D32' ?>);">
   <h2 style="margin-top:0;"><?= tt('erg.cn_state') ?></h2>
   <ul style="margin:0 0 6px 18px;">

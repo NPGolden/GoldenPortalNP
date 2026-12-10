@@ -211,28 +211,7 @@ function erg_card(array $f, int $page, int $per): array {
 }
 function erg_day_events(int $uid, string $day): array { return all('SELECT v.*, e.source, e.late_sync, e.flags, e.status AS entry_status FROM erg_events v JOIN io_entries e ON e.id = v.entry_id WHERE v.user_id = ? AND (v.ref_day = ? OR e.local_day = ?) ORDER BY v.at_local', [$uid, $day, $day]); }
 
-/* ------------------------------------------------------------------ the tab Connection is locked behind the authenticator code (R97-381) */
-const ERG_LOCK_IDLE = 120;    // the tab locks by itself after this long without activity
-const ERG_LOCK_SECS = 1800;   // and in any case this long after the code
-const ERG_LOCK_TRIES = 5;     // wrong codes before a pause
-const ERG_LOCK_WAIT = 900;    // the pause, in seconds
-function erg_2fa_has(): bool { $u = current_user(); return !empty($u['totp_enabled']) && !empty($u['totp_secret']); }
-function erg_unlocked(): bool { $u = current_user(); return erg_2fa_has() && (int)($_SESSION['erg_ok_until'] ?? 0) > time() && time() - (int)($_SESSION['erg_ok_seen'] ?? 0) <= ERG_LOCK_IDLE && (int)($_SESSION['erg_ok_uid'] ?? 0) === (int)($u['id'] ?? 0); }
-function erg_lock(): void { unset($_SESSION['erg_ok_until'], $_SESSION['erg_ok_uid'], $_SESSION['erg_ok_seen']); }
-/** Activity on the open tab moves the two minutes on. False when the tab is locked. */
-function erg_touch(): bool { if (!erg_unlocked()) { erg_lock(); return false; } $_SESSION['erg_ok_seen'] = time(); return true; }
-function erg_unlock_from_post(): void {
-    $u = require_erg(); $uid = (int)$u['id'];
-    if (!erg_2fa_has()) throw new RuntimeException(t('erg.lock_need2fa'));
-    [$n, $at] = array_map('intval', explode('|', erg_set('fail_' . $uid, '0|0')) + [0, 0]);
-    if ($n >= ERG_LOCK_TRIES && time() - $at < ERG_LOCK_WAIT) throw new RuntimeException(t('erg.lock_wait', ['m' => (int) ceil((ERG_LOCK_WAIT - (time() - $at)) / 60)]));
-    if ($n >= ERG_LOCK_TRIES) $n = 0;
-    $code = preg_replace('/\D/', '', (string)($_POST['totp'] ?? ''));
-    $ok = strlen($code) === 6 && totp_verify((string)$u['totp_secret'], $code) && !hash_equals(erg_set('used_' . $uid), hash('sha256', $uid . '|' . $code . '|' . intdiv(time(), 90)));   // a code opens the tab once
-    if (!$ok) { cp_setting_set('erg_fail_' . $uid, ($n + 1) . '|' . time()); erg_log('unlock', 0, 0, false, 'wrong code (' . ($n + 1) . ')'); throw new RuntimeException(t('erg.lock_bad')); }
-    cp_setting_set('erg_fail_' . $uid, '0|0'); cp_setting_set('erg_used_' . $uid, hash('sha256', $uid . '|' . $code . '|' . intdiv(time(), 90)));
-    $_SESSION['erg_ok_until'] = time() + ERG_LOCK_SECS; $_SESSION['erg_ok_uid'] = $uid; $_SESSION['erg_ok_seen'] = time(); erg_log('unlock', 0, 0, true, null);
-}
+/* The tab Connection is locked behind the authenticator code: area «erg» of app/stepup.php (R97-381, shared since R97-383). */
 
 /* ------------------------------------------------------------------ settings and actions */
 function erg_conn_save_from_post(): void {
@@ -257,10 +236,6 @@ function erg_handle_action(string $action): bool {
     if (!str_starts_with($action, 'erg_')) return false;
     if (!erg_can()) throw new RuntimeException(t('err.noaccess'));
     $back = fn(string $tab, array $x = []) => redirect('ergani', ['tab' => $tab] + $x);
-    if ($action === 'erg_unlock') { try { erg_unlock_from_post(); flash('good', t('erg.lock_ok2', ['i' => intdiv(ERG_LOCK_IDLE, 60)])); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); } $back('conn'); }
-    if ($action === 'erg_lock') { erg_lock(); flash('good', t('erg.lock_done')); $back('conn'); }
-    if ($action === 'erg_touch') { http_response_code(erg_touch() ? 204 : 423); exit; }   // activity seen by the page: keeps the tab open; 423 = locked
-    if (in_array($action, ['erg_conn', 'erg_test'], true) && !erg_touch()) { flash('bad', t('erg.lock_first')); $back('conn'); }   // R97-381: nothing of the connection is read or changed without the code
     if ($action === 'erg_conn') { erg_conn_save_from_post(); flash('good', t('erg.saved')); $back('conn'); }
     if ($action === 'erg_test') { $r = erg_test(); flash($r['ok'] ? 'good' : 'bad', $r['ok'] ? t('erg.test_ok', ['n' => $r['n']]) . ($r['msg'] !== '' ? ' ' . t('erg.test_nolist') : '') : t('erg.test_bad', ['m' => $r['msg']])); $back('conn'); }
     if ($action === 'erg_people') { $n = erg_people_save_from_post(); flash('good', t('erg.saved')); $back('people', ['pp' => max(1, (int)($_POST['pp'] ?? 1))]); }

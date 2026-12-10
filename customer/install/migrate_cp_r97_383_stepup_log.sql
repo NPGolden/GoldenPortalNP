@@ -1,0 +1,2 @@
+-- GAS-CP-R97-383 — sign-in history records the opening of a page that holds secrets with the authenticator code (and wrong codes)
+ALTER TABLE login_log MODIFY outcome ENUM('success','failed','locked','disabled','logout','twofa_failed','twofa_enrolled','expired','device','revoked','closed','passkey','passkey_failed','passkey_added','passkey_removed','pw_changed','pw_reset','stepup','stepup_failed') NOT NULL;

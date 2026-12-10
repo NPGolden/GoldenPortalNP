@@ -56,6 +56,7 @@ require __DIR__ . '/app/sales.php';
 require __DIR__ . '/app/pd.php';
 require __DIR__ . '/app/um.php';    // R97-355: personal menu
 require __DIR__ . '/app/psa.php';
+require __DIR__ . '/app/stepup.php';   // R97-383: authenticator code and automatic lock for the pages that hold secrets
 require __DIR__ . '/app/erg.php';   // R97-379: ERGANI console (digital work card)
 require __DIR__ . '/app/pyr.php';   // R97-382: payroll, stage 1 — roles, payroll record, periods with the locked sheet of changes, lists
 require __DIR__ . '/app/lot.php';   // R97-370: lots of an inventory item (drums of cable)
@@ -203,6 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
     try {
         if (pwc_must(current_user()) && !in_array($action, ['password_change', 'logout'], true)) redirect('password_change');   // R97-167: first the own password
+        if (function_exists('su_handle_action')) { if (su_handle_action($action)) exit; su_guard_action($action); }   // R97-383: pages that hold secrets open with the authenticator code; their actions are refused while locked
         if (function_exists('hr_only') && hr_only() && !in_array($action, HR_ACTIONS, true)) throw new RuntimeException(t('err.noaccess'));   // R51-001: HR scope
         if (function_exists('emp_only') && emp_only() && !in_array($action, EMP_ACTIONS, true) && !(function_exists('it_only') && it_only() && in_array($action, IT_ACTIONS, true))) throw new RuntimeException(t('err.noaccess'));   // R54-001: employee scope
         if (function_exists('payx_only') && payx_only() && !in_array($action, PAYX_ACTIONS, true)) throw new RuntimeException(t('err.noaccess'));   // R97-382: the external accountant — payroll and the own account, nothing else
