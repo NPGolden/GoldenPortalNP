@@ -192,6 +192,7 @@ function nf_may_open(int $uid, string $kind, string $url): bool {
         case 'employee':  return in_array($page, EMP_PAGES, true) || in_array($page, NF_APP_PAGES, true);
         case 'hr':        return in_array($page, HR_PAGES, true);
         case 'assistant': return in_array($page, PA_PAGES, true);
+        case 'payx':      return defined('PAYX_PAGES') && in_array($page, PAYX_PAGES, true);   // R97-382: the external accountant
         default:          return true;
     }
 }
@@ -246,7 +247,7 @@ function nf_purge_pipeline(): int {
 /** Stored notifications follow the rule too: run daily and whenever the scope of a role changes. Returns the number removed. */
 function nf_purge_forbidden(int $limit = 20000): int {
     if (!nf_has()) return 0; $n = 0; $del = [];
-    try { $rows = all("SELECT n.id, n.user_id, n.kind, n.url FROM notifications n JOIN customer_users cu ON cu.id = n.user_id JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.role = 'staff' AND r.scope IN ('it','employee','hr','assistant') ORDER BY n.id DESC LIMIT " . (int)$limit); } catch (Throwable $e) { return 0; }
+    try { $rows = all("SELECT n.id, n.user_id, n.kind, n.url FROM notifications n JOIN customer_users cu ON cu.id = n.user_id JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.role = 'staff' AND r.scope IN ('it','employee','hr','assistant','payx') ORDER BY n.id DESC LIMIT " . (int)$limit); } catch (Throwable $e) { return 0; }
     foreach ($rows as $r) if (!nf_may_open((int)$r['user_id'], (string)$r['kind'], (string)$r['url'])) $del[] = (int)$r['id'];
     foreach (array_chunk($del, 500) as $ch) { q('DELETE FROM notifications WHERE id IN (' . implode(',', $ch) . ')'); $n += count($ch); }
     return $n;

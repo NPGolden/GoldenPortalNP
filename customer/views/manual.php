@@ -6,10 +6,12 @@ $u = require_login();
 $for = (string)($_GET['for'] ?? 'customer');
 if (in_array($for, ['golden', 'pm', 'staff', 'hr', 'it', 'qhse'], true) && !is_staff()) $for = 'customer';
 if ($for === 'hr' && !(function_exists('hr_can') && hr_can())) $for = 'staff';   // R63-003: the HR handbook is for HR / Owner / administrators
-if (!in_array($for, ['customer', 'golden', 'pm', 'staff', 'hr', 'it', 'qhse'], true)) $for = 'customer';   // R97-085: 'it' — IT & Cybersecurity handbook
+if ($for === 'payroll' && !(function_exists('pyr_can') && pyr_can())) $for = is_staff() ? 'staff' : 'customer';   // R97-382: the payroll handbook is for the people of the payroll
+if (function_exists('payx_only') && payx_only()) $for = 'payroll';   // the external accountant reads this handbook only
+if (!in_array($for, ['customer', 'golden', 'pm', 'staff', 'hr', 'it', 'qhse', 'payroll'], true)) $for = 'customer';   // R97-085: 'it' — IT & Cybersecurity handbook
 $M = require __DIR__ . '/_manual_' . $for . '.php';
 $news = []; foreach (array_slice(cp_patches(), 0, 14) as $pt) $news[] = $pt['version'] . ' · ' . fmt_date($pt['date']) . ' — ' . $pt['title'];
-$M['sections'][] = ['id' => 'whatsnew', 'title' => t('mn.whatsnew'), 'body' => [t('mn.whatsnew_lede', ['v' => CP_VERSION]), ['ul' => $news]]];   // R23-002: release notes from the patch list, always current
+if (!(function_exists('payx_only') && payx_only())) $M['sections'][] = ['id' => 'whatsnew', 'title' => t('mn.whatsnew'), 'body' => [t('mn.whatsnew_lede', ['v' => CP_VERSION]), ['ul' => $news]]];   // R23-002: release notes from the patch list, always current
 $assetVer = @filemtime(__DIR__ . '/../../assets/manual') ?: 1;
 $figNo = 0; $figList = [];
 $figHtml = function (string $file, string $cap) use (&$figNo, &$figList, $assetVer): string {
@@ -37,7 +39,7 @@ layout_head($M['title'], 'support');
 <div class="page-head no-print">
   <div><h1><?= e($M['title']) ?></h1><p class="lede"><?= e($M['lede']) ?></p></div>
   <div class="btn-row">
-    <?php if (is_staff()): ?><a class="btn btn--ghost btn--sm<?= $for === 'customer' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'customer']) ?>"><?= tt('mn.for_customer') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'golden' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'golden']) ?>"><?= tt('mn.for_golden') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'pm' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'pm']) ?>"><?= tt('mn.for_pm') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'staff' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'staff']) ?>"><?= tt('mn.for_staff') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'it' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'it']) ?>"><?= tt('mn.for_it') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'qhse' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'qhse']) ?>"><?= tt('mn.for_qhse') ?></a><?php if (function_exists('hr_can') && hr_can()): ?><a class="btn btn--ghost btn--sm<?= $for === 'hr' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'hr']) ?>"><?= tt('mn.for_hr') ?></a><?php endif; endif; ?>
+    <?php if (is_staff() && !(function_exists('payx_only') && payx_only())): ?><a class="btn btn--ghost btn--sm<?= $for === 'customer' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'customer']) ?>"><?= tt('mn.for_customer') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'golden' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'golden']) ?>"><?= tt('mn.for_golden') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'pm' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'pm']) ?>"><?= tt('mn.for_pm') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'staff' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'staff']) ?>"><?= tt('mn.for_staff') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'it' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'it']) ?>"><?= tt('mn.for_it') ?></a><a class="btn btn--ghost btn--sm<?= $for === 'qhse' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'qhse']) ?>"><?= tt('mn.for_qhse') ?></a><?php if (function_exists('hr_can') && hr_can()): ?><a class="btn btn--ghost btn--sm<?= $for === 'hr' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'hr']) ?>"><?= tt('mn.for_hr') ?></a><?php endif; if (function_exists('pyr_can') && pyr_can()): ?><a class="btn btn--ghost btn--sm<?= $for === 'payroll' ? ' is-on' : '' ?>" href="<?= url('manual', ['for' => 'payroll']) ?>"><?= tt('mn.for_payroll') ?></a><?php endif; endif; ?>
     <button class="btn btn--gold btn--sm" type="button" data-js-print="1">⎙ <?= tt('mn.print') ?></button>
   </div>
 </div>
