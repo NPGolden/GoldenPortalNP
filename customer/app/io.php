@@ -118,7 +118,9 @@ function io_punch(int $uid, array $in): array {
     $status = array_intersect($flags, IO_EXC) ? 'pending' : 'auto';
     q('INSERT INTO io_entries (uuid, user_id, kind, at_utc, tz_min, local_day, local_time, lat, lng, acc_m, site_id, dist_m, source, ip, late_sync, flags, status, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         [$uuid, $uid, $kind, gmdate('Y-m-d H:i:s', $ts), $tz, $day, $tm, $lat, $lng, $acc, $siteId, $dist, mb_substr((string)($in['source'] ?? 'portal'), 0, 12), mb_substr((string)($in['ip'] ?? io_client_ip()), 0, 45) ?: null, $late, implode(',', $flags), $status, mb_substr(trim((string)($in['note'] ?? '')), 0, 300) ?: null]);
-    return one('SELECT * FROM io_entries WHERE id = ?', [(int) db()->lastInsertId()]);
+    $row = one('SELECT * FROM io_entries WHERE id = ?', [(int) db()->lastInsertId()]);
+    if ($row && function_exists('erg_enqueue')) erg_enqueue($row);   // R97-379: digital work card of ERGANI — only when sending is switched on; never stops a punch
+    return $row;
 }
 /** In / Out from the portal: only from a network address registered on a site; the position is the site's. */
 function io_punch_portal(string $kind): array {

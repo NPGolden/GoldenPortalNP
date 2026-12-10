@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'ERGANI console (v1.317.0): the Digital Work Card is sent from Accounting, ERGANI. It reads the tax number (AFM) from the personal data of the HR card: a person without a valid nine-digit tax number cannot be ticked for sending. Surname and name as registered in ERGANI are kept in the console, not on the HR card. Before the switch is turned on the staff must be told in writing that their In / Out is sent to ERGANI.',
       'Wellness (v1.316.1): reminders with drawings, water motivation with a count kept only on the device of the person, and a new reminder Talk with a colleague. Nothing of it is recorded or reported.',
       'Speed (v1.316.0): the list of job descriptions counts the people of each description through an index. Nothing changes in what you see.',
       'Sub-project, Procurement (v1.315.6): no change in HR.',
