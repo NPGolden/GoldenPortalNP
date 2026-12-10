@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Lists grouped by vessel (v1.315.5): Expand all, Collapse all and the mark of each vessel heading are redrawn; they work as before.',
       'Delivery notes on the sub-project (v1.315.4): the tab Procurement of a sub-project lists its delivery notes with their state: ready in the warehouse, shipped, accepted. The register of delivery notes can be filtered by project and vessel.',
       'Process flows in Support (v1.315.3): the new page From the purchase order to the delivery shows the diagram and every step, with the statuses you see on the orders and delivery notes of your project. From the offer to the delivery now includes confirmation, transport, shipments and acceptance.',
       'Shipments of a purchase order (v1.315.2): on the page of an order of your project, the card Shipments to the project shows per line what was received, what waits in the warehouse and what was sent, with the delivery notes. The Warehouse sends the order in several shipments by item and quantity. The figure that follows shows the route from order to delivery.',

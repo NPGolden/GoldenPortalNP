@@ -1845,7 +1845,24 @@ tr.vg-h td { background: var(--cp-gold-dim, #F6F2E7); border-top: 2px solid var(
 .btn.is-on { border-color: var(--cp-gold, #C89B3C); }
 html[data-theme="dark"] .pp-col { background: #16263A; } html[data-theme="dark"] .pp-card { background: #1F3A5F; }
 .vg-tools { display: inline-flex; gap: 4px; align-items: center; }
-.vg-all { padding-left: 8px; padding-right: 8px; font-size: 15px; line-height: 1; }
+/* R97-375: expand all / collapse all as one joined control with line icons; the mark of a group is a chevron in a ring */
+.vg-tools { gap: 8px; }
+.vg-ic { display: block; flex: none; }
+.vg-seg { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(11,30,45,.06); }
+.vg-seg .vg-all { display: inline-flex; align-items: center; justify-content: center; width: 38px; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--navy); cursor: pointer; transition: background .15s, color .15s; }
+.vg-seg .vg-all + .vg-all { border-left: 1px solid var(--line); }
+.vg-seg .vg-all:hover { background: var(--cp-gold-dim, #F6F2E7); color: #8A6A16; }
+.vg-seg .vg-all:active { background: var(--cp-gold, #C89B3C); color: #fff; }
+.vg-seg .vg-all:focus-visible { outline: 2px solid var(--cp-gold, #C89B3C); outline-offset: -2px; }
+.vg-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.vg-toggle .vg-ic { width: 16px; height: 16px; }
+.vg-tw { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--cp-gold, #C89B3C); background: #fff; color: #8A6A16; }
+.vg-tw .vg-ic { width: 14px; height: 14px; }
+.vg-btn:hover .vg-tw { background: var(--cp-gold, #C89B3C); color: #fff; }
+html[data-theme="dark"] .vg-seg { background: transparent; border-color: var(--glass-line); box-shadow: none; }
+html[data-theme="dark"] .vg-seg .vg-all { color: var(--ink); } html[data-theme="dark"] .vg-seg .vg-all + .vg-all { border-left-color: var(--glass-line); }
+html[data-theme="dark"] .vg-seg .vg-all:hover { background: rgba(255,255,255,.08); color: var(--cp-gold, #C89B3C); }
+html[data-theme="dark"] .vg-tw { background: transparent; color: var(--cp-gold, #C89B3C); }
 
 /* R77-001 function checks */
 .fc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }

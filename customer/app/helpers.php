@@ -241,10 +241,19 @@ function vg_order(array $rows, string $key, bool $vg, string $ord = ''): array {
     $out = []; foreach (array_reverse($g, true) as $rs) foreach ($rs as $r) $out[] = $r; return array_merge($out, $none);
 }
 /** Group header row for a table: ▸ vessel (n). Rows that follow must carry data-vg="<slug>". */
-function vg_row(string $vessel, int $n, int $cols): string { $slug = vg_slug($vessel); return '<tr class="vg-h" data-vg-h="' . e($slug) . '"><td colspan="' . $cols . '"><button type="button" class="vg-btn"><span class="vg-tw">▾</span> ' . ($vessel !== '' ? e($vessel) : tt('vg.no_vessel')) . ' <span class="hint">' . $n . '</span></button></td></tr>'; }
+function vg_row(string $vessel, int $n, int $cols): string { $slug = vg_slug($vessel); return '<tr class="vg-h" data-vg-h="' . e($slug) . '"><td colspan="' . $cols . '"><button type="button" class="vg-btn"><span class="vg-tw">' . vg_icon('chev') . '</span> ' . ($vessel !== '' ? e($vessel) : tt('vg.no_vessel')) . ' <span class="hint">' . $n . '</span></button></td></tr>'; }
 function vg_slug(string $vessel): string { return $vessel === '' ? '_none' : substr(md5($vessel), 0, 10); }
 /** The toggle button (grouped ⇄ flat) for the page head. */
-function vg_toggle(string $page): string { $on = vg_on($page); $h = '<span class="vg-tools">'; if ($on) $h .= '<button type="button" class="btn btn--ghost btn--sm vg-all" data-vg-all="1" title="' . tt('vg.expand_all') . '">⊞</button><button type="button" class="btn btn--ghost btn--sm vg-all" data-vg-all="0" title="' . tt('vg.collapse_all') . '">⊟</button>'; return $h . '<button type="button" class="btn btn--ghost btn--sm vg-toggle' . ($on ? ' is-on' : '') . '" data-vg-page="' . e($page) . '" title="' . tt('vg.toggle_hint') . '">' . ($on ? '▤ ' . tt('vg.grouped') : '☰ ' . tt('vg.flat')) . '</button></span>'; }
+/** R97-375: the drawings of the group controls — line icons in the colour of the text, so they follow the theme. expand | collapse | grouped | flat | chev */
+function vg_icon(string $k): string {
+    $p = ['expand' => '<path d="M7 9l5-5 5 5"/><path d="M7 15l5 5 5-5"/><path d="M4 12h16" opacity=".45"/>',
+          'collapse' => '<path d="M7 4l5 5 5-5"/><path d="M7 20l5-5 5 5"/><path d="M4 12h16" opacity=".45"/>',
+          'grouped' => '<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M8 13.5h12.5"/><path d="M8 18.5h12.5"/><path d="M4 13.5h.01"/><path d="M4 18.5h.01"/>',
+          'flat' => '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+          'chev' => '<path d="M6 9l6 6 6-6"/>'][$k] ?? '';
+    return '<svg class="vg-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $p . '</svg>';
+}
+function vg_toggle(string $page): string { $on = vg_on($page); $h = '<span class="vg-tools">'; if ($on) $h .= '<span class="vg-seg" role="group"><button type="button" class="vg-all" data-vg-all="1" title="' . tt('vg.expand_all') . '" aria-label="' . tt('vg.expand_all') . '">' . vg_icon('expand') . '</button><button type="button" class="vg-all" data-vg-all="0" title="' . tt('vg.collapse_all') . '" aria-label="' . tt('vg.collapse_all') . '">' . vg_icon('collapse') . '</button></span>'; return $h . '<button type="button" class="btn btn--ghost btn--sm vg-toggle' . ($on ? ' is-on' : '') . '" data-vg-page="' . e($page) . '" title="' . tt('vg.toggle_hint') . '">' . vg_icon($on ? 'grouped' : 'flat') . ' ' . ($on ? tt('vg.grouped') : tt('vg.flat')) . '</button></span>'; }
 
 /** R97-103: a form marked data-pack sends its fields as one JSON list (_packed) so that tables with hundreds of lines pass PHP's max_input_vars.
  *  The list is put back into $_POST exactly as the fields would have arrived. Real fields (_csrf, action, id …) always win. */

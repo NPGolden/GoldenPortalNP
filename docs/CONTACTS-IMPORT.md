@@ -6213,3 +6213,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data).** Filter by project, by vessel (also through the project of the note), unknown vessel empty; register pages; new note form still opens; sub-project tab lists its notes and the project-wide ones with the count of ready notes; pages without warnings for management and a project manager.
 
 **Not done.** The main project page has no delivery note list of its own; the project dashboard does not count them. Free-text search already matched project code, project name and vessel name.
+
+## §653 Expand / collapse buttons redrawn (GAS-CP-R97-375, v1.315.5)
+
+**Asked.** Nicer graphics for the collapse and expand buttons, which looked poor next to the other graphics of the portal.
+
+**Code.** `app/helpers.php`: `vg_icon()` (inline line icons in the colour of the text: expand, collapse, grouped, flat, chev); `vg_toggle()` draws Expand all / Collapse all as one joined control (`.vg-seg`) with `aria-label`, and the grouped / flat button with its icon; `vg_row()` and the heading of the Projects page use the chevron. `assets/portal.css`: styles of the control, hover in gold, focus ring, chevron in a gold ring, night view. The classes and data attributes read by `portal.js` are unchanged. No texts, no database step.
+
+**Tests (bench).** Projects page rendered in a browser engine with the real stylesheet, day and night view, looked at as pictures; page without warnings.
+
+**Not done.** Other controls of the portal that open and close a single card keep their look. Not looked at on a phone.
