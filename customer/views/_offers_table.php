@@ -3,7 +3,8 @@
  *  expects $otRows (offers with sub_code/original_name), optional $otShowSub (bool), $otNewUrl (string) */
 $otShowSub = $otShowSub ?? true; $otNewUrl = $otNewUrl ?? null;
 $otFiles = [];
-if ($otRows) { $ids = array_values(array_filter(array_map(fn($o) => (int)($o['file_id'] ?? 0), $otRows))); if ($ids) foreach (all('SELECT id, original_name FROM sp_files WHERE id IN (' . implode(',', $ids) . ')') as $f) $otFiles[(int)$f['id']] = $f['original_name']; }
+if (isset($otFilesAll) && is_array($otFilesAll)) $otFiles = $otFilesAll;   // R97-365: read once for the whole page by the Projects page
+elseif ($otRows) { $ids = array_values(array_filter(array_map(fn($o) => (int)($o['file_id'] ?? 0), $otRows))); if ($ids) foreach (all('SELECT id, original_name FROM sp_files WHERE id IN (' . implode(',', $ids) . ')') as $f) $otFiles[(int)$f['id']] = $f['original_name']; }
 ?>
 <div class="ot-block">
   <div class="page-head" style="margin-bottom:6px;"><h3 class="ed-h" style="margin:0;"><?= tt('of.title') ?> <span><?= count($otRows) ?></span></h3>

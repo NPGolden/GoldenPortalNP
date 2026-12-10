@@ -230,6 +230,7 @@ function td_where(array $f, array &$b): string {
         default:        break;                                           // all
     }
     if (!empty($f['project'])) { $w[] = 't.project_id = ?'; $b[] = (int)$f['project']; }
+    if (!empty($f['projects']) && is_array($f['projects'])) { $pp = array_values(array_unique(array_filter(array_map('intval', $f['projects'])))); if ($pp) $w[] = 't.project_id IN (' . implode(',', $pp) . ')'; }   // R97-365
     if (!empty($f['sub'])) { $w[] = 't.subproject_id = ?'; $b[] = (int)$f['sub']; }
     if (!empty($f['kind']) && isset(td_kinds()[$f['kind']])) { $w[] = 't.kind = ?'; $b[] = $f['kind']; }
     if (!empty($f['who'])) { $w[] = 't.assignee_id = ?'; $b[] = (int)$f['who']; }
@@ -348,9 +349,20 @@ function td_seed_reports(array $which, ?int $assignee = null): int {
 /* ------------------------------------------------------- embedded card */
 
 /** Compact open-task list for the project tree and the sub-project page (staff only).   R22-005 */
+/** R97-365: the planned tasks of every project of a page (the Projects page) in one statement; td_card_html() then reads the project from it.
+ *  Same rows and order as the reading per project. Not kept when the list reaches its limit — the cards then read per project as before. */
+const TD_PRIME_MAX = 3000;
+function td_card_prime(array $pids): void {
+    $pids = array_values(array_unique(array_filter(array_map('intval', $pids)))); if (count($pids) < 2 || !td_has() || !is_staff()) return;
+    try { $rows = td_list(['view' => 'planned', 'projects' => $pids], TD_PRIME_MAX); } catch (Throwable $e) { return; }
+    if (count($rows) >= TD_PRIME_MAX) return;
+    $m = array_fill_keys($pids, []); foreach ($rows as $r) { $k = (int)($r['project_id'] ?? 0); if (isset($m[$k])) $m[$k][] = $r; }
+    $GLOBALS['_tdp'] = $m;
+}
 function td_card_html(array $f, ?string $newUrl, bool $showSub = true, int $limit = 8): string {
     if (!td_has() || !is_staff()) return '';
-    $f['view'] = 'planned'; $rows = td_list($f, $limit + 1); $more = count($rows) > $limit; $rows = array_slice($rows, 0, $limit);
+    $pk = array_keys($f) === ['project'] ? (int)$f['project'] : 0;
+    $f['view'] = 'planned'; $rows = $pk && isset($GLOBALS['_tdp'][$pk]) ? array_slice($GLOBALS['_tdp'][$pk], 0, $limit + 1) : td_list($f, $limit + 1); $more = count($rows) > $limit; $rows = array_slice($rows, 0, $limit);
     $allUrl = url('tasks', array_filter(['view' => 'planned', 'project' => $f['project'] ?? 0, 'sub' => $f['sub'] ?? 0]));
     $h = '<div class="td-block"><div class="page-head" style="margin-bottom:6px;"><h3 class="ed-h" style="margin:0;"><a href="' . $allUrl . '" style="text-decoration:none;color:inherit;">' . tt('td.title') . '</a> <span>' . count($rows) . ($more ? '+' : '') . '</span></h3>'
        . ($newUrl ? '<a class="btn btn--ghost btn--sm" href="' . $newUrl . '">+ ' . tt('td.new') . '</a>' : '') . '</div>';

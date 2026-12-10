@@ -29,7 +29,17 @@ function perf_mark(string $k): void { if (!isset($GLOBALS['cp_perf']['marks'][$k
 /** boot = loading the portal code and the session; prep = the page collecting its data; render = writing the HTML. db and out are parts of all three. */
 function perf_phases(): array {
     $m = $GLOBALS['cp_perf']['marks']; $t0 = (float)($GLOBALS['cp_q']['t0'] ?? microtime(true)); $now = microtime(true); $route = $m['route'] ?? $t0; $head = $m['head'] ?? $route;
-    return ['boot' => (int) round(($route - $t0) * 1000), 'prep' => (int) round(($head - $route) * 1000), 'render' => (int) round(($now - $head) * 1000), 'out' => (int) round($GLOBALS['cp_perf']['out_ms']), 'outn' => (int) $GLOBALS['cp_perf']['out_n']];
+    return ['boot' => (int) round(($route - $t0) * 1000), 'prep' => (int) round(($head - $route) * 1000), 'render' => (int) round(($now - $head) * 1000), 'out' => (int) round($GLOBALS['cp_perf']['out_ms']), 'outn' => (int) $GLOBALS['cp_perf']['out_n']] + (isset($m['code']) ? ['code' => (int) round(($m['code'] - $t0) * 1000)] : []);   // R97-365: code = loading the modules (inside boot)
+}
+/** R97-365: the code cache of PHP at this moment, for the line of a slow page — opage = seconds since it was last emptied (started or restarted), opmem = % of its memory in use,
+ *  opfull = 1 when it is full. Empty when the server does not give the figures. Read only when a slow page is logged. */
+function perf_opcache_text(): string {
+    try {
+        $s = function_exists('opcache_get_status') ? @opcache_get_status(false) : false; if (!is_array($s) || empty($s['opcache_enabled'])) return '';
+        $st = (array)($s['opcache_statistics'] ?? []); $mu = (array)($s['memory_usage'] ?? []);
+        $since = max((int)($st['start_time'] ?? 0), (int)($st['last_restart_time'] ?? 0)); $tot = (float)($mu['used_memory'] ?? 0) + (float)($mu['free_memory'] ?? 0) + (float)($mu['wasted_memory'] ?? 0);
+        return ';opage=' . ($since > 0 ? max(0, time() - $since) : -1) . ';opmem=' . ($tot > 0 ? (int) round(((float)($mu['used_memory'] ?? 0) + (float)($mu['wasted_memory'] ?? 0)) / $tot * 100) : -1) . ';opfull=' . (!empty($s['cache_full']) ? 1 : 0);
+    } catch (Throwable $e) { return ''; }
 }
 function perf_phase_text(string $s): array { $o = []; foreach (explode(';', $s) as $kv) { $p = explode('=', $kv, 2); if (count($p) === 2) $o[$p[0]] = (int)$p[1]; } return $o; }
 

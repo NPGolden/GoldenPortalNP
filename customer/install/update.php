@@ -10,7 +10,7 @@
  * Steps (each one reported, the run stops at the first failure):
  *   1 token + lock          2 zip + manifest integrity (sha256 of every entry)
  *   3 backup                files about to change → storage/backups/<stamp>/files/, full DB dump → db.sql.gz
- *   4 extract               every entry except app/config.php and storage/*, written to a temp name then renamed
+ *   4 extract               every entry that differs (never app/config.php or storage/*), written to a temp name then renamed — modules first, entry files last (R97-365)
  *   5 migrations            cp_patches() steps whose check fails, oldest first, each statement idempotent-tolerant
  *   6 self-check            install/cp_selfcheck.php captured, WARN / FAIL lines counted
  * The zip stays in storage/updates/ (renamed *.applied) and the previous files in storage/backups/ for a roll-back.
@@ -107,10 +107,13 @@ if (!$dry) {
 }
 $step('backup', $dry ? 'skipped (dry)' : 'ok', ['folder' => 'storage/backups/' . $stamp, 'files' => count($changed)]);
 
-/* 4. extract */
+/* 4. extract — R97-365: only the files that differ from the release are written, the modules first and the entry files (the ones that load them) last,
+ *    so a page asked for while the release is being written never meets a new entry file before the module it asks for */
 if (!$dry) {
     $written = 0; $errors = [];
-    foreach ($entries as $n) {
+    $rank = fn(string $n): int => preg_match('#^(index\.php|(customer|employee)/[^/]+\.php|customer/api/v1/(index|bootstrap)\.php)$#', $n) ? 2 : (str_contains($n, '/views/') ? 1 : 0);
+    $todo = $changed; usort($todo, fn($a, $b) => $rank($a) <=> $rank($b));
+    foreach ($todo as $n) {
         $dst = $webRoot . '/' . $n; @mkdir(dirname($dst), 0755, true);
         $data = $zip->getFromName($n); if ($data === false) { $errors[] = $n; continue; }
         $tmp = $dst . '.upd.tmp';
@@ -118,9 +121,9 @@ if (!$dry) {
         $written++;
     }
     if ($errors) $fail(500, 'some files could not be written — restore from storage/backups/' . $stamp, ['files' => array_slice($errors, 0, 20)]);
-    $step('extract', 'ok', ['written' => $written]);
+    $step('extract', 'ok', ['written' => $written, 'unchanged' => count($entries) - count($todo)]);
     // the new version.php is now on disk — reload it for the migration list
-    if (function_exists('opcache_invalidate')) foreach ($entries as $n) if (str_ends_with($n, '.php')) @opcache_invalidate($webRoot . '/' . $n, true);
+    if (function_exists('opcache_invalidate')) foreach ($todo as $n) if (str_ends_with($n, '.php')) @opcache_invalidate($webRoot . '/' . $n, true);
 } else $step('extract', 'skipped (dry)', ['would_change' => count($changed)]);
 $zip->close();
 

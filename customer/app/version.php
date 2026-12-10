@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.313.0';
-const CP_BUILD   = '2026-11-30';
+const CP_VERSION = '1.313.1';
+const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-365', 'version' => '1.313.1', 'date' => '2026-12-10', 'title' => 'Corrections after the health report of 10/12/2026: a release is written modules first and entry files last, only the files that differ; slow pages show the time spent loading the code and the state of the code cache; Projects reads the offers and the tasks of the page in one statement each; build date', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-364', 'version' => '1.313.0', 'date' => '2026-12-10', 'title' => 'Delivery notes: ready in the warehouse until shipped, vehicle plate, reference, attention and carrier filled in later; ready notes offered in Transport and drivers and shipped by the driver; transport notifications only to the assigned driver', 'db' => 'install/migrate_cp_r97_364_delivery_note_dispatch.sql', 'check' => 'r9c2'],
         ['ref' => 'GAS-CP-R97-363', 'version' => '1.312.4', 'date' => '2026-12-10', 'title' => 'My transport in the Service app (0.8.21) and the Golden PM app (1.0.35) as in the Employee app: list of the run, Collected, Delivered, Could not be done, position', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-362', 'version' => '1.312.3', 'date' => '2026-12-10', 'title' => 'Purchase orders: while an order is under transport, the list, the pipeline and the order page show the line of the run that carries it, with the driver on it', 'db' => null, 'check' => null],
