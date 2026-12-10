@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.314.1** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.314.2** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.314.2 | GAS-CP-R97-369 | 2026-12-10 | Tools and equipment: recipient e-mail of the delivery note chosen from the list of staff; the person in charge on site proposed as recipient | — |
 | 1.314.1 | GAS-CP-R97-368 | 2026-12-10 | Apps: the times of Collected and Delivered in My transport, and of tools handed over, shown in the time of the portal (were two hours behind) | — |
 | 1.314.0 | GAS-CP-R97-367 | 2026-12-10 | Production orders: transport by our driver for a subcontract line, programmed from the Subcontracting table and followed there with the line of the run | `install/migrate_cp_r97_367_transport_subcontract.sql` |
 | 1.313.2 | GAS-CP-R97-366 | 2026-12-10 | Transport: several orders of one supplier collected in one stop and delivered in one stop; new transport from the purchase orders of a project; project filter | — |

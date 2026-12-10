@@ -6147,3 +6147,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data).** Stored 07:53 UTC → interface gives 09:53+02:00 → app prints 09:53, equal to the portal page. Empty times stay empty.
 
 **Not done.** A phone set to another time zone still sees the time of the portal (Athens), by design: one time for everybody. Other app screens were not reviewed line by line for the same fault.
+
+## §647 Tools and equipment: recipient e-mail from the list of staff (GAS-CP-R97-369, v1.314.2)
+
+**Asked.** A drop-down list with the e-mails of the technicians in «Recipient e-mail for acceptance», for when tools are charged.
+
+**Code.** `views/inv_equipment.php`: the field has a `datalist` of the active staff (`ptl_staff()`, address + name); the drop-down of the person in charge carries name and address, and a small script (with nonce) proposes them as recipient when the fields are empty or still hold the previous proposal; choosing an address of the list fills the name. Text `ptl.dn_email_ph` in six languages. No change on the server: the address is validated as before.
+
+**Tests (bench, invented data).** List rendered with the staff; person in charge proposes name and address, changing him replaces the proposal, values typed by hand stay; address chosen from the list fills the name; no script error; page without warnings.
+
+**Not done.** The list holds all active staff, not only technicians. The list of the browser looks different per browser and phone.

@@ -123,14 +123,18 @@ layout_head(t('eqp.title'), 'inventory');
     </script>
     <div class="grid grid-3">
       <div class="field"><label><?= tt('ptl.project') ?></label><select name="project_id" required><option value="">—</option><?php foreach (ptl_open_projects() as $pj): ?><option value="<?= (int)$pj['id'] ?>"><?= e($pj['project_code'] . ' — ' . $pj['name']) ?></option><?php endforeach; ?></select></div>
-      <div class="field"><label><?= tt('ptl.supervisor') ?></label><select name="site_user_id" required><option value="">—</option><?php foreach (ptl_staff() as $su): ?><option value="<?= (int)$su['id'] ?>"><?= e(eqp_who_label((string)$su['full_name'], $su['email'] ?? '')) ?></option><?php endforeach; ?></select></div>
+      <div class="field"><label><?= tt('ptl.supervisor') ?></label><select name="site_user_id" id="ptl-sup" required><option value="">—</option><?php foreach (ptl_staff() as $su): ?><option value="<?= (int)$su['id'] ?>" data-n="<?= e((string)$su['full_name']) ?>" data-m="<?= e((string)($su['email'] ?? '')) ?>"><?= e(eqp_who_label((string)$su['full_name'], $su['email'] ?? '')) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label><?= tt('ptl.due') ?></label><input type="date" name="site_due" min="<?= date('Y-m-d') ?>"></div>
     </div>
     <?php if (function_exists('dn_can') && dn_can()): ?><div class="grid grid-3">
       <div class="field"><label class="chk"><input type="checkbox" name="with_dn" value="1" checked> <b><?= tt('ptl.dn_h') ?></b></label></div>
-      <div class="field"><label><?= tt('ptl.dn_name') ?></label><input name="dn_name" maxlength="120"></div>
-      <div class="field"><label><?= tt('ptl.dn_email') ?></label><input type="email" name="dn_email" maxlength="190" autocomplete="off"></div>
-    </div><p class="hint"><?= tt('ptl.dn_hint') ?></p><?php endif; ?>
+      <div class="field"><label><?= tt('ptl.dn_name') ?></label><input name="dn_name" id="ptl-dn-name" maxlength="120"></div>
+      <div class="field"><label><?= tt('ptl.dn_email') ?></label><input type="email" name="dn_email" id="ptl-dn-mail" maxlength="190" autocomplete="off" list="ptl-mails" placeholder="<?= tt('ptl.dn_email_ph') ?>">
+        <datalist id="ptl-mails"><?php foreach (ptl_staff() as $su): if (($su['email'] ?? '') === '') continue; /* R97-369 */ ?><option value="<?= e((string)$su['email']) ?>" label="<?= e((string)$su['full_name']) ?>"><?= e((string)$su['full_name']) ?></option><?php endforeach; ?></datalist></div>
+    </div><p class="hint"><?= tt('ptl.dn_hint') ?></p>
+    <script nonce="<?= csp_nonce() ?>">(function(){var s=document.getElementById('ptl-sup'),n=document.getElementById('ptl-dn-name'),m=document.getElementById('ptl-dn-mail');if(!s||!n||!m)return;var an='',am='';   /* R97-369: the person in charge is proposed as recipient; what was typed by hand stays */
+      s.addEventListener('change',function(){var o=s.options[s.selectedIndex];if(!o)return;if(m.value===''||m.value===am){am=o.getAttribute('data-m')||'';m.value=am;}if(n.value===''||n.value===an){an=o.getAttribute('data-n')||'';n.value=an;}});
+      m.addEventListener('change',function(){var v=m.value.toLowerCase();if(n.value!==''&&n.value!==an)return;for(var i=0;i<s.options.length;i++){if((s.options[i].getAttribute('data-m')||'').toLowerCase()===v&&v){an=s.options[i].getAttribute('data-n')||'';n.value=an;return;}}});})();</script><?php endif; ?>
     <p class="hint"><?= tt('ptl.send_hint') ?></p>
     <div class="btn-row"><button class="btn btn--gold" type="submit" data-confirm="<?= tt('ptl.send_confirm') ?>">📍 <?= tt('ptl.send_btn') ?></button></div>
   </div></form><?php endif; ?>
