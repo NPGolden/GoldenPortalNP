@@ -6223,3 +6223,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Projects page rendered in a browser engine with the real stylesheet, day and night view, looked at as pictures; page without warnings.
 
 **Not done.** Other controls of the portal that open and close a single card keep their look. Not looked at on a phone.
+
+## §654 Sub-project › Procurement: search and pages for orders and delivery notes (GAS-CP-R97-376, v1.315.6)
+
+**Asked.** Paging in the purchase orders and the delivery notes of the sub-project, since they may be many, and a search for each of the two groups.
+
+**Code.** `views/_procurement_tab.php`: parameters `poq` / `pop` for the orders (orders then RFQs in one list, searched by `po_list()`), `dnq` / `dnp` for the delivery notes (`dn_list()`); 15 lines per page; each form and pager keeps the parameters of the other card and returns to its own card (`#pos`, `#dnotes`); a page number beyond the last one shows the last page; «Nothing matches these filters» when a search finds nothing. No new texts, no database step.
+
+**Tests (bench, invented data, small page size for the test).** Pages of each card independent of the other; search of one keeps the page of the other; search with one result, with none; page number too high; no warnings.
+
+**Not done.** The requisitions and BOM cards of the same tab are not paged. The page size is fixed at 15.

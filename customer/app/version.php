@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.315.5';
+const CP_VERSION = '1.315.6';
 const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-376', 'version' => '1.315.6', 'date' => '2026-12-10', 'title' => 'Sub-project Procurement tab: purchase orders and delivery notes each with their own search and pages', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-375', 'version' => '1.315.5', 'date' => '2026-12-10', 'title' => 'Lists grouped by vessel: expand all and collapse all as a joined control with drawn icons; chevron in a ring on the group headings', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-374', 'version' => '1.315.4', 'date' => '2026-12-10', 'title' => 'Delivery notes: filters by project and vessel, register by page; delivery notes with their state on the Procurement tab of the sub-project', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-373', 'version' => '1.315.3', 'date' => '2026-12-10', 'title' => 'Support: process flow from the purchase order to the delivery as its own page with the diagram; the offer to delivery flow enriched with order confirmation, transport, shipments and acceptance', 'db' => null, 'check' => null],
