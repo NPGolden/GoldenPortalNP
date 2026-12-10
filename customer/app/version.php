@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.312.1';
+const CP_VERSION = '1.312.2';
 const CP_BUILD   = '2026-11-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-361', 'version' => '1.312.2', 'date' => '2026-12-10', 'title' => 'Transport and drivers: the vehicle is chosen from the cars defined in Planning; programming row aligned', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-360', 'version' => '1.312.1', 'date' => '2026-12-09', 'title' => 'Transport and drivers: list of purchase orders to collect for the daily programming; the purchase order shows the transport state and its In transit step follows the driver; project managers, Warehouse and Procurement are notified', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-359', 'version' => '1.312.0', 'date' => '2026-12-09', 'title' => 'Transport and drivers: each run drawn as a line from start to finish with its stops and the driver on it, online state; addresses of the stops located through OpenStreetMap; weekly clean-up of positions', 'db' => 'install/migrate_cp_r97_359_transport_stop_coordinates.sql', 'check' => 'r9c1'],
         ['ref' => 'GAS-CP-R97-358', 'version' => '1.311.0', 'date' => '2026-12-09', 'title' => 'Transport and drivers: collections from suppliers and deliveries programmed per person and day by project managers, Procurement and the Warehouse; route order changed during the run; My transport in the Employee app with Collected and Delivered and position', 'db' => 'install/migrate_cp_r97_358_transport_drivers.sql', 'check' => 'r9c0'],

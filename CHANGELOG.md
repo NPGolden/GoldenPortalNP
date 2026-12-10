@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.312.1** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.312.2** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.312.2 | GAS-CP-R97-361 | 2026-12-10 | Transport and drivers: the vehicle is chosen from the cars defined in Planning; programming row aligned | — |
 | 1.312.1 | GAS-CP-R97-360 | 2026-12-09 | Transport and drivers: list of purchase orders to collect for the daily programming; the purchase order shows the transport state and its In transit step follows the driver; project managers, Warehouse and Procurement are notified | — |
 | 1.312.0 | GAS-CP-R97-359 | 2026-12-09 | Transport and drivers: each run drawn as a line from start to finish with its stops and the driver on it, online state; addresses of the stops located through OpenStreetMap; weekly clean-up of positions | `install/migrate_cp_r97_359_transport_stop_coordinates.sql` |
 | 1.311.0 | GAS-CP-R97-358 | 2026-12-09 | Transport and drivers: collections from suppliers and deliveries programmed per person and day by project managers, Procurement and the Warehouse; route order changed during the run; My transport in the Employee app with Collected and Delivered and position | `install/migrate_cp_r97_358_transport_drivers.sql` |

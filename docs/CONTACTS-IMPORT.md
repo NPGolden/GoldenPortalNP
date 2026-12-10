@@ -6033,3 +6033,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The statuses Partly received and Received are not set by the driver: they come from the goods receipt, which books the stock. The portal does not know by itself that the supplier has the goods ready: the list shows what is confirmed and expected, and the person programming ticks what is ready.
 
 **Security.** No change of access: the action is behind the same check as the programming (project managers, Procurement, Warehouse, Management).
+
+## §639 Transport: vehicle from the cars of Planning (GAS-CP-R97-361, v1.312.2)
+
+**Asked.** The list of vehicles as a drop-down, since the cars are already defined in Planning.
+
+**Code.** `app/drv.php`: `drv_vehicles()` (active `plan_cars`: name and plate), `drv_vehicle_field()` (drop-down; a text box only while no car is defined), `drv_vehicle_in()` (the posted value must be one of the cars, or the value the transport already had). Used in `drv_save_from_post()`, `drv_assign_from_post()`, `drv_po_add_from_post()` and in the three places of `views/drivers.php`. The row driver, day, vehicle, button is one line of controls of the same height.
+
+**Tests (bench).** Car chosen is stored; typed text not in the list is refused and the former value kept; an inactive car is not offered; pages without warnings; picture of the two programming rows checked.
+
+**Not done.** The transport keeps the vehicle as text (name and plate), not as a link to the car: renaming a car in Planning does not rename it on earlier transports. The vehicles of the mobile warehouses are no longer offered here.
+
+**Security.** A posted vehicle is accepted only from the list — one free-text field less.

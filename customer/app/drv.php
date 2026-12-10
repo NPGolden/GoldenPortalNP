@@ -45,12 +45,23 @@ function drv_people(): array {
     return $c = $a + $b;
 }
 function drv_people_options(int $sel = 0): string {
-    $h = '<option value="">—</option>'; $P = drv_people(); $g = null;
+    $h = '<option value="">🚚 ' . tt('drv.f_driver') . ' —</option>'; $P = drv_people(); $g = null;
     foreach ($P as $id => $p) { $grp = $p['regular'] ? 'r' : 's'; if ($grp !== $g) { if ($g !== null) $h .= '</optgroup>'; $h .= '<optgroup label="' . tt($p['regular'] ? 'drv.g_regular' : 'drv.g_staff') . '">'; $g = $grp; }
         $h .= '<option value="' . $id . '"' . ($id === $sel ? ' selected' : '') . '>' . e($p['name']) . '</option>'; }
     return $h . ($g !== null ? '</optgroup>' : '');
 }
 function drv_regular_save_from_post(): int { $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? []))))); $ok = array_keys(drv_people()); $ids = array_slice(array_values(array_intersect($ids, $ok)), 0, 60); cp_setting_set('drv_regular', implode(',', $ids)); return count($ids); }
+
+/* ---- vehicles (GAS-CP-R97-361): the cars defined in Planning — one list for the planning and for the transport */
+function drv_vehicles(): array { static $c = null; if ($c !== null) return $c; $c = []; try { if (function_exists('pl_cars')) foreach (pl_cars() as $x) { $n = trim((string)$x['name'] . ((string)($x['plate'] ?? '') !== '' ? ' (' . $x['plate'] . ')' : '')); if ($n !== '') $c[] = mb_substr($n, 0, 80); } } catch (Throwable $e) {} return $c = array_values(array_unique($c)); }
+/** The vehicle as posted: one of the cars of Planning (or the value the transport already had); free text only while no car is defined. */
+function drv_vehicle_in(string $posted, string $had = ''): string { $v = drv_clean($posted, 80); $L = drv_vehicles(); return (!$L || $v === '' || $v === $had || in_array($v, $L, true)) ? $v : $had; }
+/** The field: a drop-down of the cars of Planning; a text box only while none is defined. */
+function drv_vehicle_field(string $cur = '', bool $label = true): string {
+    $L = drv_vehicles(); if (!$L) return '<input name="vehicle" maxlength="80" value="' . e($cur) . '" placeholder="' . tt('drv.f_vehicle') . '" style="max-width:200px;">';
+    $h = '<select name="vehicle" title="' . tt('drv.f_vehicle') . '"><option value="">' . ($label ? '🚗 ' . tt('drv.f_vehicle') . ' —' : '—') . '</option>'; if ($cur !== '' && !in_array($cur, $L, true)) $L[] = $cur;
+    foreach ($L as $x) $h .= '<option value="' . e($x) . '"' . ($x === $cur ? ' selected' : '') . '>' . e($x) . '</option>'; return $h . '</select>';
+}
 
 /* ---- places and maps (links only: no map script, no key) */
 function drv_point(array $j, string $side): string { $c = drv_coord($j[$side . '_lat'] ?? null, $j[$side . '_lng'] ?? null); if ($c) return $c[0] . ',' . $c[1]; return trim((string)$j[$side . '_addr']) !== '' ? trim((string)$j[$side . '_name'] . ', ' . (string)$j[$side . '_addr'], ' ,') : ''; }
@@ -158,7 +169,7 @@ function drv_save_from_post(): int {
     $row = ['title' => $title, 'from_name' => $fromName, 'from_addr' => $g('from_addr', 255), 'from_contact' => $g('from_contact', 160), 'from_lat' => $cF[0] ?? null, 'from_lng' => $cF[1] ?? null,
             'to_kind' => $toKind, 'to_name' => $toName, 'to_addr' => $toAddr, 'to_contact' => $g('to_contact', 160), 'to_lat' => $cT[0] ?? null, 'to_lng' => $cT[1] ?? null, 'warehouse_id' => $wh, 'project_id' => $prj,
             'ready_date' => $ready, 'plan_date' => $plan, 'win_from' => array_key_exists('win_from', $_POST) ? drv_time((string)$_POST['win_from']) : ($f['win_from'] ?? null), 'win_to' => array_key_exists('win_to', $_POST) ? drv_time((string)$_POST['win_to']) : ($f['win_to'] ?? null),
-            'driver_id' => $driver ?: null, 'driver_name' => $driver ? $P[$driver]['name'] : '', 'vehicle' => $g('vehicle', 80), 'seq' => $seq, 'status' => $status, 'note' => $g('note', 600)];
+            'driver_id' => $driver ?: null, 'driver_name' => $driver ? $P[$driver]['name'] : '', 'vehicle' => array_key_exists('vehicle', $_POST) ? drv_vehicle_in((string)$_POST['vehicle'], (string)($f['vehicle'] ?? '')) : (string)($f['vehicle'] ?? ''), 'seq' => $seq, 'status' => $status, 'note' => $g('note', 600)];
     if ($old) { q('UPDATE drv_jobs SET ' . implode(' = ?, ', array_keys($row)) . ' = ?, updated_at = NOW() WHERE id = ?', array_merge(array_values($row), [$id])); drv_log($id, 'edit', $moved ? trim($row['driver_name'] . ' ' . (string)$plan) : null); }
     else { $row += ['job_no' => drv_number(), 'src' => (string)$f['src'], 'po_id' => $f['po_id'] ?? null, 'dn_id' => $f['dn_id'] ?? null, 'created_by' => (int)($u['id'] ?? 0) ?: null, 'created_name' => (string)($u['full_name'] ?? '')];
         q('INSERT INTO drv_jobs (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row)); $id = (int) db()->lastInsertId(); drv_log($id, 'create', $row['driver_name'] !== '' ? trim($row['driver_name'] . ' ' . (string)$plan) : null);
@@ -171,7 +182,7 @@ function drv_save_from_post(): int {
 /** POST drv_assign: ids[] + driver_id + plan_date (+ vehicle) — jobs of the pool, or of another run, given to a person and a day. */
 function drv_assign_from_post(): int {
     $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? []))))), 0, 60); $driver = (int)($_POST['driver_id'] ?? 0); $date = drv_date((string)($_POST['plan_date'] ?? '')); $P = drv_people();
-    if (!$ids) throw new RuntimeException(t('drv.e_pick')); if (!$driver || !isset($P[$driver]) || !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_clean((string)($_POST['vehicle'] ?? ''), 80); $n = 0;
+    if (!$ids) throw new RuntimeException(t('drv.e_pick')); if (!$driver || !isset($P[$driver]) || !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_vehicle_in((string)($_POST['vehicle'] ?? '')); $n = 0;
     foreach ($ids as $id) { $j = drv_load($id); if (!$j || in_array($j['status'], ['delivered', 'cancelled'], true)) continue; $st = $j['status'] === 'collected' ? 'collected' : 'planned'; $prev = (int)$j['driver_id'];
         q('UPDATE drv_jobs SET driver_id = ?, driver_name = ?, plan_date = ?, seq = ?, status = ?, vehicle = IF(? <> \'\', ?, vehicle), fail_note = NULL, updated_at = NOW() WHERE id = ?', [$driver, $P[$driver]['name'], $date, drv_next_seq($driver, $date, $id), $st, $veh, $veh, $id]);
         drv_log($id, 'assign', $P[$driver]['name'] . ' · ' . $date); $n++; $j2 = drv_load($id); if (drv_geo_fill($j2)) $j2 = drv_load($id); if ($prev && $prev !== $driver) drv_tell([$prev], $j, 'removed'); drv_tell([$driver], $j2, 'assigned'); drv_tell(array_diff(drv_followers($j2), [$driver]), $j2, 'planned', $P[$driver]['name']); }
@@ -256,7 +267,7 @@ function drv_po_open(string $q, int $limit, int $offset, ?int &$total = null): a
 /** POST drv_po_add: po[] (+ driver_id + plan_date, vehicle) — a transport for each ticked order: given to the driver at once, or put in the list to be programmed. Returns [made, refused]. */
 function drv_po_add_from_post(): array {
     $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['po'] ?? []))))), 0, 40); if (!$ids) throw new RuntimeException(t('drv.e_pick'));
-    $driver = (int)($_POST['driver_id'] ?? 0); $date = drv_date((string)($_POST['plan_date'] ?? '')); if ($driver && !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_clean((string)($_POST['vehicle'] ?? ''), 80); $keep = $_POST; $ok = 0; $bad = 0;
+    $driver = (int)($_POST['driver_id'] ?? 0); $date = drv_date((string)($_POST['plan_date'] ?? '')); if ($driver && !$date) throw new RuntimeException(t('drv.e_assign')); $veh = drv_vehicle_in((string)($_POST['vehicle'] ?? '')); $keep = $_POST; $ok = 0; $bad = 0;
     foreach ($ids as $id) { if (scalar("SELECT 1 FROM drv_jobs WHERE po_id = ? AND status IN ('pool','planned','collected','failed') LIMIT 1", [$id])) { $bad++; continue; }
         $_POST = ['po_id' => $id] + ($driver ? ['driver_id' => $driver, 'plan_date' => $date, 'vehicle' => $veh] : []); try { drv_save_from_post(); $ok++; } catch (RuntimeException $e) { $bad++; } }
     $_POST = $keep; return [$ok, $bad];
@@ -375,7 +386,7 @@ function drv_line_html(array $jobs, ?array $pos): string {
     elseif (!$next) $h .= ' · ' . tt('drv.line_done');
     return $h . '</div></div>';
 }
-const DRV_LINE_CSS = '.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
+const DRV_LINE_CSS = '.drv-prog{align-items:center;gap:8px;flex-wrap:wrap;}.drv-prog select,.drv-prog input[type=date]{height:40px;min-width:170px;max-width:260px;margin:0;}.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
     . '.drv-node{position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;background:var(--card,#fff);border:2px solid #9AA5B4;}'
     . '.drv-node--done{border-color:#2E7D32;background:#E6F3E7;}.drv-node--next{border-color:#C9A227;background:#FBF4D9;box-shadow:0 0 0 3px rgba(201,162,39,.25);}.drv-node--start{border-color:#1F3A5F;color:#1F3A5F;font-size:10px;}'
     . '.drv-van{position:absolute;top:-24px;transform:translateX(-50%);font-size:18px;line-height:1;filter:grayscale(1);opacity:.75;}.drv-van--on{filter:none;opacity:1;}'
