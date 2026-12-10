@@ -6108,3 +6108,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** `dashboard` over 150 statements (the statements must be read from Settings › System health first). Tickets card of the Projects page still reads per project with open tickets. News feed answering 404 (`superyachtnews.com`): decided after the next report. A release is still not written atomically.
 
 **Security.** See the IT handbook entry. Proposed: the reason of a refused passkey in the login history, written only on a refused sign-in.
+
+## §644 Transport: one stop per place; new transport from project orders (GAS-CP-R97-366, v1.313.2)
+
+**Reported.** With several purchase orders chosen for a transport the run went to the supplier, back, and out again for each order. **Asked.** Collect several orders on a single route; for new transports choose from the purchase orders of a project and send the driver directly.
+
+**Code (`app/drv.php`).** `drv_line_nodes()` rebuilt: collections in the order of the run with all transports of the same place (name and address) together; a delivery is placed when the run reaches its destination to collect there (only for what is already on the vehicle), otherwise after the collections, grouped by destination; neighbours of the same place and kind become one stop with a count; after a collection the open collections at the same place come first. `drv_route_url()` uses these stops. `drv_sort_by_stops()` orders the list of the driver (`drv_mine()`). `drv_po_pick()` (placed orders without a live transport, grouped by project), `drv_po_open()` takes a project; filter `project` on the board. `views/drivers.php`: «From purchase orders of a project» in New transport (multiple choice, action `drv_po_add`).
+
+**Tests (bench).** Three orders of one supplier, one of another, all to the head office, plus a delivery note: stops = supplier ×3, other supplier, head office ×4 delivered, head office collect, vessel. After the first collection the other two of the same supplier come first. Driver list in the same order. New transport from project orders, also an order that is only sent; project filter; pages without warnings; picture of the line checked.
+
+**Not done.** The order between different suppliers is the order in which the transports were added (arrows on the list); the portal does not compute the shortest route — the map link does. Places are the same only when name and address are the same.
+
+**Also.** Two Georgian texts of v1.313.1 completed.

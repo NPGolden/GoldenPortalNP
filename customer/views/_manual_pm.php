@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Transport from project orders (v1.313.2): on Transport and drivers press New transport and pick the purchase orders of your project to send a driver to collect them; several orders of one supplier make one stop.',
       'Projects (v1.313.1): the page reads the offers and the tasks of all its projects together and opens faster on long lists; what you see is unchanged.',
       'Delivery notes ready in the warehouse (v1.313.0): on Transport and drivers you see the notes whose goods wait in the warehouse and can give them to a driver. Transport notifications go only to the driver; follow the progress on the board, the purchase order and the delivery note.',
       'My transport in Golden PM (v1.312.4): when you collect or deliver something yourself, the transport given to you is under More, My transport, in the Golden PM app 1.0.35.',

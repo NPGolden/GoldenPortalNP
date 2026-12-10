@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.313.1** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.313.2** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.313.2 | GAS-CP-R97-366 | 2026-12-10 | Transport: several orders of one supplier collected in one stop and delivered in one stop; new transport from the purchase orders of a project; project filter | — |
 | 1.313.1 | GAS-CP-R97-365 | 2026-12-10 | Corrections after the health report of 10/12/2026: a release is written modules first and entry files last, only the files that differ; slow pages show the time spent loading the code and the state of the code cache; Projects reads the offers and the tasks of the page in one statement each; build date | — |
 | 1.313.0 | GAS-CP-R97-364 | 2026-12-10 | Delivery notes: ready in the warehouse until shipped, vehicle plate, reference, attention and carrier filled in later; ready notes offered in Transport and drivers and shipped by the driver; transport notifications only to the assigned driver | `install/migrate_cp_r97_364_delivery_note_dispatch.sql` |
 | 1.312.4 | GAS-CP-R97-363 | 2026-12-10 | My transport in the Service app (0.8.21) and the Golden PM app (1.0.35) as in the Employee app: list of the run, Collected, Delivered, Could not be done, position | — |

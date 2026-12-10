@@ -69,7 +69,7 @@ function drv_map_url(string $point): string { return $point === '' ? '' : 'https
 function drv_pos_url($lat, $lng): string { $c = drv_coord($lat, $lng); return $c ? drv_map_url($c[0] . ',' . $c[1]) : ''; }
 /** The remaining stops of a run in their order, as one route (from where the driver is). */
 function drv_route_url(array $jobs): string {
-    $pts = []; foreach ($jobs as $j) { if ($j['status'] === 'planned') { $a = drv_point($j, 'from'); if ($a !== '') $pts[] = $a; } if (in_array($j['status'], DRV_OPEN, true)) { $b = drv_point($j, 'to'); if ($b !== '') $pts[] = $b; } }
+    $pts = []; foreach (drv_line_nodes($jobs) as $x) if (!$x['at'] && $x['pt'] !== '' && (!$pts || end($pts) !== $x['pt'])) $pts[] = $x['pt'];   // R97-366: the stops as on the line — one per place
     $pts = array_slice(array_values($pts), 0, 10); if (!$pts) return ''; $dest = array_pop($pts);
     return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' . rawurlencode($dest) . ($pts ? '&waypoints=' . rawurlencode(implode('|', $pts)) : '');
 }
@@ -231,7 +231,9 @@ function drv_mark(int $id, string $what, array $p): array {
 /** The jobs of the signed-in person: open ones up to 14 days ahead (late ones included) and what he delivered today. */
 function drv_mine(): array {
     $u = current_user(); if (!$u || !is_staff() || !drv_has()) return [];
-    return all(DRV_SELECT . " WHERE j.driver_id = ? AND ((j.status IN ('planned','collected') AND j.plan_date <= DATE_ADD(?, INTERVAL 14 DAY)) OR (j.status = 'delivered' AND DATE(j.delivered_at) >= DATE_SUB(?, INTERVAL 1 DAY))) ORDER BY (j.status = 'delivered'), j.plan_date, j.seq, j.id LIMIT 120", [(int)$u['id'], drv_today(), drv_today()]);
+    $rows = all(DRV_SELECT . " WHERE j.driver_id = ? AND ((j.status IN ('planned','collected') AND j.plan_date <= DATE_ADD(?, INTERVAL 14 DAY)) OR (j.status = 'delivered' AND DATE(j.delivered_at) >= DATE_SUB(?, INTERVAL 1 DAY))) ORDER BY (j.status = 'delivered'), j.plan_date, j.seq, j.id LIMIT 120", [(int)$u['id'], drv_today(), drv_today()]);
+    $by = []; $rest = []; foreach ($rows as $r) { if (in_array($r['status'], DRV_OPEN, true)) $by[(string)$r['plan_date']][] = $r; else $rest[] = $r; }   // R97-366: each day in the order of its stops
+    $out = []; foreach ($by as $day) $out = array_merge($out, drv_sort_by_stops($day)); return array_merge($out, $rest);
 }
 function drv_mine_open(): int { static $n = null; if ($n === null) { $u = current_user(); try { $n = ($u && drv_has()) ? (int) scalar("SELECT COUNT(*) FROM drv_jobs WHERE driver_id = ? AND status IN ('planned','collected')", [(int)$u['id']]) : 0; } catch (Throwable $e) { $n = 0; } } return $n; }
 /** The position is taken only from a person who has an open job today or late. */
@@ -246,7 +248,7 @@ function drv_positions(): array {
 }
 
 /* ---- lists */
-function drv_filter(): array { $st = (string)($_GET['st'] ?? ''); return ['date' => drv_date((string)($_GET['date'] ?? '')) ?: drv_today(), 'driver' => (int)($_GET['driver'] ?? 0), 'st' => in_array($st, DRV_ST, true) || $st === 'all' ? $st : '', 'q' => drv_clean((string)($_GET['q'] ?? ''), 80)]; }
+function drv_filter(): array { $st = (string)($_GET['st'] ?? ''); return ['date' => drv_date((string)($_GET['date'] ?? '')) ?: drv_today(), 'driver' => (int)($_GET['driver'] ?? 0), 'st' => in_array($st, DRV_ST, true) || $st === 'all' ? $st : '', 'q' => drv_clean((string)($_GET['q'] ?? ''), 80), 'project' => (int)($_GET['project'] ?? 0)]; }
 function drv_where_q(string $q, array &$a): string { if ($q === '') return ''; $l = '%' . $q . '%'; array_push($a, $l, $l, $l, $l, $l); return ' AND (j.job_no LIKE ? OR j.title LIKE ? OR j.from_name LIKE ? OR j.to_name LIKE ? OR j.driver_name LIKE ?)'; }
 /** The pool: not given to anybody, or reported «could not be done». */
 function drv_pool(string $q, int $limit, int $offset, ?int &$total = null): array { $a = []; $w = " WHERE j.status IN ('pool','failed')" . drv_where_q($q, $a); $total = (int) scalar('SELECT COUNT(*) FROM drv_jobs j' . $w, $a); return all(DRV_SELECT . $w . ' ORDER BY (j.status = \'failed\') DESC, COALESCE(j.ready_date, DATE(j.created_at)), j.id LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset, $a); }
@@ -256,11 +258,12 @@ function drv_history(array $F, int $limit, int $offset, ?int &$total = null): ar
 function drv_of(string $col, int $id): array { if (!drv_has() || !$id || !in_array($col, ['po_id', 'dn_id'], true)) return []; try { return all(DRV_SELECT . " WHERE j.$col = ? AND j.status <> 'cancelled' ORDER BY j.id DESC LIMIT 20", [$id]); } catch (Throwable $e) { return []; } }
 
 /* ---- purchase orders to collect (GAS-CP-R97-360): confirmed orders with lines still to come and no transport under way */
-function drv_po_open(string $q, int $limit, int $offset, ?int &$total = null): array {
+function drv_po_open(string $q, int $limit, int $offset, ?int &$total = null, int $projectId = 0): array {
     if (!drv_has() || !function_exists('po_has') || !po_has()) { $total = 0; return []; } $a = [];
     $w = " FROM po_orders o JOIN companies co ON co.id = o.supplier_id LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN inv_warehouses w ON w.id = o.warehouse_id
            WHERE o.kind = 'po' AND o.status IN ('confirmed','partial') AND EXISTS (SELECT 1 FROM po_lines l WHERE l.order_id = o.id AND l.status IN ('open','partial'))
            AND NOT EXISTS (SELECT 1 FROM drv_jobs j WHERE j.po_id = o.id AND j.status IN ('pool','planned','collected','failed'))";
+    if ($projectId) { $w .= ' AND o.project_id = ?'; $a[] = $projectId; }   // R97-366: the orders of one project
     if ($q !== '') { $l = '%' . $q . '%'; $w .= ' AND (o.po_no LIKE ? OR o.title LIKE ? OR co.name LIKE ? OR p.project_code LIKE ?)'; array_push($a, $l, $l, $l, $l); }
     try { $total = (int) scalar('SELECT COUNT(*)' . $w, $a);
         return all("SELECT o.id, o.po_no, o.title, o.status, o.incoterms, COALESCE(o.expected_date, o.delivery_date) AS due, co.name AS supplier, co.city, p.project_code, v.name AS vessel, w.code AS wh_code,
@@ -293,6 +296,16 @@ function drv_dn_add_from_post(): array {
     foreach ($ids as $id) { if (scalar("SELECT 1 FROM drv_jobs WHERE dn_id = ? AND status IN ('pool','planned','collected','failed') LIMIT 1", [$id]) || !scalar("SELECT 1 FROM inv_delivery_notes WHERE id = ? AND status = 'issued' AND ship = 'ready'", [$id])) { $bad++; continue; }
         $_POST = ['dn_id' => $id] + ($driver ? ['driver_id' => $driver, 'plan_date' => $date, 'vehicle' => $veh] : []); try { drv_save_from_post(); $ok++; } catch (RuntimeException $e) { $bad++; } }
     $_POST = $keep; return [$ok, $bad];
+}
+
+/** The placed purchase orders a transport can be made for, grouped by project — for «New transport». [project label => [[id, label], …]] */
+function drv_po_pick(int $projectId = 0): array {
+    if (!drv_has() || !function_exists('po_has') || !po_has()) return []; $a = []; $w = '';
+    if ($projectId) { $w = ' AND o.project_id = ?'; $a[] = $projectId; }
+    try { $rows = all("SELECT o.id, o.po_no, o.title, o.status, co.name AS supplier, p.project_code, p.name AS project_name, v.name AS vessel FROM po_orders o JOIN companies co ON co.id = o.supplier_id LEFT JOIN projects p ON p.id = o.project_id LEFT JOIN vessels v ON v.id = p.vessel_id
+                      WHERE o.kind = 'po' AND o.status IN ('sent','awarded','confirmed','partial') AND NOT EXISTS (SELECT 1 FROM drv_jobs j WHERE j.po_id = o.id AND j.status IN ('pool','planned','collected','failed'))" . $w . ' ORDER BY (p.project_code IS NULL), p.project_code, o.id DESC LIMIT 400', $a); } catch (Throwable $e) { return []; }
+    $g = []; foreach ($rows as $r) { $k = trim((string)($r['project_code'] ?? '') . ' ' . (string)($r['vessel'] ?? '')) ?: t('drv.no_project'); $g[$k][] = [(int)$r['id'], mb_strimwidth(trim((string)$r['po_no'] . ' · ' . (string)$r['supplier'] . ((string)($r['title'] ?? '') !== '' ? ' · ' . $r['title'] : '')), 0, 110, '…')]; }
+    return $g;
 }
 
 /* ---- small pieces of pages */
@@ -382,14 +395,31 @@ function drv_weekly(): void {
 }
 /** The stops of a run in their order: what is done by its time, then what is open by the order of the run (collection, then delivery). */
 function drv_line_nodes(array $jobs): array {
-    $done = []; $open = [];
-    foreach ($jobs as $j) { if (!in_array($j['status'], ['planned', 'collected', 'delivered'], true)) continue;
-        $pc = drv_coord($j['c_lat'] ?? null, $j['c_lng'] ?? null) ?: drv_coord($j['from_lat'] ?? null, $j['from_lng'] ?? null); $dc = drv_coord($j['d_lat'] ?? null, $j['d_lng'] ?? null) ?: drv_coord($j['to_lat'] ?? null, $j['to_lng'] ?? null);
-        $a = ['k' => 'c', 'job' => (int)$j['id'], 'no' => (string)$j['job_no'], 'name' => (string)$j['from_name'], 'at' => $j['collected_at'] ?: null, 'c' => $pc, 'win' => $j['win_from'] ? substr((string)$j['win_from'], 0, 5) : ''];
-        $b = ['k' => 'd', 'job' => (int)$j['id'], 'no' => (string)$j['job_no'], 'name' => (string)$j['to_name'], 'at' => $j['delivered_at'] ?: null, 'c' => $dc, 'win' => $j['win_to'] ? substr((string)$j['win_to'], 0, 5) : ''];
-        if ($a['at']) $done[] = $a; else $open[] = $a; if ($b['at']) $done[] = $b; else $open[] = $b; }
+    /* R97-366: one stop per place. Everything of the same supplier is collected in one stop, and everything for the same destination is delivered in one stop:
+       the collections come in the order of the run; a delivery waits until the run reaches its destination to collect there, or until the collections are over. */
+    $key = fn(string $n, string $a) => mb_strtolower(trim($n) . '|' . trim($a));
+    $mk = function (array $j, string $k): array { $s = $k === 'c' ? 'from' : 'to'; $at = $j[$k === 'c' ? 'collected_at' : 'delivered_at'] ?: null;
+        $c = drv_coord($j[$k . '_lat'] ?? null, $j[$k . '_lng'] ?? null) ?: drv_coord($j[$s . '_lat'] ?? null, $j[$s . '_lng'] ?? null); $w = $j[$k === 'c' ? 'win_from' : 'win_to'] ?? null;
+        return ['k' => $k, 'job' => (int)$j['id'], 'jobs' => [(int)$j['id']], 'no' => (string)$j['job_no'], 'name' => (string)$j[$s . '_name'], 'at' => $at, 'c' => $c, 'win' => $w ? substr((string)$w, 0, 5) : '', 'n' => 1, 'pt' => drv_point($j, $s)]; };
+    $done = []; $picks = []; $drops = [];
+    foreach ($jobs as $j) { if (!in_array($j['status'], ['planned', 'collected', 'delivered'], true)) continue; $a = $mk($j, 'c'); $b = $mk($j, 'd'); $a['key'] = $key((string)$j['from_name'], (string)$j['from_addr']); $b['key'] = $key((string)$j['to_name'], (string)$j['to_addr']);
+        if ($a['at']) $done[] = $a; else $picks[] = $a; if ($b['at']) $done[] = $b; else $drops[] = $b; }
     usort($done, fn($x, $y) => strcmp((string)$x['at'], (string)$y['at']));
-    return array_merge($done, $open);
+    if ($done && end($done)['k'] === 'c') { $here = end($done)['key']; usort($picks, fn($x, $y) => (int)($y['key'] === $here) <=> (int)($x['key'] === $here)); }   // first what is still to collect where the driver has just collected (usort keeps the order of equals)
+    $have = []; foreach ($jobs as $j) if ($j['status'] === 'collected') $have[(int)$j['id']] = 1;   // what is already on the vehicle
+    $open = []; $flush = function (?string $only) use (&$open, &$drops, &$have) { $rest = []; foreach ($drops as $d) { if (($only === null || ($d['key'] === $only && isset($have[$d['job']])))) $open[] = $d; else $rest[] = $d; } $drops = $rest; };
+    $seen = []; foreach ($picks as $pk) { if (!isset($seen[$pk['key']])) { $seen[$pk['key']] = 1; $flush($pk['key']); foreach ($picks as $q) if ($q['key'] === $pk['key']) { $open[] = $q; $have[$q['job']] = 1; } } }
+    $order = []; foreach ($drops as $d) $order[$d['key']] = 1; foreach (array_keys($order) as $k) $flush($k);
+    $out = [];   // neighbours at the same place and of the same kind become one stop
+    foreach (array_merge($done, $open) as $x) { $i = count($out) - 1;
+        if ($i >= 0 && $out[$i]['k'] === $x['k'] && $out[$i]['key'] === $x['key'] && (bool)$out[$i]['at'] === (bool)$x['at']) { $out[$i]['jobs'][] = $x['job']; $out[$i]['no'] .= ', ' . $x['no']; $out[$i]['n']++; if ($x['at']) $out[$i]['at'] = max((string)$out[$i]['at'], (string)$x['at']); if (!$out[$i]['c']) $out[$i]['c'] = $x['c']; if ($out[$i]['pt'] === '') $out[$i]['pt'] = $x['pt']; if ($out[$i]['win'] === '') $out[$i]['win'] = $x['win']; }
+        else $out[] = $x; }
+    return $out;
+}
+/** The open transports of one run in the order of its stops — for the list of the driver, so that the orders of one supplier stand together. */
+function drv_sort_by_stops(array $jobs): array {
+    $pos = []; foreach (drv_line_nodes($jobs) as $i => $x) if (!$x['at']) foreach ($x['jobs'] as $id) if (!isset($pos[$id])) $pos[$id] = $i;
+    $k = 0; $rows = array_map(function ($j) use (&$k, $pos) { return [$pos[(int)$j['id']] ?? 9999, $k++, $j]; }, $jobs); usort($rows, fn($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]); return array_column($rows, 2);
 }
 /** The run as a straight line: start → stops → finish, with the driver on it. $pos = his last position row or null. */
 function drv_line_html(array $jobs, ?array $pos, int $mark = 0, bool $compact = false): string {
@@ -402,7 +432,7 @@ function drv_line_html(array $jobs, ?array $pos, int $mark = 0, bool $compact = 
     $h .= '<span class="drv-node drv-node--start" style="left:0%;" title="' . tt('drv.line_start') . '">▶</span>';
     foreach ($N as $i => $x) { $cls = $x['at'] ? 'done' : ($i === $doneN ? 'next' : 'todo');
         $tip = ($x['k'] === 'c' ? t('drv.f_from') : t('drv.f_to')) . ' ' . $x['name'] . ' · ' . $x['no'] . ($x['at'] ? ' · ' . fmt_datetime((string)$x['at']) : ($x['win'] !== '' ? ' · ' . $x['win'] : '')) . (!$x['c'] ? ' · ' . t('drv.line_nocoord') : '');
-        $h .= '<a class="drv-node drv-node--' . $cls . ($mark && $x['job'] === $mark ? ' drv-node--mine' : '') . '" style="left:' . round(($i + 1) * $step, 2) . '%;" href="' . url('drivers', ['id' => $x['job']]) . '" title="' . e($tip) . '">' . ($x['k'] === 'c' ? '📦' : '🏁') . '</a>'; }
+        $h .= '<a class="drv-node drv-node--' . $cls . ($mark && in_array($mark, $x['jobs'], true) ? ' drv-node--mine' : '') . '" style="left:' . round(($i + 1) * $step, 2) . '%;" href="' . url('drivers', ['id' => $x['job']]) . '" title="' . e($tip) . '">' . ($x['k'] === 'c' ? '📦' : '🏁') . ($x['n'] > 1 ? '<i class="drv-n">' . (int)$x['n'] . '</i>' : '') . '</a>'; }
     if ($doneN < $n || $p) $h .= '<span class="drv-van' . ($online ? ' drv-van--on' : '') . '" style="left:' . round($at, 2) . '%;" title="' . e($pos ? t('drv.last_pos') . ' ' . fmt_datetime((string)$pos['at']) : t('drv.no_pos')) . '">🚚</span>';
     $h .= '</div><div class="drv-labels">';
     if (!$compact) foreach ($N as $i => $x) $h .= '<span style="left:' . round(($i + 1) * $step, 2) . '%;" class="' . ($x['at'] ? 'is-done' : ($i === $doneN ? 'is-next' : '')) . '">' . e(mb_strimwidth($x['name'], 0, 22, '…')) . ($x['at'] ? '<br>' . e(substr((string) fmt_dt_doc((string)$x['at']), 11, 5)) : ($x['win'] !== '' ? '<br>' . e($x['win']) : '')) . '</span>';
@@ -411,7 +441,7 @@ function drv_line_html(array $jobs, ?array $pos, int $mark = 0, bool $compact = 
     elseif (!$next) $h .= ' · ' . tt('drv.line_done');
     return $h . '</div></div>';
 }
-const DRV_LINE_CSS = '.drv-line--c{margin:22px 16px 0 14px;}.drv-line--c .drv-labels{display:none;}.drv-line--c .drv-state{margin-top:16px;}.drv-line--c .drv-node{width:20px;height:20px;font-size:10px;}.drv-line--c .drv-van{font-size:15px;top:-20px;}.drv-node--mine{outline:3px solid #1F3A5F;outline-offset:1px;}.drv-po-run{margin-top:6px;min-width:220px;}.drv-prog{align-items:center;gap:8px;flex-wrap:wrap;}.drv-prog select,.drv-prog input[type=date]{height:40px;min-width:170px;max-width:260px;margin:0;}.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
+const DRV_LINE_CSS = '.drv-line--c{margin:22px 16px 0 14px;}.drv-line--c .drv-labels{display:none;}.drv-line--c .drv-state{margin-top:16px;}.drv-line--c .drv-node{width:20px;height:20px;font-size:10px;}.drv-line--c .drv-van{font-size:15px;top:-20px;}.drv-n{position:absolute;top:-7px;right:-9px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#1F3A5F;color:#fff;font:700 10px/16px Arial,sans-serif;font-style:normal;text-align:center;}.drv-node--mine{outline:3px solid #1F3A5F;outline-offset:1px;}.drv-po-run{margin-top:6px;min-width:220px;}.drv-prog{align-items:center;gap:8px;flex-wrap:wrap;}.drv-prog select,.drv-prog input[type=date]{height:40px;min-width:170px;max-width:260px;margin:0;}.drv-line{margin:26px 48px 4px 18px;}.drv-track{position:relative;height:6px;border-radius:3px;background:var(--line,#D9DEE5);}.drv-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#2E7D32;}'
     . '.drv-node{position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;background:var(--card,#fff);border:2px solid #9AA5B4;}'
     . '.drv-node--done{border-color:#2E7D32;background:#E6F3E7;}.drv-node--next{border-color:#C9A227;background:#FBF4D9;box-shadow:0 0 0 3px rgba(201,162,39,.25);}.drv-node--start{border-color:#1F3A5F;color:#1F3A5F;font-size:10px;}'
     . '.drv-van{position:absolute;top:-24px;transform:translateX(-50%);font-size:18px;line-height:1;filter:grayscale(1);opacity:.75;}.drv-van--on{filter:none;opacity:1;}'
