@@ -6057,3 +6057,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The line shows the whole run of the driver, so stops of other orders appear as boxes and flags with their names only on the order page and on hover.
 
 **Security.** The line is shown to staff who may open the purchase order; it carries the name of the driver and his online state, no coordinates.
+
+## §641 My transport in the Service and Golden PM apps (GAS-CP-R97-363, v1.312.4)
+
+**Asked.** Service engineers, project managers and employees are all possible drivers and must act in the process (declare the collection, the delivery) from their own app.
+
+**Code.** `mobile/js/drv.js` and `mobile-pm/js/drv.js` (the same file as in the Employee app), loaded in `index.html`, kept by the service worker, route `#/run`, card on More, calls `runMine`, `runMark`, `runPos`, demonstration data (invented). Service app 0.8.21, Golden PM 1.0.35. The app interface (`/my-run…`) was already open to every staff app; no server change.
+
+**Tests.** Demonstration mode in the three apps (Service, PM, Employee): card on More with the number, list, Collected, Delivered with the receiver, Could not be done refused without a reason and sent with one; no script errors.
+
+**Not done.** The goods receipt is not booked from the apps: it stays with the warehouse in the portal. The Golden HR and the customer app do not carry the screen. The presses need a connection. Not tried on real phones.
+
+**Security.** No new call and no new right: a person reads and presses only his own transport in whichever app he signs in to.
