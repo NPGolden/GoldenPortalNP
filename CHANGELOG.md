@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.315.0** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.315.1** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.315.1 | GAS-CP-R97-371 | 2026-12-10 | Inventory: the items of the cable categories are kept by lot automatically, existing and new; category tick | — |
 | 1.315.0 | GAS-CP-R97-370 | 2026-12-10 | Inventory: items kept by lot (drums of cable) - lots with drum number and location per warehouse, chosen on every movement, goods receipt, delivery note and transfer; printed on the delivery note | `install/migrate_cp_r97_370_inventory_lots.sql` |
 | 1.314.2 | GAS-CP-R97-369 | 2026-12-10 | Tools and equipment: recipient e-mail of the delivery note chosen from the list of staff; the person in charge on site proposed as recipient | — |
 | 1.314.1 | GAS-CP-R97-368 | 2026-12-10 | Apps: the times of Collected and Delivered in My transport, and of tools handed over, shown in the time of the portal (were two hours behind) | — |

@@ -54,6 +54,7 @@ function stk_category_save_from_post(int $id): int {
     $dup = scalar('SELECT id FROM inv_categories WHERE LOWER(name) = LOWER(?) AND id <> ?', [$name, $id]); if ($dup) throw new RuntimeException(t('stk.cat_dup'));
     if ($id) q('UPDATE inv_categories SET name = ?, parent_id = ?, code_prefix = ?, sort_order = ?, is_active = ? WHERE id = ?', [$name, $parent, $prefix, $sort, $act, $id]);
     else { q('INSERT INTO inv_categories (name, parent_id, code_prefix, sort_order) VALUES (?,?,?,?)', [$name, $parent, $prefix, $sort]); $id = (int) db()->lastInsertId(); }
+    if (function_exists('lot_cat_set') && isset($_POST['lot_cat_sent'])) lot_cat_set($id, !empty($_POST['lot_cat']));   // R97-371
     return $id;
 }
 function stk_category_merge(int $from, int $into): void { require_pr_admin(); if ($from === $into || !$from || !$into) return; q('UPDATE inv_items SET category_id = ? WHERE category_id = ?', [$into, $from]); q('UPDATE inv_categories SET parent_id = ? WHERE parent_id = ?', [$into, $from]); q('DELETE FROM inv_categories WHERE id = ?', [$from]); }
@@ -147,7 +148,8 @@ function stk_item_quick_create(array $d): int {
     $u = current_user();
     q('INSERT INTO inv_items (code, description, category_id, unit, maker, factory_code, status, currency, preferred_supplier_id, created_by) VALUES (?,?,?,?,?,?,\'active\',\'EUR\',?,?)',
       [$code, $desc, (int)($d['category_id'] ?? 0) ?: null, stk_unit_norm((string)($d['unit'] ?? 'pcs')), mb_substr(trim((string)($d['maker'] ?? '')), 0, 80) ?: null, mb_substr(trim((string)($d['part_no'] ?? '')), 0, 80) ?: null, (int)($d['supplier_id'] ?? 0) ?: null, (int)($u['id'] ?? 0) ?: null]);
-    $id = (int) db()->lastInsertId(); if (function_exists('sup_maker_add') && !empty($d['supplier_id']) && !empty($d['maker'])) { try { sup_maker_add((int)$d['supplier_id'], (string)$d['maker'], false); } catch (Throwable $e) {} }
+    $id = (int) db()->lastInsertId(); if (function_exists('lot_cat_default')) lot_cat_default($id);   // R97-371
+    if (function_exists('sup_maker_add') && !empty($d['supplier_id']) && !empty($d['maker'])) { try { sup_maker_add((int)$d['supplier_id'], (string)$d['maker'], false); } catch (Throwable $e) {} }
     cache_bump_later('inv'); return $id;
 }
 function stk_item_save_from_post(int $id): int {
@@ -160,11 +162,12 @@ function stk_item_save_from_post(int $id): int {
     $status = in_array($_POST['status'] ?? '', ['active', 'obsolete', 'blocked'], true) ? $_POST['status'] : 'active';
     $pref = (int)($_POST['preferred_supplier_id'] ?? 0) ?: null; $cur = strtoupper(mb_substr((string)($_POST['currency'] ?? 'EUR'), 0, 3)) ?: 'EUR';
     $vals = [$code, $desc, $s('description_en', 255), $cat, $unit, $pack, $s('maker', 80), $s('factory_code', 80), $s('barcode', 64), $s('location', 60), $min, $status, $cur, $pref, $s('notes', 4000)];
+    $isNewItem = !$id;
     if ($id) { $vals[] = $id; q('UPDATE inv_items SET code=?, description=?, description_en=?, category_id=?, unit=?, pack_qty=?, maker=?, factory_code=?, barcode=?, location=?, min_stock=?, status=?, currency=?, preferred_supplier_id=?, notes=? WHERE id=?', $vals); }
     else { $u = current_user(); $vals[] = (int)$u['id']; q('INSERT INTO inv_items (code, description, description_en, category_id, unit, pack_qty, maker, factory_code, barcode, location, min_stock, status, currency, preferred_supplier_id, notes, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $vals); $id = (int) db()->lastInsertId(); }
     if (stk_nv_has() && isset($_POST['nv_sent'])) q('UPDATE inv_items SET no_valuation = ? WHERE id = ?', [(int)!empty($_POST['no_valuation']), $id]);   // R97-118
     if (function_exists('sn_has') && sn_has() && isset($_POST['sn_sent'])) { $as = (int)!empty($_POST['is_asset']); q('UPDATE inv_items SET is_asset = ?, track_serial = ? WHERE id = ?', [$as, (int)($as || !empty($_POST['track_serial'])), $id]); }   // R97-252: a company asset is always followed by serial number
-    if (function_exists('lot_has') && lot_has() && isset($_POST['lot_sent'])) lot_set_tracked($id, !empty($_POST['lot_tracked']));   // R97-370
+    if (function_exists('lot_has') && lot_has() && isset($_POST['lot_sent'])) lot_set_tracked($id, !empty($_POST['lot_tracked']) || ($isNewItem && function_exists('lot_cat_on') && lot_cat_on((int)$cat) && empty($_POST['track_serial']) && empty($_POST['is_asset'])));   // R97-370 · R97-371: a new item of a cable category starts kept by lot
     if (function_exists('swl_has') && swl_has()) q('UPDATE inv_items SET item_type = ? WHERE id = ?', [in_array($_POST['item_type'] ?? '', ITEM_TYPES, true) ? $_POST['item_type'] : 'part', $id]);   // R88-001
     if (function_exists('stc_has') && stc_has()) q('UPDATE inv_items SET is_consumable = ?, alert_low = ?, reorder_qty = ? WHERE id = ?', [(int)!empty($_POST['is_consumable']), (int)!empty($_POST['alert_low']), ($_POST['reorder_qty'] ?? '') !== '' ? (float) str_replace(',', '.', (string)$_POST['reorder_qty']) : null, $id]);   // R87-001
     if (!empty($_FILES['photo']['name']) && function_exists('cp_store_file')) { $fid = cp_store_file($_FILES['photo'], 0, null, 'photo', 'internal', $code); if ($fid) q('UPDATE inv_items SET file_id = ? WHERE id = ?', [$fid, $id]); }
@@ -399,7 +402,7 @@ function stk_import_apply(array $parsed, string $mode, int $whId, string $priceD
             $it = one('SELECT id, last_price FROM inv_items WHERE code = ?', [$r['code']]); $cat = $catOf($r['category']); $sup = $supOf($r['supplier']);
             if (in_array($mode, ['full', 'items'], true)) {
                 if ($it) { q('UPDATE inv_items SET description = ?, description_en = COALESCE(?, description_en), category_id = COALESCE(?, category_id), unit = ?, pack_qty = COALESCE(?, pack_qty), maker = COALESCE(?, maker), factory_code = COALESCE(?, factory_code), barcode = COALESCE(?, barcode), location = COALESCE(?, location), min_stock = COALESCE(?, min_stock), preferred_supplier_id = COALESCE(?, preferred_supplier_id) WHERE id = ?', [$r['description'], $r['description_en'], $cat, $r['unit'], $r['pack_qty'], $r['maker'], $r['factory_code'], $r['barcode'], $r['location'], $r['min_stock'], $sup, $it['id']]); $res['updated']++; }
-                else { q('INSERT INTO inv_items (code, description, description_en, category_id, unit, pack_qty, maker, factory_code, barcode, location, min_stock, preferred_supplier_id, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$r['code'], $r['description'], $r['description_en'], $cat, $r['unit'], $r['pack_qty'], $r['maker'], $r['factory_code'], $r['barcode'], $r['location'], $r['min_stock'] ?? 0, $sup, $u['id']]); $it = ['id' => (int) db()->lastInsertId(), 'last_price' => null]; $res['new']++; }
+                else { q('INSERT INTO inv_items (code, description, description_en, category_id, unit, pack_qty, maker, factory_code, barcode, location, min_stock, preferred_supplier_id, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$r['code'], $r['description'], $r['description_en'], $cat, $r['unit'], $r['pack_qty'], $r['maker'], $r['factory_code'], $r['barcode'], $r['location'], $r['min_stock'] ?? 0, $sup, $u['id']]); $it = ['id' => (int) db()->lastInsertId(), 'last_price' => null]; if (function_exists('lot_cat_default')) lot_cat_default((int)$it['id']);   /* R97-371 */ $res['new']++; }
             }
             if (!$it) continue;
             if (in_array($mode, ['full', 'prices'], true) && $r['price'] !== null && $r['price'] >= 0) { $same = one("SELECT id FROM inv_prices WHERE item_id = ? AND source = 'erp' AND priced_at = ? AND unit_price = ?", [$it['id'], $priceDate, round($r['price'], 4)]); if (!$same) { stk_price_add((int)$it['id'], $r['price'], ['priced_at' => $priceDate, 'source' => 'erp', 'supplier_id' => $sup, 'note' => 'ERP']); $res['prices']++; } }

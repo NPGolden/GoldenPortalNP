@@ -6,7 +6,7 @@ $u = require_staff();
 if (!function_exists('pr_can') || !pr_can()) { http_response_code(403); layout_head(t('stk.title'), 'inventory'); echo '<h1>' . tt('err.noaccess') . '</h1><p class="hint">' . tt('stk.noaccess_hint') . '</p>'; layout_foot(); return; }
 $f = ['q' => trim((string)($_GET['q'] ?? '')), 'cat' => (int)($_GET['cat'] ?? 0), 'maker' => (string)($_GET['maker'] ?? ''), 'status' => in_array($_GET['status'] ?? '', ['active', 'obsolete', 'blocked', 'all'], true) ? $_GET['status'] : 'active', 'stock' => in_array($_GET['stock'] ?? '', ['instock', 'zero', 'below', 'reserved'], true) ? $_GET['stock'] : 'any', 'slow' => (int)($_GET['slow'] ?? 0), 'loc' => trim((string)($_GET['loc'] ?? '')), 'sort' => (string)($_GET['sort'] ?? ''), 'nv' => (int)!empty($_GET['nv'])];
 $f['type'] = function_exists('swl_has') && swl_has() && in_array($_GET['type'] ?? '', ITEM_TYPES, true) ? $_GET['type'] : '';   // R88-001
-$priced = stk_price_visible(); $admin = pr_admin();
+$priced = stk_price_visible(); $admin = pr_admin(); if (function_exists('lot_auto')) lot_auto();   // R97-371: the items of the cable categories become kept by lot, a few hundred per page view until none is left
 if (($_GET['format'] ?? '') === 'xlsx') { stk_export_xlsx(stk_items($f)); exit; }   // the Excel file holds every item of the filters
 $tab = in_array($_GET['tab'] ?? '', ['items', 'valuation', 'categories', 'research', 'shortages', 'software'], true) ? $_GET['tab'] : 'items';
 $cats = stk_categories(false); $makers = stk_makers(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $keep = array_filter($f);
@@ -118,6 +118,7 @@ layout_head(t('stk.title'), 'inventory');
       <div class="grid grid-2"><div class="field"><label><?= tt('stk.parent') ?></label><select name="parent_id"><option value="">—</option><?php foreach ($cats as $c): if ($ec && (int)$c['id'] === (int)$ec['id']) continue; ?><option value="<?= (int)$c['id'] ?>"<?= $sel($c['id'], $ec['parent_id'] ?? 0) ?>><?= e($c['name']) ?></option><?php endforeach; ?></select></div>
         <div class="field"><label><?= tt('stk.code_prefix') ?></label><input name="code_prefix" maxlength="12" value="<?= e($ec['code_prefix'] ?? '') ?>" placeholder="e.g. REL"></div>
         <div class="field"><label><?= tt('stk.sort') ?></label><input name="sort_order" type="number" value="<?= (int)($ec['sort_order'] ?? 0) ?>"></div></div>
+      <?php if (function_exists('lot_has') && lot_has()): /* R97-371 */ ?><div class="field"><input type="hidden" name="lot_cat_sent" value="1"><label class="chk"><input type="checkbox" name="lot_cat" value="1"<?= $ec && lot_cat_on((int)$ec['id']) ? ' checked' : '' ?>> 🧵 <?= tt('lot.cat') ?></label><span class="hint"><?= tt('lot.cat_hint') ?></span></div><?php endif; ?>
       <?php if ($ec): ?><label class="chk"><input type="checkbox" name="is_active" value="1"<?= $ec['is_active'] ? ' checked' : '' ?>> <?= tt('au.active') ?></label><?php endif; ?>
       <div class="btn-row"><button class="btn btn--gold" type="submit"><?= tt('btn.save') ?></button><?php if ($ec): ?><a class="btn btn--ghost" href="<?= url('inventory', ['tab' => 'categories']) ?>"><?= tt('btn.cancel') ?></a><?php endif; ?></div>
     </form>
