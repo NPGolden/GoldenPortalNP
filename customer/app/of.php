@@ -103,6 +103,7 @@ function of_list(array $f = []): array {
     if (!of_has()) return [];
     [$scope, $args] = scope_sql('p'); $w = [$scope]; $ob = function_exists('ob_has') && ob_has(); $vcol = $ob ? 'COALESCE(o.vessel_id, p.vessel_id)' : 'p.vessel_id';
     foreach (['project' => 'o.project_id', 'sub' => 'o.subproject_id', 'vessel' => $vcol, 'customer' => 'p.customer_id'] + ($ob ? ['ticket' => 'o.ticket_id'] : []) as $k => $col) if (!empty($f[$k])) { $w[] = "{$col} = ?"; $args[] = (int)$f[$k]; }
+    if (!empty($f['projects']) && is_array($f['projects'])) { $pp = array_values(array_unique(array_filter(array_map('intval', $f['projects'])))); if ($pp) $w[] = 'o.project_id IN (' . implode(',', $pp) . ')'; }   // R97-363: the offers of every project of a page in one statement
     if (!is_staff()) $w[] = "o.status <> 'draft'";
     // R96-002: branch of an offer = its sub-project's branch, else the project's, else the default branch (as br_of())
     if (!empty($f['branch']) && is_staff() && function_exists('br_has') && br_has()) { $w[] = 'COALESCE(s.branch_id, p.branch_id, ?) = ?'; array_push($args, (int)br_default()['id'], (int)$f['branch']); }

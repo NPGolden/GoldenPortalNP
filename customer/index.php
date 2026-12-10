@@ -152,6 +152,7 @@ date_default_timezone_set(tz_app());                                            
 require __DIR__ . '/app/td.php';
 require __DIR__ . '/app/fk.php';
 require __DIR__ . '/app/wc.php';
+perf_mark('code');                     // R97-363: the modules are loaded — the part of "start" spent reading the code
 
 if (defined('CP_TICK')) return;   // R97-196: customer/tick.php (the clock job) needs the modules, not a page
 session_boot();

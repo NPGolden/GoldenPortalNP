@@ -6057,3 +6057,27 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not done.** The line shows the whole run of the driver, so stops of other orders appear as boxes and flags with their names only on the order page and on hover.
 
 **Security.** The line is shown to staff who may open the purchase order; it carries the name of the driver and his online state, no coordinates.
+
+## §641 Corrections after the health report of 10/12/2026 (GAS-CP-R97-363, v1.312.4)
+
+**Reported (daily health report 10/12/2026, v1.312.1).** [FAIL] PHP error log — two fatal errors of the last seven days, `require app/hsr.php` (04/12) and `require app/psa.php` (08/12), page `rem_state`, version unknown. Build date of the header still 2026-11-30. Slow pages with 1.4–4.1 s in «start» (`subproject_edit` three times in the same second, `dashboard`, `subproject`, `offer`). `projects` with 516 statements.
+
+**Causes found.**
+- `install/update.php` wrote every entry of the zip in the order of the zip. `index.php` with the new `require` was on disk before the new module; a reminder poll arrived in between. Both times fall in the minute of the releases that added the two modules (v1.306.0, v1.308.0). Not a fault of the pages.
+- `CP_BUILD` was not raised with the releases since 30/11.
+- Slow «start»: not confirmed. Session wait and database connection were small and the times do not follow a deployment; the log did not separate the loading of the modules from the rest.
+- `views/projects.php`: `of_list()` once per project with offers (the offers were already read in a batch for the summary), the file names of `_offers_table.php` once per table, `td_card_html()` → `td_list()` once per project.
+
+**Code.**
+- `install/update.php`, step 4: writes `$changed` (the files whose sha256 differs from the manifest, or that are missing) instead of every entry; order by rank — modules and assets, then `/views/`, then the entry files (`index.php`, `customer/*.php`, `employee/*.php`, `customer/api/v1/index.php` and `bootstrap.php`); `opcache_invalidate()` only for the files written; the step reports `written` and `unchanged`.
+- `index.php`: `perf_mark('code')` after the last module. `app/perf.php`: `perf_phases()` gives `code`; `perf_opcache_text()` (`opage` seconds since the code cache was started or restarted, `opmem` % in use, `opfull`). `app/cache.php` `db_meter_finish()`: both added to the 8th field of `slow-pages.log`, only when a slow page is logged. `app/diag.php` and `views/admin_health.php` show them. Texts `ph.c_code`, `ph.c_opc` (six language files).
+- `app/of.php` `of_list()`: filter `projects` (list of ids). `app/td.php`: `td_where()` filter `projects`; `td_card_prime()` (limit `TD_PRIME_MAX`, not kept when reached), `td_card_html()` reads from it when asked for a project alone. `views/projects.php`: `$otBy`, `$otFilesAll`, `td_card_prime()`. `views/_offers_table.php`: uses `$otFilesAll` when the page gives it.
+- `app/version.php`: `CP_BUILD` 2026-12-10. `tools/build-manifest.php`: a note on the error output when version or build date differ from the newest entry of `cp_patches()`.
+
+**Tests.** Syntax of every changed PHP file; equal number of keys in the six language files. Command line: the order of writing on the real list of files of the repository (every module before every view, every view before every entry file); `perf_phases()` with and without the mark; `perf_opcache_text()` with the cache off; the 8th field read back by `perf_phase_text()`; `build-manifest.php` note with a wrong date and silent with the right one.
+
+**Not tested.** No database in this session: the updater was not run end to end (first proof is the next deployment — dry run and backup unchanged), and the Projects page, the offers table and the tasks card were not drawn. Tasks of the same project with the same due time and priority may come in another order than before (the statement has no further order). The opcache figures were not seen with the cache on.
+
+**Not done.** `dashboard` over 150 statements (the statements must be read from Settings › System health first). Tickets card of the Projects page still reads per project with open tickets. News feed answering 404 (`superyachtnews.com`): decided after the next report. A release is still not written atomically.
+
+**Security.** See the IT handbook entry. Proposed: the reason of a refused passkey in the login history, written only on a refused sign-in.

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.312.3** (build 2026-11-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.312.4** (build 2026-12-10). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.312.4 | GAS-CP-R97-363 | 2026-12-10 | Corrections after the health report of 10/12/2026: a release is written modules first and entry files last, only the files that differ; slow pages show the time spent loading the code and the state of the code cache; Projects reads the offers and the tasks of the page in one statement each; build date | — |
 | 1.312.3 | GAS-CP-R97-362 | 2026-12-10 | Purchase orders: while an order is under transport, the list, the pipeline and the order page show the line of the run that carries it, with the driver on it | — |
 | 1.312.2 | GAS-CP-R97-361 | 2026-12-10 | Transport and drivers: the vehicle is chosen from the cars defined in Planning; programming row aligned | — |
 | 1.312.1 | GAS-CP-R97-360 | 2026-12-09 | Transport and drivers: list of purchase orders to collect for the daily programming; the purchase order shows the transport state and its In transit step follows the driver; project managers, Warehouse and Procurement are notified | — |

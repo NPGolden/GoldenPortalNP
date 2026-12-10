@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.312.3';
-const CP_BUILD   = '2026-11-30';
+const CP_VERSION = '1.312.4';
+const CP_BUILD   = '2026-12-10';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-363', 'version' => '1.312.4', 'date' => '2026-12-10', 'title' => 'Corrections after the health report of 10/12/2026: a release is written modules first and entry files last, only the files that differ; slow pages show the time spent loading the code and the state of the code cache; Projects reads the offers and the tasks of the page in one statement each; build date', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-362', 'version' => '1.312.3', 'date' => '2026-12-10', 'title' => 'Purchase orders: while an order is under transport, the list, the pipeline and the order page show the line of the run that carries it, with the driver on it', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-361', 'version' => '1.312.2', 'date' => '2026-12-10', 'title' => 'Transport and drivers: the vehicle is chosen from the cars defined in Planning; programming row aligned', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-360', 'version' => '1.312.1', 'date' => '2026-12-09', 'title' => 'Transport and drivers: list of purchase orders to collect for the daily programming; the purchase order shows the transport state and its In transit step follows the driver; project managers, Warehouse and Procurement are notified', 'db' => null, 'check' => null],

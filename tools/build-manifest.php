@@ -25,3 +25,5 @@ $md = "# " . CP_NAME . " — change log\n\nCurrent version **" . CP_VERSION . "*
 foreach (cp_patches() as $pt) $md .= sprintf("| %s | %s | %s | %s | %s |\n", $pt['version'], $pt['ref'], $pt['date'], $pt['title'], $pt['db'] ? '`' . $pt['db'] . '`' : '—');
 file_put_contents($root . '/CHANGELOG.md', $md);
 echo "manifest: ", count($files), " files, version ", CP_VERSION, "\n";
+// R97-363: the build date follows the newest release of the list — said here when it was left behind
+$top = cp_patches()[0] ?? null; if ($top && ($top['version'] !== CP_VERSION || $top['date'] !== CP_BUILD)) fwrite(STDERR, "NOTE: version.php says " . CP_VERSION . " (" . CP_BUILD . ") but the newest entry of cp_patches() is " . $top['version'] . " (" . $top['date'] . ") - set CP_VERSION / CP_BUILD\n");
