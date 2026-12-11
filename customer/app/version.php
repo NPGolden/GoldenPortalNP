@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.320.0';
+const CP_VERSION = '1.321.0';
 const CP_BUILD   = '2026-12-11';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-385', 'version' => '1.321.0', 'date' => '2026-12-11', 'title' => 'Transport: payment at collection (paid, or the driver pays an amount), offer / order number at the supplier, vessel as collection point or destination, route with several stops created in one go; shown to the driver on My transport and in the apps', 'db' => 'install/migrate_cp_r97_385_transport_pay_ref_vessel_route.sql', 'check' => 'r9ca'],
         ['ref' => 'GAS-CP-R97-384', 'version' => '1.320.0', 'date' => '2026-12-11', 'title' => 'System Budgets: the flat labour rate prices every labour row, rate-card rows included; choice per budget (every labour row, or rows without a rate card only); finished budgets keep the earlier rule', 'db' => 'install/migrate_cp_r97_384_flat_all.sql', 'check' => 'r9c9'],
         ['ref' => 'GAS-CP-R97-383', 'version' => '1.319.0', 'date' => '2026-12-10', 'title' => 'Pages that hold secrets open only with the authenticator code and lock by themselves after 2 minutes without activity: Settings Assistant, Settings Website and mail, Suppliers Notes, ERGANI Connection; openings and wrong codes in the sign-in history', 'db' => 'install/migrate_cp_r97_383_stepup_log.sql', 'check' => 'r9c8'],
         ['ref' => 'GAS-CP-R97-382', 'version' => '1.318.0', 'date' => '2026-12-10', 'title' => 'Payroll, stage 1: page Accounting, Payroll — periods with the sheet of changes (presence, leaves, overtime to be paid, hirings, leavers) locked by HR, checked by the internal accountant and taken over by the external accountant; payroll record per person; pick lists with the import of the code guide of the social security fund, confirmed by the external accountant; staff role External Accountant limited to Payroll; nothing calculated or sent to a State system', 'db' => 'install/migrate_cp_r97_382_payroll_stage1.sql', 'check' => 'r9c7'],
@@ -889,6 +890,7 @@ function cp_migration_state(): array {
         'r9c7' => $has("SHOW TABLES LIKE 'pyr_lists'") && $has("SHOW COLUMNS FROM hr_people LIKE 'pay_run'"),   // R97-382
         'r9c8' => $has("SHOW COLUMNS FROM login_log WHERE Field = 'outcome' AND Type LIKE '%stepup%'"),   // R97-383
         'r9c9' => $has("SHOW COLUMNS FROM sb_budgets LIKE 'flat_all'"),   // R97-384
+        'r9ca' => $has("SHOW COLUMNS FROM drv_jobs LIKE 'pay_mode'"),   // R97-385
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

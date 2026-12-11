@@ -13,9 +13,13 @@ final class PortalDrv {
     private static function at($v): ?string { if (!$v) return null; $d = function_exists('tz_local') ? tz_local((string)$v) : null; return $d ? $d->format('Y-m-d\TH:i:sP') : (string)$v; }
     private static function job(array $j): array {
         $side = fn(string $s) => ['name' => (string)$j[$s . '_name'], 'addr' => (string)$j[$s . '_addr'], 'contact' => (string)$j[$s . '_contact'], 'map' => drv_map_url(drv_point($j, $s))];
+        // R97-385: payment at collection and the number of the supplier travel inside the note too, so the apps already installed show them
+        $pay = function_exists('drv_pay_text') ? drv_pay_text($j, self::lang()) : ''; $sref = (string)($j['ref_no'] ?? '');
+        $note = trim(implode(' · ', array_filter([$pay !== '' ? '💶 ' . $pay : '', $sref !== '' ? '🔖 ' . str_replace('{v}', $sref, self::tr('drv.ref_badge')) : '', (string)$j['note']], fn($x) => $x !== '')));
         return ['id' => (int)$j['id'], 'no' => (string)$j['job_no'], 'title' => (string)$j['title'], 'status' => (string)$j['status'], 'status_label' => self::tr('drv.s_' . $j['status']), 'date' => $j['plan_date'] ?: null, 'seq' => (int)$j['seq'],
                 'from_time' => $j['win_from'] ? substr((string)$j['win_from'], 0, 5) : null, 'to_time' => $j['win_to'] ? substr((string)$j['win_to'], 0, 5) : null, 'vehicle' => (string)$j['vehicle'], 'late' => in_array($j['status'], DRV_OPEN, true) && (string)$j['plan_date'] < drv_today(),
-                'from' => $side('from'), 'to' => $side('to') + ['kind' => self::tr('drv.to_' . $j['to_kind'])], 'note' => (string)$j['note'], 'ref' => (string)($j['po_no'] ?: ($j['dn_no'] ?: '')), 'lines' => drv_lines($j),
+                'from' => $side('from'), 'to' => $side('to') + ['kind' => self::tr('drv.to_' . $j['to_kind'])], 'note' => $note, 'ref' => (string)($j['po_no'] ?: ($j['dn_no'] ?: (string)($j['ref_no'] ?? ''))), 'lines' => drv_lines($j),
+                'pay' => (string)($j['pay_mode'] ?? 'none'), 'pay_amount' => isset($j['pay_amount']) && $j['pay_amount'] !== null ? (float)$j['pay_amount'] : null, 'pay_label' => $pay, 'supplier_ref' => (string)($j['ref_no'] ?? ''), 'chain' => !empty($j['chain_id']) ? (int)$j['chain_id'] : null,
                 'collected_at' => self::at($j['collected_at'] ?? null), 'delivered_at' => self::at($j['delivered_at'] ?? null)];
     }
     public static function mine(): array {

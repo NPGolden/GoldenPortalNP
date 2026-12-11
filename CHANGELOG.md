@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.320.0** (build 2026-12-11). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.321.0** (build 2026-12-11). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.321.0 | GAS-CP-R97-385 | 2026-12-11 | Transport: payment at collection (paid, or the driver pays an amount), offer / order number at the supplier, vessel as collection point or destination, route with several stops created in one go; shown to the driver on My transport and in the apps | `install/migrate_cp_r97_385_transport_pay_ref_vessel_route.sql` |
 | 1.320.0 | GAS-CP-R97-384 | 2026-12-11 | System Budgets: the flat labour rate prices every labour row, rate-card rows included; choice per budget (every labour row, or rows without a rate card only); finished budgets keep the earlier rule | `install/migrate_cp_r97_384_flat_all.sql` |
 | 1.319.0 | GAS-CP-R97-383 | 2026-12-10 | Pages that hold secrets open only with the authenticator code and lock by themselves after 2 minutes without activity: Settings Assistant, Settings Website and mail, Suppliers Notes, ERGANI Connection; openings and wrong codes in the sign-in history | `install/migrate_cp_r97_383_stepup_log.sql` |
 | 1.318.0 | GAS-CP-R97-382 | 2026-12-10 | Payroll, stage 1: page Accounting, Payroll — periods with the sheet of changes (presence, leaves, overtime to be paid, hirings, leavers) locked by HR, checked by the internal accountant and taken over by the external accountant; payroll record per person; pick lists with the import of the code guide of the social security fund, confirmed by the external accountant; staff role External Accountant limited to Payroll; nothing calculated or sent to a State system | `install/migrate_cp_r97_382_payroll_stage1.sql` |
