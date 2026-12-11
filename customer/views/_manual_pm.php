@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'System Budgets, flat labour rate (v1.320.0): with the flat rate in use every labour row is sold at it, rate-card rows included. In the budget settings choose Flat rate applies to: every labour row, or rows without a rate card only. Open budgets were moved to the new rule — check the labour total of your budgets in draft or in work before you finish them.',
       'Pages that hold secrets (v1.319.0): Suppliers – Notes, the settings of the assistant and of the website, and the connection of ERGANI open only with the authenticator code and lock by themselves after 2 minutes without activity.',
       'Payroll, stage 1 (v1.318.0): a new page for HR and the accountants. Nothing changes for project managers; overtime you accept with the settlement «paid» is what the payroll sheet of the month lists as overtime to be paid.',
       'ERGANI (v1.317.2): a security change for Accounting in the ERGANI console. Nothing changes in In / Out or approvals.',

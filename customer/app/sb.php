@@ -69,9 +69,11 @@ function sb_cards(string $zone = 'local'): array {
 function sb_disc(): bool { static $h = null; if ($h === null) { try { $h = sb_has() && (bool) scalar("SHOW COLUMNS FROM sb_labour LIKE 'discount_pct'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** Discount of a line as a factor base: 0 … 100 percent (empty = 0). */
 function sb_disc_pct(array $r): float { $d = $r['discount_pct'] ?? null; return $d === null || $d === '' ? 0.0 : max(0.0, min(100.0, (float)$d)); }
+/** R97-384: does the flat rate of this budget price the rate-card rows as well? (1 = every labour row, the rule for new budgets) */
+function sb_flat_all(array $B): bool { return (int)($B['flat_all'] ?? 1) === 1; }
 function sb_labour_calc(array $B, array $l): array {
     $n = (float)$l['h_normal']; $tv = (float)$l['h_travel']; $ot = (float)$l['h_overtime']; $d = (float)$l['allow_days']; $h = $n + $tv + $ot;
-    $flat = (int)$B['flat_on'] === 1 && trim((string)($l['card'] ?? '')) === '';   // the flat rate prices the discipline rows — all their hours (design OP-02)
+    $flat = (int)$B['flat_on'] === 1 && (sb_flat_all($B) || trim((string)($l['card'] ?? '')) === '');   // R97-384: the flat rate prices every labour row — all its hours; with «rows without a rate card only» the rate-card rows keep their own rate (earlier rule, design OP-02)
     $rate = $flat ? (float)$B['flat_rate'] : (float)$l['rate']; $rot = $flat ? $rate : (($l['rate_ot'] ?? null) !== null && (float)$l['rate_ot'] > 0 ? (float)$l['rate_ot'] : $rate);
     $gross = round(($n + $tv) * $rate + $ot * $rot + $d * (float)$B['allow_rate'], 2); $dp = sb_disc_pct($l); $sale = round($gross * (1 - $dp / 100), 2);   // R97-020: the line discount lowers the whole sale of the line (hours and allowance); the cost stays
     return ['hours' => $h, 'cost' => round($h * (float)$B['cost_rate'] + $d * (float)$B['allow_cost'], 2), 'sale' => $sale, 'gross' => $gross, 'disc' => $dp, 'disc_amt' => round($gross - $sale, 2), 'rate' => $rate, 'rate_ot' => $rot, 'flat' => $flat];
@@ -115,6 +117,13 @@ function sb_get(int $id): ?array {
     $B['parts'] = all('SELECT x.*, i.code AS item_code FROM sb_parts x LEFT JOIN inv_items i ON i.id = x.item_id WHERE x.budget_id = ? ORDER BY x.sort_order, x.id', [$id]);
     $B['expenses'] = all('SELECT * FROM sb_expenses WHERE budget_id = ? ORDER BY sort_order, id', [$id]);
     return $B;
+}
+/** R97-384, once: the stored totals of the open budgets whose rate-card rows are now priced by the flat rate. */
+function sb_flat_fix(): void {
+    if (!sb_has() || (string) cp_setting('sb_flat_fix_384', '') !== '') return;
+    try { if (!scalar("SHOW COLUMNS FROM sb_budgets LIKE 'flat_all'")) return; cp_setting_set('sb_flat_fix_384', date('Y-m-d H:i'));
+        foreach (all("SELECT b.id FROM sb_budgets b WHERE b.flat_on = 1 AND b.flat_all = 1 AND b.status IN ('draft','working') AND EXISTS (SELECT 1 FROM sb_labour l WHERE l.budget_id = b.id AND l.card IS NOT NULL AND l.card <> '') LIMIT 500") as $r) { sb_recalc((int)$r['id']); sb_event((int)$r['id'], 'recalc', 'flat rate on every labour row (v1.320.0)'); }
+    } catch (Throwable $e) {}
 }
 function sb_recalc(int $id): void { $B = sb_get($id); if (!$B) return; $T = sb_totals($B); q('UPDATE sb_budgets SET tot_hours = ?, tot_cost = ?, tot_sale = ? WHERE id = ?', [$T['hours'], $T['cost'], $T['sale'], $id]); }
 function sb_ev_ip(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM sb_events LIKE 'ip'"); } catch (Throwable $e) { $h = false; } } return $h; }
@@ -186,8 +195,8 @@ function sb_save_head_from_post(int $id): ?array {
     $own = (int)($_POST['owner_user_id'] ?? 0); if ($own && !scalar("SELECT id FROM customer_users WHERE id = ? AND role IN ('staff','admin')", [$own])) $own = 0;
     $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['target_date'] ?? '')) ? $_POST['target_date'] : null;
     $pct = fn(string $k, float $def, float $max) => max(0.0, min($max, isset($_POST[$k]) && trim((string)$_POST[$k]) !== '' ? sb_num((string)$_POST[$k]) : $def));
-    q('UPDATE sb_budgets SET title = ?, project_id = ?, subproject_id = ?, owner_user_id = ?, target_date = ?, zone = ?, parts_margin = ?, flat_on = ?, flat_rate = ?, cost_rate = ?, allow_rate = ?, allow_cost = ?, commission_pct = ? WHERE id = ?',
-      [$title, $pid ?: null, $sid ?: null, $own ?: null, $d, ($_POST['zone'] ?? '') === 'overseas' ? 'overseas' : 'local', $pct('parts_margin', 40, 900), empty($_POST['flat_on']) ? 0 : 1, $pct('flat_rate', 52, 9999), $pct('cost_rate', 35, 9999), $pct('allow_rate', 75, 9999), $pct('allow_cost', 75, 9999), $pct('commission_pct', 0, 90), $id]);
+    q('UPDATE sb_budgets SET title = ?, project_id = ?, subproject_id = ?, owner_user_id = ?, target_date = ?, zone = ?, parts_margin = ?, flat_on = ?, flat_all = ?, flat_rate = ?, cost_rate = ?, allow_rate = ?, allow_cost = ?, commission_pct = ? WHERE id = ?',
+      [$title, $pid ?: null, $sid ?: null, $own ?: null, $d, ($_POST['zone'] ?? '') === 'overseas' ? 'overseas' : 'local', $pct('parts_margin', 40, 900), empty($_POST['flat_on']) ? 0 : 1, ($_POST['flat_all'] ?? '1') === '0' ? 0 : 1, $pct('flat_rate', 52, 9999), $pct('cost_rate', 35, 9999), $pct('allow_rate', 75, 9999), $pct('allow_cost', 75, 9999), $pct('commission_pct', 0, 90), $id]);
     if ($B['status'] === 'draft') q("UPDATE sb_budgets SET status = 'working' WHERE id = ?", [$id]);
     $zNew = ($_POST['zone'] ?? '') === 'overseas' ? 'overseas' : 'local'; $rr = null;
     if ($zNew !== (string)$B['zone']) $rr = sb_rerate($id, (string)$B['zone'], $zNew);   // R97-018: a new rate zone re-prices the rate-card lines
@@ -493,7 +502,7 @@ function sb_bucket_defaults(): array {
 /* ───────────── Release 2 (GAS-CP-R97-002): revisions, copy, templates, start from a ticket, Excel export ───────────── */
 
 function sb_r2(): bool { static $h = null; if ($h === null) { try { $h = sb_has() && (bool) scalar("SHOW TABLES LIKE 'sb_revisions'"); } catch (Throwable $e) { $h = false; } } return $h; }
-const SB_SNAP_HEAD = ['title', 'description', 'currency', 'zone', 'parts_margin', 'flat_on', 'flat_rate', 'cost_rate', 'allow_rate', 'allow_cost', 'commission_pct', 'target_date', 'source_ref', 'source_file'];
+const SB_SNAP_HEAD = ['title', 'description', 'currency', 'zone', 'parts_margin', 'flat_on', 'flat_all', 'flat_rate', 'cost_rate', 'allow_rate', 'allow_cost', 'commission_pct', 'target_date', 'source_ref', 'source_file'];
 const SB_SNAP_LAB = ['sort_order', 'code', 'descr', 'section_id', 'discipline_id', 'card', 'bucket', 'h_normal', 'h_travel', 'h_overtime', 'allow_days', 'rate', 'rate_ot', 'discount_pct', 'remarks'];
 const SB_SNAP_PART = ['sort_order', 'code', 'item_id', 'descr', 'qty', 'unit', 'unit_cost', 'margin_pct', 'discount_pct', 'cost_origin', 'remarks'];
 const SB_SNAP_EXP = ['sort_order', 'kind', 'descr', 'cost', 'markup_pct', 'sale', 'in_total'];
@@ -507,7 +516,7 @@ function sb_write_snapshot(int $id, array $S, bool $withHead): void {
     foreach (['sb_labour', 'sb_parts', 'sb_expenses'] as $tb) q("DELETE FROM $tb WHERE budget_id = ?", [$id]);
     $ins = function (string $tb, array $keys, array $rows) use ($id) { if (!sb_disc()) $keys = array_values(array_diff($keys, ['discount_pct', 'markup_pct'])); foreach ($rows as $r) { if (!is_array($r)) continue; $vals = []; foreach ($keys as $k) $vals[] = $r[$k] ?? null; q("INSERT INTO $tb (budget_id, " . implode(', ', $keys) . ') VALUES (?' . str_repeat(',?', count($keys)) . ')', array_merge([$id], $vals)); } };
     $ins('sb_labour', SB_SNAP_LAB, array_slice((array)($S['labour'] ?? []), 0, 500)); $ins('sb_parts', array_merge(SB_SNAP_PART, function_exists('sbp_has') && sbp_has() ? SBP_PART_COLS : []), array_slice((array)($S['parts'] ?? []), 0, SB_MAX_PARTS)); $ins('sb_expenses', SB_SNAP_EXP, array_slice((array)($S['expenses'] ?? []), 0, 200));
-    if ($withHead && is_array($S['head'] ?? null)) { $set = []; $b = []; foreach (SB_SNAP_HEAD as $k) if (array_key_exists($k, $S['head']) && $k !== 'title') { $set[] = "$k = ?"; $b[] = $S['head'][$k]; } if ($set) { $b[] = $id; q('UPDATE sb_budgets SET ' . implode(', ', $set) . ' WHERE id = ?', $b); } }
+    if ($withHead && is_array($S['head'] ?? null)) { $set = []; $b = []; foreach (SB_SNAP_HEAD as $k) if (array_key_exists($k, $S['head']) && $k !== 'title') { $set[] = "$k = ?"; $b[] = $S['head'][$k]; } if (!array_key_exists('flat_all', $S['head'])) { $set[] = 'flat_all = ?'; $b[] = 0; }   /* R97-384: a revision kept before the change was priced with the earlier rule */ if ($set) { $b[] = $id; q('UPDATE sb_budgets SET ' . implode(', ', $set) . ' WHERE id = ?', $b); } }
     sb_recalc($id);
 }
 /** Close the current revision (kept as a snapshot) and continue on the next one: R0 → R1 … Only while the budget is not finished. */
@@ -610,7 +619,7 @@ function sb_from_sub(int $sid, string $priority, ?string $target): int {
 function sb_export_xlsx(array $B): void {
     sb_guard(); require_once __DIR__ . '/xlsxw.php'; $T = sb_totals($B); $sec = sb_sections(); $dis = sb_disciplines(); $r2 = fn(float $v) => round($v, 2);
     $sum = [[t('sb.no'), sb_label($B)], [t('sb.f_title'), (string)$B['title']], [t('th.status'), t('sb.st_' . $B['status'])], [t('sb.priority'), t('sb.pr_' . (in_array($B['priority'] ?? '', SB_PRIORITIES, true) ? $B['priority'] : 'normal'))], [t('sb.project'), trim((string)($B['project_code'] ?? '') . ' ' . (string)($B['sub_code'] ?? '') . ' ' . (string)($B['sub_name'] ?? ''))], [t('sb.owner'), (string)($B['owner_name'] ?? '')], [t('sb.target'), (string)($B['target_date'] ?? '')],
-            [t('sb.parts_margin'), (float)$B['parts_margin']], [t('sb.flat'), (int)$B['flat_on'] ? (float)$B['flat_rate'] : '—'], [t('sb.cost_rate'), (float)$B['cost_rate']], [t('sb.commission'), (float)$B['commission_pct']], ['', ''],
+            [t('sb.parts_margin'), (float)$B['parts_margin']], [t('sb.flat'), (int)$B['flat_on'] ? (float)$B['flat_rate'] : '—'], [t('sb.flat_scope'), (int)$B['flat_on'] ? t(sb_flat_all($B) ? 'sb.flat_all1' : 'sb.flat_all0') : '—'], [t('sb.cost_rate'), (float)$B['cost_rate']], [t('sb.commission'), (float)$B['commission_pct']], ['', ''],
             [t('sb.labour') . ' — ' . t('sb.hours'), $r2($T['hours'])], [t('sb.labour') . ' — ' . t('sb.cost'), $r2($T['lab_cost'])], [t('sb.labour') . ' — ' . t('sb.sale'), $r2($T['lab_sale'])], [t('sb.parts') . ' — ' . t('sb.cost'), $r2($T['parts_cost'])], [t('sb.parts') . ' — ' . t('sb.sale'), $r2($T['parts_sale'])],
             [t('sb.expenses') . ' — ' . t('sb.cost'), $r2($T['exp_cost'])], [t('sb.expenses') . ' — ' . t('sb.sale'), $r2($T['exp_sale'])], [t('sb.total') . ' — ' . t('sb.cost'), $r2($T['cost'])], [t('sb.total') . ' — ' . t('sb.sale'), $r2($T['sale'])], [t('sb.disc_total'), $r2($T['disc'])], [t('sb.markup') . ' %', $T['cost'] > 0.005 ? round(100 * ($T['sale'] - $T['cost']) / $T['cost'], 1) : 0.0], [t('sb.margin') . ' %', $T['margin_pct']]];
     if ((float)$B['commission_pct'] > 0) $sum[] = [t('sb.with_comm', ['p' => (string)(float)$B['commission_pct']]), $r2($T['with_commission'])];

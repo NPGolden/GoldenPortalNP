@@ -6322,3 +6322,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented accounts and secret).** For each of the four pages: account without two-step verification → closed with the link to My account; locked → no form, key field, address or note in the page; 121 s idle → locked; right code → page with the bar; every guarded action refused while locked and passed when open. Suppliers Notes: empty workbook and import also closed. An account without the right cannot open a page with a right code. An opening of one page does not open another. Activity call: 204 open, 423 locked. Sign-in history rows written. Database step twice.
 
 **Proposal.** Payroll pages and the personal data of the HR card as further areas; a shorter list of people with the Purchasing right for Suppliers – Notes.
+
+## §662 System Budgets: flat labour rate on every labour row (GAS-CP-R97-384, v1.320.0)
+
+**Asked.** In a budget with the flat labour rate the row of the electrical designer (rate card E) kept its card price; the flat rate must apply to all labour rows.
+
+**Before.** `sb_labour_calc()` applied the flat rate only to rows without a rate card (design OP-02).
+
+**Database.** `install/migrate_cp_r97_384_flat_all.sql`: `sb_budgets.flat_all` (1 = every labour row). Existing budgets: finished, converted, cancelled → 0 (figures unchanged); draft, working → 1. New budgets 1. Key `r9c9`.
+
+**Code.** `app/sb.php`: `sb_flat_all()`, rule in `sb_labour_calc()`, header save, `SB_SNAP_HEAD` (a revision kept before the change restores as 0), export of the settings, `sb_flat_fix()` (once: stored totals of the open budgets with rate-card rows, history line `recalc`). `app/sbc.php`: checks follow the rule (flat rate zero, card price check skipped under the flat rate for every row), `flat_all` in the comparison of revisions. `views/system_budget.php`: select «Flat rate applies to», hint of the labour card. Texts `sb.flat_scope`, `sb.flat_all1`, `sb.flat_all0`, `sb.lab_hint_flat_all`, `sb.ev_recalc`, `sbc.h_flat_all`; `sb.flat_hint` rewritten.
+
+**Tests (bench, invented budget: flat 60, rows E 140 h at 120, two rows without card at 72, D 208 h at 120).** Before: 16 800 + 18 240 + 960 + 24 960 = 60 960. After, budget in work: 8 400 + 18 240 + 960 + 12 480 = 40 080, stored total refreshed once, history line written, second run does nothing. Finished budget: stays 60 960 with the choice shown as rows without a rate card only. Budget without flat rate: unchanged 64 800. Database step twice. Pages without warnings.
+
+**Note.** Where the flat rate is below the card rate the sale of the budget falls; the choice per budget brings the earlier rule back.

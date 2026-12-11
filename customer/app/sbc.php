@@ -40,7 +40,7 @@ function sbc_c1(array $B, array $T): array {
     if (empty($B['_rev']) && isset($B['tot_cost'])) foreach ([['tot_hours', $T['hours'], 'hours'], ['tot_cost', $T['cost'], 'cost'], ['tot_sale', $T['sale'], 'sale']] as [$col, $calc, $nm]) if (abs((float)$B[$col] - (float)$calc) > 0.011) $F[] = sbc_f(1, 'block', 'stored', ['w' => t('sbc.w_' . $nm), 's' => sbc_m((float)$B[$col]), 'c' => sbc_m((float)$calc)], 'totals');
     $hDisc = 0.0; $hAny = 0.0; $bad = [];
     foreach ($B['labour'] as $l) {
-        $c = sb_labour_calc($B, $l); $h = $c['hours']; $hAny += $h; if (trim((string)($l['card'] ?? '')) === '') $hDisc += $h;
+        $c = sb_labour_calc($B, $l); $h = $c['hours']; $hAny += $h; if ($c['flat'] || trim((string)($l['card'] ?? '')) === '') $hDisc += $h;
         foreach (['h_normal', 'h_travel', 'h_overtime', 'allow_days', 'rate'] as $k) if ((float)($l[$k] ?? 0) < 0) { $bad[] = sbc_f(1, 'block', 'neg', ['l' => sbc_lbl($l)], 'labour'); break; }
         $d = $l['discount_pct'] ?? null; if ($d !== null && $d !== '' && ((float)$d < 0 || (float)$d > 100)) $bad[] = sbc_f(1, 'block', 'disc_range', ['l' => sbc_lbl($l)], 'labour');
         if ($h > 0 && !$c['flat'] && $c['rate'] <= 0) $bad[] = sbc_f(1, 'block', 'lab_norate', ['l' => sbc_lbl($l)], 'labour');
@@ -107,7 +107,7 @@ function sbc_c2(array $B, array $T): array {
 /* ------------------------------------------------------------------ 3 masters */
 function sbc_c3(array $B): array {
     $F = []; $cards = sb_cards((string)$B['zone']); $bad = [];
-    foreach ($B['labour'] as $l) { $c = trim((string)($l['card'] ?? '')); if ($c === '' || (int)$B['flat_on'] === 1 && $c === '') continue; if (!isset($cards[$c])) { if ((float)$l['h_normal'] + (float)$l['h_overtime'] + (float)$l['h_travel'] > 0) $bad[] = sbc_f(3, 'warn', 'card_gone', ['l' => sbc_lbl($l), 'k' => $c], 'labour'); continue; }
+    foreach ($B['labour'] as $l) { $c = trim((string)($l['card'] ?? '')); if ($c === '' || (int)$B['flat_on'] === 1 && sb_flat_all($B)) continue;   /* R97-384: under the flat rate for every row the card price is not used */ if (!isset($cards[$c])) { if ((float)$l['h_normal'] + (float)$l['h_overtime'] + (float)$l['h_travel'] > 0) $bad[] = sbc_f(3, 'warn', 'card_gone', ['l' => sbc_lbl($l), 'k' => $c], 'labour'); continue; }
         if (abs((float)$l['rate'] - (float)$cards[$c]['normal']) >= 0.005) $bad[] = sbc_f(3, 'warn', 'rate_drift', ['l' => sbc_lbl($l), 'r' => sbc_m((float)$l['rate']), 'm' => sbc_m((float)$cards[$c]['normal'])], 'labour');
         elseif ($cards[$c]['overtime'] !== null && ($l['rate_ot'] ?? null) !== null && (float)$l['rate_ot'] > 0 && abs((float)$l['rate_ot'] - (float)$cards[$c]['overtime']) >= 0.005) $bad[] = sbc_f(3, 'warn', 'rate_drift_ot', ['l' => sbc_lbl($l), 'r' => sbc_m((float)$l['rate_ot']), 'm' => sbc_m((float)$cards[$c]['overtime'])], 'labour'); }
     $F = array_merge($F, sbc_cap($bad, 3));
@@ -224,7 +224,7 @@ function sbc_c7(array $B, array $T, array &$extra): array {
     $hd = array_intersect_key($P, array_flip(SB_SNAP_HEAD)) + $P; foreach (['labour', 'parts'] as $k) foreach ($P[$k] as &$r) { $r['__h'] = $hd; } unset($r);   // the previous lines keep the previous header for their price
     $TP = sb_totals($P); $rows = sbc_diff($P, $B); $n = ['added' => 0, 'removed' => 0, 'changed' => 0]; foreach ($rows as $r) $n[$r['ch']]++;
     $dc = $T['cost'] - $TP['cost']; $ds = $T['sale'] - $TP['sale']; $pp = sb_profit_pct($TP['cost'], $TP['sale']); $pn = sb_profit_pct($T['cost'], $T['sale']);
-    $heads = []; foreach (['zone', 'parts_margin', 'flat_on', 'flat_rate', 'cost_rate', 'allow_rate', 'allow_cost', 'commission_pct', 'currency'] as $k) if ((string)($P[$k] ?? '') !== (string)($B[$k] ?? '') && !(is_numeric($P[$k] ?? null) && is_numeric($B[$k] ?? null) && abs((float)$P[$k] - (float)$B[$k]) < 0.005)) $heads[] = t('sbc.h_' . $k) . ' ' . (string)($P[$k] ?? '—') . ' → ' . (string)($B[$k] ?? '—');
+    $heads = []; foreach (['zone', 'parts_margin', 'flat_on', 'flat_all', 'flat_rate', 'cost_rate', 'allow_rate', 'allow_cost', 'commission_pct', 'currency'] as $k) if ((string)($P[$k] ?? '') !== (string)($B[$k] ?? '') && !(is_numeric($P[$k] ?? null) && is_numeric($B[$k] ?? null) && abs((float)$P[$k] - (float)$B[$k]) < 0.005)) $heads[] = t('sbc.h_' . $k) . ' ' . (string)($P[$k] ?? '—') . ' → ' . (string)($B[$k] ?? '—');
     $extra['diff'] = ['prev' => (int)$prevNo, 'cur' => $cur, 'rows' => $rows, 'dc' => $dc, 'ds' => $ds, 'pp' => $pp, 'pn' => $pn, 'heads' => $heads, 'cost0' => $TP['cost'], 'sale0' => $TP['sale']];
     if (!$rows && !$heads) { $F[] = sbc_f(7, 'info', 'rev_same', ['r' => 'R' . (int)$prevNo], 'revisions'); return $F; }
     $F[] = sbc_f(7, 'info', 'rev_sum', ['r' => 'R' . (int)$prevNo, 'a' => $n['added'], 'x' => $n['removed'], 'c' => $n['changed'], 'dc' => ($dc >= 0 ? '+' : '') . sbc_m($dc), 'ds' => ($ds >= 0 ? '+' : '') . sbc_m($ds), 'pp' => sbc_p($pp), 'pn' => sbc_p($pn)], 'revisions');

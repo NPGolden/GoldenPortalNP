@@ -1,6 +1,7 @@
 <?php
 /** System Budgets — dashboard and list (GAS-CP-R97-001). ?p=system_budgets[&status=open|draft|working|finished|converted|cancelled|all][&q=][&owner=] */
 require __DIR__ . '/_layout.php';
+if (function_exists('sb_flat_fix')) sb_flat_fix();   // R97-384, once
 $u = sb_require();
 $f = ['status' => (string)($_GET['status'] ?? 'open'), 'q' => trim((string)($_GET['q'] ?? '')), 'owner' => (int)($_GET['owner'] ?? 0), 'priority' => (string)($_GET['priority'] ?? '')]; $grp = ($_GET['group'] ?? 'vessel') === 'none' ? 'none' : 'vessel'; $prOn = function_exists('sb_prio') && sb_prio();
 $rows = sb_list($f); $D = sb_dash(); $staff = staff_users(); $tpls = function_exists('sb_templates') ? sb_templates() : [];
