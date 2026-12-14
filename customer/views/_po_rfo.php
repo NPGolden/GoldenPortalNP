@@ -29,7 +29,7 @@ $invitedIds = array_map(fn($r) => (int)$r['supplier_id'], $rsAll); $mq = fn(?flo
   </tbody></table>
   <?php if ($admin && $openRfq): ?>
   <form method="post" action="<?= $self ?>#rfo" class="btn-row" style="margin-top:10px;" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="rfo_invite"><input type="hidden" name="id" value="<?= $id ?>">
-    <select name="supplier_id" required style="min-width:280px;"><option value=""><?= tt('rfo.pick_supplier') ?></option><?php foreach ($sups as $s): if (in_array((int)$s['id'], $invitedIds, true)) continue; ?><option value="<?= (int)$s['id'] ?>"><?= e($s['name']) ?></option><?php endforeach; ?></select>
+    <select name="supplier_id" required style="min-width:280px;"><option value=""><?= tt('rfo.pick_supplier') ?></option><?php foreach ($sups as $s): if (in_array((int)$s['id'], $invitedIds, true)) continue; ?><option value="<?= (int)$s['id'] ?>"><?= e(function_exists('sup_opt_label') ? sup_opt_label($s) : $s['name']) ?></option><?php endforeach; ?></select>
     <button class="btn btn--sm" type="submit">+ <?= tt('rfo.invite') ?></button><span class="hint"><?= tt('rfo.invite_hint') ?></span>
   </form>
   <?php endif; ?>

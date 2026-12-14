@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.322.0** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.323.0** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.323.0 | GAS-CP-R97-387 | 2026-12-14 | Purchase orders: supplier found by VAT number and retired records refused, «New similar», orders for services, unit of the inventory item on every line, amendment of an order that was sent with revisions R[n] — the approver of the payment is informed, and after approval the reason is mandatory and a second approval is asked | `install/migrate_cp_r97_387_po_amend_service_copy.sql` |
 | 1.322.0 | GAS-CP-R97-386 | 2026-12-14 | Corrections after the health report of 14/12/2026: account lock notices to chosen recipients, by bell and e-mail, also when attempts go on against a locked account; daily house-keeping run by the clock job from 06:00; the error log check fails only for fatal errors of the last 7 days; Projects reads contacts, vessel look-up, finance totals and tickets once per page; the first dashboard after an update shows the kept KPI list; lots conversion tries each item once per round | — |
 | 1.321.0 | GAS-CP-R97-385 | 2026-12-11 | Transport: payment at collection (paid, or the driver pays an amount), offer / order number at the supplier, vessel as collection point or destination, route with several stops created in one go; shown to the driver on My transport and in the apps | `install/migrate_cp_r97_385_transport_pay_ref_vessel_route.sql` |
 | 1.320.0 | GAS-CP-R97-384 | 2026-12-11 | System Budgets: the flat labour rate prices every labour row, rate-card rows included; choice per budget (every labour row, or rows without a rate card only); finished budgets keep the earlier rule | `install/migrate_cp_r97_384_flat_all.sql` |

@@ -89,7 +89,8 @@ function po_number(string $kind, ?int $branchId): string {
 
 /* ------------------------------------------------------------------ write */
 function po_recalc(int $oid): void {
-    $o = one('SELECT vat_pct FROM po_orders WHERE id = ?', [$oid]); $sub = 0.0;
+    $o = one('SELECT * FROM po_orders WHERE id = ?', [$oid]); $sub = 0.0;
+    if ($o && ($o['status'] === 'draft' || !empty($o['amend_at']))) po_unit_sync($oid);   // R97-387
     foreach (all("SELECT * FROM po_lines WHERE order_id = ? AND status <> 'cancelled'", [$oid]) as $l) { $lt = $l['unit_price'] === null ? null : round((float)$l['qty'] * (float)$l['unit_price'] * (1 - (float)$l['discount_pct'] / 100), 2); q('UPDATE po_lines SET line_total = ? WHERE id = ?', [$lt, (int)$l['id']]); $sub += (float)$lt; }
     $vat = round($sub * (float)($o['vat_pct'] ?? 0) / 100, 2);
     q('UPDATE po_orders SET subtotal = ?, vat_total = ?, gross_total = ? WHERE id = ?', [round($sub, 2), $vat, round($sub + $vat, 2), $oid]);
@@ -103,11 +104,13 @@ function po_vat_set(int $oid, string $pct): void {
     q('UPDATE po_orders SET vat_pct = ? WHERE id = ?', [$new, $oid]); po_recalc($oid);
     po_event($oid, 'edit', t('po.vat_ev', ['a' => rtrim(rtrim(number_format($old, 2, '.', ''), '0'), '.'), 'b' => rtrim(rtrim(number_format($new, 2, '.', ''), '0'), '.')]));
 }
-function po_editable(array $o): bool { return po_admin() && in_array($o['status'], ['draft', 'sent', 'quoted'], true) && ($o['kind'] === 'rfq' || $o['status'] === 'draft'); }
+function po_editable(array $o): bool { return po_admin() && ((in_array($o['status'], ['draft', 'sent', 'quoted'], true) && ($o['kind'] === 'rfq' || $o['status'] === 'draft')) || po_amending($o)); }   // R97-387: an order that was sent is edited while it is being amended
 /** Header create / update. */
 function po_save_from_post(): int {
     require_po_admin(); $id = (int)($_POST['id'] ?? 0); $u = current_user();
+    $O0 = $id ? po_load($id) : null; if ($O0 && $O0['kind'] === 'po' && $O0['status'] !== 'draft') { foreach (['supplier_id', 'project_id', 'subproject_id', 'currency'] as $k_) $_POST[$k_] = (string)($O0[$k_] ?? ''); if (po_purpose_has()) $_POST['purpose'] = (string)($O0['purpose'] ?? 'project'); }   // R97-387: an order that was sent keeps its supplier, project, purpose and currency when it is amended
     $sup = (int)($_POST['supplier_id'] ?? 0); $S = $sup ? sup_load($sup) : null; if (!$S || !($S['kind'] === 'supplier' || !empty($S['is_supplier']))) throw new RuntimeException(t('po.need_supplier'));
+    if ((int)($S['is_active'] ?? 1) !== 1 && (!$O0 || (int)$O0['supplier_id'] !== $sup)) throw new RuntimeException(t('po.sup_inactive', ['s' => (string)$S['name'], 'v' => (string)(($S['vat_no'] ?? '') ?: '—')]));   // R97-387: a retired supplier record takes no new order
     $pid = (int)($_POST['project_id'] ?? 0) ?: null; $sid = (int)($_POST['subproject_id'] ?? 0) ?: null;
     if ($sid) { $pp = (int) scalar('SELECT project_id FROM subprojects WHERE id = ?', [$sid]); if (!$pp) $sid = null; elseif (!$pid) $pid = $pp; elseif ($pp !== $pid) $sid = null; }
     if (po_it() && !it_sub_ok($sid)) throw new RuntimeException(t('it.e_sub'));
@@ -130,6 +133,7 @@ function po_save_from_post(): int {
           'supplier_ref' => mb_substr(trim((string)($_POST['supplier_ref'] ?? '')), 0, 80) ?: null,
           'note' => trim((string)($_POST['note'] ?? '')) ?: null, 'internal_note' => trim((string)($_POST['internal_note'] ?? '')) ?: null];
     if ($purpose !== null) $v['purpose'] = $purpose;
+    if (po_amend_has() && (!$O0 || $O0['status'] === 'draft')) { $v['order_type'] = ($_POST['order_type'] ?? '') === 'service' ? 'service' : 'goods'; $v['service_kind'] = $v['order_type'] === 'service' && in_array($_POST['service_kind'] ?? '', PO_SVC_KINDS, true) ? (string)$_POST['service_kind'] : null; }   // R97-387: an order for goods or for services
     if ($id) {
         $o = po_load($id); if (!$o || !po_editable($o)) throw new RuntimeException(t('err.noaccess'));
         if ($o['status'] !== 'draft') unset($v['supplier_id']);   // the supplier of a sent RFQ cannot change
@@ -167,7 +171,8 @@ function po_line_save_from_post(): int {
     $itemId = (int)($_POST['item_id'] ?? 0) ?: null; $it = $itemId ? stk_item($itemId) : null; if ($itemId && !$it) throw new RuntimeException(t('err.notfound'));
     $altOf = (int)($_POST['alt_of_item_id'] ?? 0) ?: null;
     $desc = mb_substr(trim((string)($_POST['description'] ?? '')), 0, 255); if ($it) $desc = $desc ?: (string)$it['description']; if ($desc === '') throw new RuntimeException(t('prq.need_desc'));
-    $unit = $it ? (string)$it['unit'] : (in_array($_POST['unit'] ?? '', STK_UNITS, true) ? $_POST['unit'] : 'pcs');
+    $unit = $it ? (string)$it['unit'] : (in_array($_POST['unit'] ?? '', po_units($o), true) ? $_POST['unit'] : (po_is_service($o) ? 'job' : 'pcs'));
+    if ($lid && po_amending($o)) { $L0 = one('SELECT * FROM po_lines WHERE id = ? AND order_id = ?', [$lid, $oid]); if (!$L0) throw new RuntimeException(t('err.notfound')); if ($L0['status'] === 'cancelled') throw new RuntimeException(t('po.am_line_cancelled', ['n' => (int)$L0['seq']])); $min_ = max((float)$L0['qty_received'], (float)$L0['qty_invoiced']); if ($qty + 0.0005 < $min_) throw new RuntimeException(t('po.am_qty_min', ['n' => (int)$L0['seq'], 'q' => stk_qty($min_)])); if ((int)$L0['item_id'] !== (int)$itemId && po_line_refs($lid)) throw new RuntimeException(t('po.am_item_fixed', ['n' => (int)$L0['seq']])); }   // R97-387: what was received or invoiced stays
     $maker = $it ? ($it['maker'] ?? null) : (mb_substr(trim((string)($_POST['maker'] ?? '')), 0, 80) ?: null); $pn = $it ? ($it['factory_code'] ?? null) : (mb_substr(trim((string)($_POST['part_no'] ?? '')), 0, 80) ?: null);
     $price = ($_POST['unit_price'] ?? '') !== '' ? round((float) str_replace(',', '.', (string)$_POST['unit_price']), 4) : null; $origin = $price !== null ? t('po.price_typed') : null;
     if ($price === null && $it && $o['kind'] === 'po') { $p = stk_price_proposal($it, (int)$o['supplier_id']); if ($p['price'] !== null) { $price = $p['price']; $origin = mb_substr($p['origin'], 0, 160); } }
@@ -178,7 +183,7 @@ function po_line_save_from_post(): int {
     else { $seq = (int) scalar('SELECT COALESCE(MAX(seq),0) + 1 FROM po_lines WHERE order_id = ?', [$oid]); q('INSERT INTO po_lines (order_id, seq, item_id, alt_of_item_id, description, maker, part_no, unit, qty, unit_price, price_origin, discount_pct, lead_days, need_date, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$oid, $seq, $itemId, $altOf, $desc, $maker, $pn, $unit, $qty, $price, $origin, $disc, $lead, $need, $note]); $lid = (int) db()->lastInsertId(); }
     po_recalc($oid); return $lid;
 }
-function po_line_delete(int $oid, int $lid): void { $o = po_load($oid); if (!$o || !po_editable($o)) throw new RuntimeException(t('err.noaccess')); q('DELETE FROM po_lines WHERE id = ? AND order_id = ?', [$lid, $oid]); po_recalc($oid); }
+function po_line_delete(int $oid, int $lid): void { $o = po_load($oid); if (!$o || !po_editable($o)) throw new RuntimeException(t('err.noaccess')); if (po_amending($o)) { $L0 = one('SELECT * FROM po_lines WHERE id = ? AND order_id = ?', [$lid, $oid]); if ($L0 && ((float)$L0['qty_received'] > 0.0005 || (float)$L0['qty_invoiced'] > 0.0005 || po_line_refs($lid))) throw new RuntimeException(t('po.am_del_used', ['n' => (int)$L0['seq']])); }   /* R97-387 */ q('DELETE FROM po_lines WHERE id = ? AND order_id = ?', [$lid, $oid]); po_recalc($oid); }
 /** Quote typed on a sent RFQ: price, lead time per line + supplier reference. */
 function po_quote_from_post(): void {
     $oid = (int)($_POST['id'] ?? 0); $o = po_load($oid); if (!$o || $o['kind'] !== 'rfq' || !in_array($o['status'], ['sent', 'quoted'], true) || !po_admin()) throw new RuntimeException(t('err.noaccess'));
@@ -271,7 +276,7 @@ function po_prices_from_post(): int {
                 $set[] = 'unit_price = ?'; $a[] = $price; $set[] = 'price_origin = ?'; $a[] = $origin; } }
         if ($money && array_key_exists($lid, $D)) { $disc = max(0.0, min(100.0, (float)(po_num($D[$lid]) ?? 0))); if (abs($disc - (float)$l['discount_pct']) >= 0.005) { $set[] = 'discount_pct = ?'; $a[] = $disc; } }
         if (array_key_exists($lid, $LD)) { $lead = trim((string)$LD[$lid]) !== '' ? max(0, min(999, (int)$LD[$lid])) : null; if ($lead !== ($l['lead_days'] === null ? null : (int)$l['lead_days'])) { $set[] = 'lead_days = ?'; $a[] = $lead; } }
-        if (array_key_exists($lid, $Q)) { $qty = po_num($Q[$lid]); if ($qty !== null && $qty > 0 && abs($qty - (float)$l['qty']) > 0.0005) { if ($qty + 0.0005 < (float)$l['qty_received']) throw new RuntimeException(t('po.qty_below_recv', ['n' => (int)$l['seq']])); $set[] = 'qty = ?'; $a[] = round($qty, 3); } }
+        if (array_key_exists($lid, $Q)) { $qty = po_num($Q[$lid]); if ($qty !== null && $qty > 0 && abs($qty - (float)$l['qty']) > 0.0005) { if ($qty + 0.0005 < (float)$l['qty_received']) throw new RuntimeException(t('po.qty_below_recv', ['n' => (int)$l['seq']])); if ($qty + 0.0005 < (float)$l['qty_invoiced']) throw new RuntimeException(t('po.am_qty_min', ['n' => (int)$l['seq'], 'q' => stk_qty((float)$l['qty_invoiced'])])); $set[] = 'qty = ?'; $a[] = round($qty, 3); } }
         if (array_key_exists($lid, $N)) { $need = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$N[$lid]) ? (string)$N[$lid] : null; if ($need !== ($l['need_date'] ?: null)) { $set[] = 'need_date = ?'; $a[] = $need; } }
         if (array_key_exists($lid, $DS)) { $desc = mb_substr(trim((string)$DS[$lid]), 0, 255); if ($desc !== '' && $desc !== (string)$l['description']) { $set[] = 'description = ?'; $a[] = $desc; } }
         if (array_key_exists($lid, $NT)) { $note = mb_substr(trim((string)$NT[$lid]), 0, 255) ?: null; if ($note !== ($l['note'] ?: null)) { $set[] = 'note = ?'; $a[] = $note; } }
@@ -374,6 +379,7 @@ function po_confirm(int $oid, string $ref, ?string $date, string $note): void {
 function po_cancel(int $oid, string $note): void { stk_tx(fn() => po_cancel_x($oid, $note)); }
 function po_cancel_x(int $oid, string $note): void {
     $o = po_load($oid); if (!$o || !po_admin() || in_array($o['status'], ['received', 'closed', 'cancelled'], true)) throw new RuntimeException(t('err.noaccess'));
+    if (po_amending($o)) throw new RuntimeException(t('po.am_busy'));   // R97-387
     if ($note === '') throw new RuntimeException(t('prq.need_reason'));
     if ($o['kind'] === 'po' && $o['status'] !== 'draft') foreach (all('SELECT * FROM po_lines WHERE order_id = ? AND pr_line_id IS NOT NULL', [$oid]) as $l) { $rem = (float)$l['qty'] - (float)$l['qty_received']; q('UPDATE pr_lines SET qty_ordered = GREATEST(0, qty_ordered - ?), status = IF(qty_ordered - ? <= 0.0005 AND qty_received <= 0.0005, \'to_buy\', status) WHERE id = ?', [$rem, $rem, (int)$l['pr_line_id']]); }
     $received = (float) scalar('SELECT COALESCE(SUM(qty_accepted), 0) FROM po_lines WHERE order_id = ?', [$oid]);
@@ -407,7 +413,7 @@ function po_restore_x(int $oid, string $note): string {
     if (function_exists('po_sp_cost_sync')) po_sp_cost_sync($oid); cache_bump_later('inv'); cache_bump_later('eng');
     return $to;
 }
-function po_close(int $oid, string $note): void { $o = po_load($oid); if (!$o || !po_admin() || !in_array($o['status'], ['received', 'partial', 'confirmed', 'sent'], true)) throw new RuntimeException(t('err.noaccess')); q('UPDATE po_orders SET status = ? WHERE id = ?', ['closed', $oid]); po_event($oid, 'close', $note ?: null); if (function_exists('po_progress_apply')) po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null); cache_bump_later('eng'); }
+function po_close(int $oid, string $note): void { $o = po_load($oid); if (!$o || !po_admin() || !in_array($o['status'], ['received', 'partial', 'confirmed', 'sent'], true)) throw new RuntimeException(t('err.noaccess')); if (po_amending($o)) throw new RuntimeException(t('po.am_busy')); q('UPDATE po_orders SET status = ? WHERE id = ?', ['closed', $oid]); po_event($oid, 'close', $note ?: null); if (function_exists('po_progress_apply')) po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null); cache_bump_later('eng'); }
 
 /* ------------------------------------------------------------------ people / e-mail */
 function po_people(array $o): array {
@@ -427,9 +433,9 @@ function po_pdf(array $o): string {
     $pdf = new PdfWriter(); $navy = '#0B1E2D'; $gold = '#C89B3C'; $ink = '#1F2933'; $line = '#C8CED6'; $head = '#EEF2F6';
     $Lm = 15.0; $R = 195.0; $W = $R - $Lm; $y = 0.0;
     $bd = function_exists('br_doc') ? br_doc($o['project_id'] ? (int)$o['project_id'] : null, null, $o['branch_id'] && function_exists('br_all') ? (array_values(array_filter(br_all(), fn($b) => (int)$b['id'] === (int)$o['branch_id']))[0] ?? null) : null) : ['logo' => null, 'name' => 'Golden Automation Systems', 'lines' => [], 'footer' => ''];
-    $title = $isRfq ? $T('po.pdf_rfq') : $T('po.pdf_po');
-    $header = function () use ($pdf, &$y, $navy, $gold, $Lm, $R, $o, $bd, $title) { $pdf->addPage(); if (!empty($bd['logo'])) $pdf->image($bd['logo'], 150, 12, 45, 16); $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($Lm, 20, mb_strtoupper($title)); $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($Lm, 26, $o['po_no'] . ' · ' . fmt_date($o['sent_at'] ? substr($o['sent_at'], 0, 10) : date('Y-m-d'))); $pdf->setLineWidth(0.6); $pdf->line($Lm, 30, $R, 30); $y = 36; };
-    $footer = function () use ($pdf, $Lm, $R, $o, $bd) { $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($Lm, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $o['po_no']); $pdf->text($R, 290, (string)$pdf->pageNo(), 'R'); };
+    $title = $isRfq ? $T('po.pdf_rfq') : $T(po_is_service($o) ? 'po.pdf_po_svc' : 'po.pdf_po'); $revNo = (int)($o['rev_no'] ?? 0); $revAt = $revNo ? (string) scalar('SELECT MAX(created_at) FROM po_revisions WHERE order_id = ?', [(int)$o['id']]) : '';   // R97-387
+    $header = function () use ($pdf, &$y, $navy, $gold, $Lm, $R, $o, $bd, $title, $revNo, $revAt) { $pdf->addPage(); if (!empty($bd['logo'])) $pdf->image($bd['logo'], 150, 12, 45, 16); $pdf->setColor($navy); $pdf->setFont('B', 15); $pdf->text($Lm, 20, mb_strtoupper($title)); $pdf->setFont('R', 8.5); $pdf->setColor($gold); $pdf->text($Lm, 26, $o['po_no'] . ' · ' . fmt_date($o['sent_at'] ? substr($o['sent_at'], 0, 10) : date('Y-m-d')) . ($revNo ? ' · ' . t_in('po.pdf_rev', 'en', ['n' => $revNo, 'd' => $revAt !== '' ? fmt_date(substr($revAt, 0, 10)) : '']) : '')); $pdf->setLineWidth(0.6); $pdf->line($Lm, 30, $R, 30); $y = 36; };
+    $footer = function () use ($pdf, $Lm, $R, $o, $bd) { $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($Lm, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $o['po_no'] . ((int)($o['rev_no'] ?? 0) ? ' R' . (int)$o['rev_no'] : '')); $pdf->text($R, 290, (string)$pdf->pageNo(), 'R'); };
     $need = function (float $hh) use (&$y, $header, $footer) { if ($y + $hh > 272) { $footer(); $header(); } };
     $header();
     // from / to
@@ -439,7 +445,7 @@ function po_pdf(array $o): string {
     $yr = $y; foreach ($addr as $ln0) foreach ($pdf->wrap($ln0, 85) as $ln) { $pdf->text(110, $yr, $ln); $yr += 4; }
     $y = max($yl, $yr) + 4;
     // details box
-    $kv = [[$T('po.pdf_ref'), (string)($o['title'] ?: '')], [$T('prq.project'), trim((string)($o['project_code'] ?? '') . ($o['sub_code'] ? ' · ' . $o['sub_code'] . ' ' . $o['sub_name'] : ''))], [$T('po.delivery'), $o['delivery_date'] ? fmt_date($o['delivery_date']) : ($isRfq ? $T('po.pdf_quote_lead') : '')], [$T('po.incoterms'), (string)($o['incoterms'] ?? '')], [$T('po.terms'), $o['terms_days'] !== null ? $T('po.terms_days_v', ['n' => (int)$o['terms_days']]) . ((float)$o['advance_pct'] > 0 ? ' · ' . $T('po.advance_v', ['p' => rtrim(rtrim(number_format((float)$o['advance_pct'], 2, '.', ''), '0'), '.')]) : '') : ''], [$T('po.ship_to'), (string)($o['warehouse'] ?? '')], [$T('po.supplier_ref'), (string)($o['supplier_ref'] ?? '')]];
+    $kv = [[$T('po.pdf_ref'), (string)($o['title'] ?: '')], [$T('po.svc_kind'), po_is_service($o) && !empty($o['service_kind']) ? $T('po.svc_' . $o['service_kind']) : ''], [$T('prq.project'), trim((string)($o['project_code'] ?? '') . ($o['sub_code'] ? ' · ' . $o['sub_code'] . ' ' . $o['sub_name'] : ''))], [$T('po.delivery'), $o['delivery_date'] ? fmt_date($o['delivery_date']) : ($isRfq ? $T('po.pdf_quote_lead') : '')], [$T('po.incoterms'), (string)($o['incoterms'] ?? '')], [$T('po.terms'), $o['terms_days'] !== null ? $T('po.terms_days_v', ['n' => (int)$o['terms_days']]) . ((float)$o['advance_pct'] > 0 ? ' · ' . $T('po.advance_v', ['p' => rtrim(rtrim(number_format((float)$o['advance_pct'], 2, '.', ''), '0'), '.')]) : '') : ''], [$T('po.ship_to'), (string)($o['warehouse'] ?? '')], [$T('po.supplier_ref'), (string)($o['supplier_ref'] ?? '')]];
     $kv = array_values(array_filter($kv, fn($r) => $r[1] !== '')); $need(count($kv) * 4.5 + 6);
     $pdf->setColor($head); $pdf->rect($Lm, $y, $W, count($kv) * 4.5 + 3, 'F'); $yy = $y + 4;
     foreach ($kv as [$k, $v]) { $pdf->setFont('B', 8); $pdf->setColor($navy); $pdf->text($Lm + 2, $yy, $k); $pdf->setFont('R', 8); $pdf->setColor($ink); $pdf->text($Lm + 40, $yy, mb_substr($v, 0, 110)); $yy += 4.5; }
@@ -596,7 +602,7 @@ function po_receipt_reverse_block(array $o, array $r, bool $purge = false): ?str
 /** Takes a receipt back completely: the goods leave the stock again, what was kept for requisitions is given up, the order lines and the order return to what they were before the receipt, and the receipt is removed. The history of the order and the stock movements keep the trace. All or nothing. */
 function po_receipt_reverse(int $oid, int $rid, string $reason): string { return stk_tx(fn() => po_receipt_reverse_x($oid, $rid, $reason)); }
 function po_receipt_reverse_x(int $oid, int $rid, string $reason, bool $purge = false): string {
-    if ($purge) { if (!po_purge_can()) throw new RuntimeException(t('err.noaccess')); } else require_pr_wh();   // R97-244: the purge of an order has its own right and takes back every receipt, whatever the state of the order
+    if ($purge) { if (!po_purge_can()) throw new RuntimeException(t('err.noaccess')); } else require_pr_wh(); if (!$purge && ($oA_ = po_load($oid)) && po_amending($oA_)) throw new RuntimeException(t('po.am_busy'));   /* R97-387 */   // R97-244: the purge of an order has its own right and takes back every receipt, whatever the state of the order
     $o = po_load($oid); $r = one('SELECT * FROM po_receipts WHERE id = ? AND order_id = ? FOR UPDATE', [$rid, $oid]);
     if (!$o || !$r) throw new RuntimeException(t('err.notfound')); if (!$purge && !po_receipt_can_reverse($r)) throw new RuntimeException(t('err.noaccess'));
     $reason = mb_substr(trim($reason), 0, 200); if (mb_strlen($reason) < 3) throw new RuntimeException(t('prq.need_reason'));
@@ -660,6 +666,7 @@ function po_split_has(): bool { static $h = null; if ($h === null) { try { $h = 
 function po_receive_from_post(): int { return stk_tx(fn() => po_receive_from_post_x()); }
 function po_receive_from_post_x(): int {
     require_pr_wh(); $oid = (int)($_POST['id'] ?? 0); $o = po_load($oid); if (!$o || $o['kind'] !== 'po' || !in_array($o['status'], ['sent', 'confirmed', 'partial'], true)) throw new RuntimeException(t('err.noaccess'));
+    if (po_amending($o)) throw new RuntimeException(t('po.am_busy'));   // R97-387
     $u = current_user(); $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['received_at'] ?? '')) ? $_POST['received_at'] : date('Y-m-d');
     $wh = (int)($_POST['warehouse_id'] ?? 0) ?: (int)($o['warehouse_id'] ?: stk_default_wh()); $dn = mb_substr(trim((string)($_POST['delivery_note'] ?? '')), 0, 80) ?: null; $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 400) ?: null;
     $lines = po_lines($oid); $todo = [];
@@ -988,3 +995,190 @@ function prq_to_po(int $rid, int $fallback = 0): array {
     return $out;
 }
 
+
+/* ------------------------------------------------------------------ R97-387: supplier by VAT number · «New similar» · orders for services · unit of the inventory item · amendment of an order that was sent
+ * An order that was sent (sent … received) is changed in an AMENDMENT: «Amend order» stores a copy of the order as it is, opens the header and the lines for
+ * editing, and «Finish amendment» writes what changed as revision R[n] (po_revisions). While an amendment is open the order takes no receipt, close or cancel.
+ * What was received or invoiced stays: a quantity never goes below it, such a line is not deleted and keeps its item.
+ * Payment: a payment request of the order that waits for approval is informed of the change; one that is approved goes back to waiting (second approval) and the
+ * reason is then mandatory; after a payment the reason is mandatory and Accounting is informed. */
+const PO_TYPES = ['goods', 'service'];
+const PO_SVC_KINDS = ['paint', 'cut', 'inspect', 'repair', 'calib', 'fabric', 'pedy', 'install', 'transport', 'other'];
+const PO_SVC_UNITS = ['job', 'h', 'day', 'pcs', 'm', 'm2', 'kg', 'set'];
+const PO_AMEND_STATES = ['sent', 'confirmed', 'partial', 'received'];
+const PO_AMEND_HEAD = ['title', 'incoterms', 'terms_days', 'advance_pct', 'delivery_date', 'warehouse_id', 'vat_pct', 'supplier_contact', 'supplier_email', 'supplier_ref', 'note', 'internal_note'];
+const PO_AMEND_LINE = ['seq', 'item_id', 'alt_of_item_id', 'description', 'maker', 'part_no', 'unit', 'qty', 'unit_price', 'discount_pct', 'price_origin', 'lead_days', 'need_date', 'promised_date', 'pr_line_id', 'bom_line_id', 'note'];
+const PO_AMEND_LABEL = ['title' => 'prq.r_title', 'incoterms' => 'po.incoterms', 'terms_days' => 'po.terms', 'advance_pct' => 'po.advance', 'delivery_date' => 'po.delivery', 'warehouse_id' => 'po.ship_to', 'vat_pct' => 'po.vat', 'supplier_contact' => 'po.contact', 'supplier_email' => 'po.email', 'supplier_ref' => 'po.supplier_ref', 'note' => 'po.note_supplier', 'internal_note' => 'po.note_internal',
+                        'item_id' => 'prq.item', 'description' => 'prq.desc', 'unit' => 'stk.unit', 'qty' => 'prq.qty', 'unit_price' => 'po.unit_price', 'discount_pct' => 'po.disc', 'lead_days' => 'po.lead', 'need_date' => 'prq.need', 'maker' => 'stk.maker', 'part_no' => 'stk.factory_code'];
+
+function po_amend_has(): bool { static $h = null; if ($h === null) { try { $h = po_has() && (bool) scalar("SHOW COLUMNS FROM po_orders LIKE 'rev_no'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function po_is_service(?array $o): bool { return $o && (string)($o['order_type'] ?? 'goods') === 'service'; }
+function po_units(?array $o): array { return po_is_service($o) ? PO_SVC_UNITS : STK_UNITS; }
+function po_amending(?array $o): bool { return $o && $o['kind'] === 'po' && !empty($o['amend_at']) && in_array($o['status'], PO_AMEND_STATES, true); }
+function po_amend_can(?array $o): bool { return $o && po_amend_has() && po_admin() && $o['kind'] === 'po' && in_array($o['status'], PO_AMEND_STATES, true) && empty($o['amend_at']); }
+/** Pills after the number of an order: services, revision, amendment open. */
+function po_tags(array $o): string {
+    $h = ''; if (po_is_service($o)) $h .= ' ' . pill('gold', t('po.ty_service') . (!empty($o['service_kind']) ? ' · ' . t('po.svc_' . $o['service_kind']) : ''));
+    if ((int)($o['rev_no'] ?? 0) > 0) $h .= ' ' . pill('navy', 'R' . (int)$o['rev_no']);
+    if (po_amending($o)) $h .= ' ' . pill('bad', t('po.am_open'));
+    return $h;
+}
+/** The unit of a line that names an inventory item is the unit of the item (lines from a requisition, a BOM or a file came with the unit typed there). */
+function po_unit_sync(int $oid): void { try { q("UPDATE po_lines l JOIN inv_items i ON i.id = l.item_id SET l.unit = i.unit WHERE l.order_id = ? AND l.status <> 'cancelled' AND i.unit <> '' AND l.unit <> i.unit", [$oid]); } catch (Throwable $e) {} }
+/** Is the line named by a receipt, a supplier invoice, a delivery note, a licence or a delivery check? */
+function po_line_refs(int $lid): bool { foreach (['po_receipt_lines', 'si_lines', 'inv_dn_lines', 'inv_licences', 'po_dcheck_lines'] as $tb) { try { if (scalar('SELECT 1 FROM ' . $tb . ' WHERE po_line_id = ? LIMIT 1', [$lid])) return true; } catch (Throwable $e) {} } return false; }
+
+/* ---- supplier pick lists: the VAT number tells two records of the same name apart */
+function sup_opt_label(array $s): string { $v = trim((string)($s['vat_no'] ?? '')); $c = trim((string)($s['city'] ?? '')); return (string)$s['name'] . ($v !== '' ? ' · ' . t('sup.vat') . ' ' . $v : '') . ($c !== '' ? ' · ' . $c : ''); }
+/** A supplier name as a key for comparing: lower case, no accents, no punctuation, no legal form («Demo Cables SA» = «DEMO CABLES S.A.» = «Demo-Cables»). */
+function sup_name_key(string $name): string {
+    $n = strtr(mb_strtolower(trim($name)), ['ά' => 'α', 'έ' => 'ε', 'ή' => 'η', 'ί' => 'ι', 'ϊ' => 'ι', 'ΐ' => 'ι', 'ό' => 'ο', 'ύ' => 'υ', 'ϋ' => 'υ', 'ΰ' => 'υ', 'ώ' => 'ω', 'ς' => 'σ']);
+    $n = preg_replace('/(?<=\\p{L})\\.(?=\\p{L}\\b)/u', '', (string)$n);   // S.A. → SA, Α.Ε. → ΑΕ
+    $t = array_values(array_filter(preg_split('/[^\\p{L}\\p{N}]+/u', (string)$n) ?: [], fn($x) => $x !== '' && !in_array($x, ['sa', 'ltd', 'limited', 'srl', 'spa', 'gmbh', 'bv', 'inc', 'llc', 'co', 'company', 'ae', 'αε', 'εε', 'επε', 'ικε', 'οε', 'αβεε', 'αεβε', 'αββε', 'μον', 'μονοπροσωπη', 'old', 'new', 'παλιο', 'παλαιο', 'νεο'], true)));
+    return implode('', $t);
+}
+/** Names carried by more than one supplier record (retired records included, spelling apart): [name key => number of records]. */
+function sup_same_names(): array { static $v = null; if ($v !== null) return $v; $v = []; try { $c = []; foreach (all('SELECT co.name FROM companies co WHERE ' . sup_where()) as $r) { $k = sup_name_key((string)$r['name']); if ($k !== '') $c[$k] = ($c[$k] ?? 0) + 1; } $v = array_filter($c, fn($x) => $x > 1); } catch (Throwable $e) {} return $v; }
+
+/* ---- «New similar»: a new draft with the header and the lines of an order */
+function po_copy(int $oid): array {
+    require_po_admin(); $o = po_load($oid); if (!$o) throw new RuntimeException(t('err.notfound')); if (po_it()) throw new RuntimeException(t('it.e_free_line'));
+    $u = current_user(); $S = sup_load((int)$o['supplier_id']); $warn = '';
+    if (!$S || (int)($S['is_active'] ?? 1) !== 1) $warn = t('po.copy_sup_inactive', ['s' => (string)$o['supplier']]);
+    elseif ($o['kind'] === 'po' && function_exists('sup_po_check')) { try { sup_po_check((int)$o['supplier_id']); } catch (Throwable $e) { $warn = $e->getMessage(); } }
+    return stk_tx(function () use ($o, $oid, $u, $warn) {
+        $br = $o['branch_id'] ? (int)$o['branch_id'] : null; $no = po_number((string)$o['kind'], $br);
+        $v = ['kind' => $o['kind'], 'po_no' => $no, 'branch_id' => $br, 'created_by' => (int)$u['id'], 'created_name' => $u['full_name']];
+        foreach (['supplier_id', 'project_id', 'subproject_id', 'title', 'currency', 'incoterms', 'terms_days', 'advance_pct', 'warehouse_id', 'vat_pct', 'supplier_contact', 'supplier_email', 'note', 'internal_note'] as $k) $v[$k] = $o[$k];
+        if (po_purpose_has()) $v['purpose'] = $o['purpose'] ?? 'project';
+        if (po_amend_has()) { $v['order_type'] = po_is_service($o) ? 'service' : 'goods'; $v['service_kind'] = $o['service_kind'] ?? null; $v['copied_from'] = $oid; }
+        q('INSERT INTO po_orders (' . implode(', ', array_keys($v)) . ') VALUES (' . implode(', ', array_fill(0, count($v), '?')) . ')', array_values($v)); $nid = (int) db()->lastInsertId(); $seq = 0;
+        foreach (all("SELECT * FROM po_lines WHERE order_id = ? AND status <> 'cancelled' ORDER BY seq, id", [$oid]) as $l) {
+            $price = $o['kind'] === 'po' && $l['unit_price'] !== null ? (float)$l['unit_price'] : null;
+            q('INSERT INTO po_lines (order_id, seq, item_id, alt_of_item_id, description, maker, part_no, unit, qty, unit_price, discount_pct, price_origin, lead_days, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+              [$nid, ++$seq, $l['item_id'], $l['alt_of_item_id'], $l['description'], $l['maker'], $l['part_no'], $l['unit'], $l['qty'], $price, $price !== null ? (float)$l['discount_pct'] : 0, $price !== null ? mb_substr(t('po.copy_price', ['no' => (string)$o['po_no']]), 0, 160) : null, $l['lead_days'], $l['note']]);
+            line_code_keep('po_lines', $l['item_id'], $l['typed_code'] ?? '');
+        }
+        po_recalc($nid); po_event($nid, 'create', $no . ' · ' . t('po.copy_of', ['no' => (string)$o['po_no']])); po_event($oid, 'copy', $no);
+        return ['id' => $nid, 'no' => $no, 'lines' => $seq, 'warn' => $warn];
+    });
+}
+
+/* ---- amendment */
+/** The payment requests that pay invoices of the order, by where they stand, and whether anything of the order was paid. */
+function po_pay_state(int $oid): array {
+    $S = ['open' => [], 'approved' => [], 'paid' => [], 'paid_any' => false]; if (!function_exists('si_has') || !si_has()) return $S;
+    try { foreach (all("SELECT DISTINCT r.id, r.req_no, r.status, r.over_threshold, r.requested_by, r.decided_by, r.amount, r.currency FROM si_requests r JOIN si_request_items ri ON ri.request_id = r.id JOIN si_invoices i ON i.id = ri.invoice_id WHERE i.order_id = ? AND r.status IN ('submitted','mgmt','approved','paid') ORDER BY r.id", [$oid]) as $r) $S[$r['status'] === 'approved' ? 'approved' : ($r['status'] === 'paid' ? 'paid' : 'open')][] = $r;
+          $S['paid_any'] = (bool)$S['paid'] || (bool) scalar("SELECT 1 FROM si_invoices WHERE order_id = ? AND status <> 'cancelled' AND paid > 0.005 LIMIT 1", [$oid]); } catch (Throwable $e) {}
+    return $S;
+}
+/** Is the reason mandatory? — when a payment of the order is approved or made. */
+function po_amend_reason_must(int $oid): bool { $p = po_pay_state($oid); return (bool)$p['approved'] || $p['paid_any']; }
+function po_amend_snap(int $oid): array {
+    $o = one('SELECT * FROM po_orders WHERE id = ?', [$oid]) ?: []; $h = []; foreach (PO_AMEND_HEAD as $k) $h[$k] = $o[$k] ?? null; $h['subtotal'] = $o['subtotal'] ?? 0; $h['status'] = (string)($o['status'] ?? '');
+    $L = []; foreach (all('SELECT l.*, i.code AS item_code FROM po_lines l LEFT JOIN inv_items i ON i.id = l.item_id WHERE l.order_id = ? ORDER BY l.seq, l.id', [$oid]) as $l) { $r = ['id' => (int)$l['id'], 'status' => (string)$l['status'], 'code' => (string)($l['item_code'] ?? '')]; foreach (PO_AMEND_LINE as $k) $r[$k] = $l[$k] ?? null; $L[] = $r; }
+    return ['head' => $h, 'lines' => $L];
+}
+function po_amend_start(int $oid): void {
+    $o = po_load($oid); if (!po_amend_can($o)) throw new RuntimeException(t('err.noaccess')); $u = current_user();
+    q('UPDATE po_orders SET amend_at = NOW(), amend_by = ?, amend_name = ?, amend_snap = ? WHERE id = ? AND amend_at IS NULL', [(int)$u['id'], $u['full_name'], json_encode(po_amend_snap($oid), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR), $oid]);
+    po_event($oid, 'amend_start');
+}
+/** What differs between the stored copy and the order as it is now — a list of entries (head · line · add · del · total). */
+function po_amend_diff(array $snap, int $oid): array {
+    $now = po_amend_snap($oid); $D = []; $numeric = ['terms_days', 'advance_pct', 'vat_pct', 'qty', 'unit_price', 'discount_pct', 'lead_days', 'warehouse_id', 'item_id'];
+    $same = function (string $k, $a, $b) use ($numeric): bool { if (in_array($k, $numeric, true)) return (($a === null || $a === '') === ($b === null || $b === '')) && abs((float)$a - (float)$b) < 0.00005; return trim((string)$a) === trim((string)$b); };
+    foreach (PO_AMEND_HEAD as $k) { $a = $snap['head'][$k] ?? null; $b = $now['head'][$k] ?? null; if (!$same($k, $a, $b)) $D[] = ['t' => 'head', 'k' => $k, 'a' => $a, 'b' => $b]; }
+    $old = []; foreach (($snap['lines'] ?? []) as $l) $old[(int)$l['id']] = $l;
+    $brief = fn(array $l) => ['seq' => (int)$l['seq'], 'code' => (string)($l['code'] ?? ''), 'desc' => mb_substr((string)$l['description'], 0, 70), 'qty' => (float)$l['qty'], 'unit' => (string)$l['unit'], 'price' => $l['unit_price'] === null ? null : (float)$l['unit_price']];
+    foreach ($now['lines'] as $l) { $id = (int)$l['id'];
+        if (!isset($old[$id])) { $D[] = ['t' => 'add'] + $brief($l); continue; }
+        $ch = []; foreach (['item_id', 'description', 'unit', 'qty', 'unit_price', 'discount_pct', 'lead_days', 'need_date', 'maker', 'part_no', 'note'] as $k) if (!$same($k, $old[$id][$k] ?? null, $l[$k] ?? null)) $ch[] = [$k, $k === 'item_id' ? (string)($old[$id]['code'] ?? '') : ($old[$id][$k] ?? null), $k === 'item_id' ? (string)$l['code'] : ($l[$k] ?? null)];
+        if ($ch) $D[] = ['t' => 'line', 'seq' => (int)$l['seq'], 'code' => (string)$l['code'], 'desc' => mb_substr((string)$l['description'], 0, 50), 'ch' => $ch];
+        unset($old[$id]); }
+    foreach ($old as $l) $D[] = ['t' => 'del'] + $brief($l);
+    if ($D && abs((float)($snap['head']['subtotal'] ?? 0) - (float)$now['head']['subtotal']) > 0.005) $D[] = ['t' => 'total', 'a' => (float)($snap['head']['subtotal'] ?? 0), 'b' => (float)$now['head']['subtotal']];
+    return $D;
+}
+/** The entries as lines of text; without prices for a reader who does not see prices. */
+function po_amend_text(array $D, bool $priced, string $cur): array {
+    $n = function ($v, int $d = 3): string { $s = number_format((float)$v, $d, ',', '.'); return strpos($s, ',') !== false ? rtrim(rtrim($s, '0'), ',') : $s; };
+    $val = function (string $k, $v) use ($n, $cur): string { if ($v === null || $v === '') return '—';
+        switch ($k) { case 'unit_price': return $n($v, 4) . ' ' . $cur; case 'qty': return $n($v, 3); case 'discount_pct': case 'advance_pct': case 'vat_pct': return $n($v, 2) . ' %'; case 'terms_days': case 'lead_days': return (int)$v . ' ' . t('po.days');
+            case 'delivery_date': case 'need_date': return fmt_date((string)$v); case 'warehouse_id': try { return (string)(scalar('SELECT name FROM inv_warehouses WHERE id = ?', [(int)$v]) ?: $v); } catch (Throwable $e) { return (string)$v; }
+            default: return mb_strimwidth(trim(preg_replace('/\s+/u', ' ', (string)$v)), 0, 70, '…'); } };
+    $who = fn(array $d) => '#' . (int)$d['seq'] . ' ' . trim(((string)$d['code'] !== '' ? $d['code'] . ' ' : '') . (string)$d['desc']); $out = [];
+    foreach ($D as $d) {
+        if ($d['t'] === 'head') $out[] = t(PO_AMEND_LABEL[$d['k']] ?? $d['k']) . ': ' . $val($d['k'], $d['a']) . ' → ' . $val($d['k'], $d['b']);
+        elseif ($d['t'] === 'add' || $d['t'] === 'del') $out[] = ($d['t'] === 'add' ? '＋ ' . t('po.am_d_add') : '− ' . t('po.am_d_del')) . ' ' . $who($d) . ' × ' . $n($d['qty']) . ' ' . $d['unit'] . ($priced && $d['price'] !== null ? ' @ ' . $n($d['price'], 4) . ' ' . $cur : '');
+        elseif ($d['t'] === 'line') { $p = []; $hid = false; foreach ($d['ch'] as [$k, $a, $b]) { if (!$priced && in_array($k, ['unit_price', 'discount_pct'], true)) { $hid = true; continue; } $p[] = t(PO_AMEND_LABEL[$k] ?? $k) . ' ' . $val($k, $a) . ' → ' . $val($k, $b); } if ($hid) $p[] = t('po.am_d_price'); $out[] = $who($d) . ': ' . implode('; ', $p); }
+        elseif ($d['t'] === 'total' && $priced) $out[] = t('po.am_d_total') . ': ' . po_money((float)$d['a'], $cur) . ' → ' . po_money((float)$d['b'], $cur);
+    }
+    return $out;
+}
+/** Requisition lines follow the ordered quantity as it is after the amendment. */
+function po_amend_pr_apply(array $snap, int $oid): void {
+    $old = []; foreach (($snap['lines'] ?? []) as $l) if (!empty($l['pr_line_id']) && ($l['status'] ?? '') !== 'cancelled') $old[(int)$l['pr_line_id']] = ($old[(int)$l['pr_line_id']] ?? 0.0) + (float)$l['qty'];
+    $new = []; foreach (all("SELECT pr_line_id, qty FROM po_lines WHERE order_id = ? AND pr_line_id IS NOT NULL AND status <> 'cancelled'", [$oid]) as $l) $new[(int)$l['pr_line_id']] = ($new[(int)$l['pr_line_id']] ?? 0.0) + (float)$l['qty'];
+    foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $pl) { $d = ($new[$pl] ?? 0.0) - ($old[$pl] ?? 0.0); if (abs($d) < 0.0005) continue;
+        if ($d > 0) q("UPDATE pr_lines SET qty_ordered = qty_ordered + ?, status = IF(status = 'to_buy', 'ordered', status) WHERE id = ?", [$d, $pl]);
+        else q("UPDATE pr_lines SET qty_ordered = GREATEST(0, qty_ordered - ?), status = IF(qty_ordered <= 0.0005 AND qty_received <= 0.0005 AND status = 'ordered', 'to_buy', status) WHERE id = ?", [-$d, $pl]); }
+}
+/** Line states and the state of the order worked out again from what was ordered and what was received. */
+function po_amend_sync(int $oid): void {
+    q("UPDATE po_lines SET status = IF(qty_accepted >= qty - 0.0005, 'received', IF(qty_received > 0.0005 OR qty_accepted > 0.0005, 'partial', 'open')) WHERE order_id = ? AND status <> 'cancelled'", [$oid]);
+    $o = one('SELECT status, confirmed_at FROM po_orders WHERE id = ?', [$oid]); if (!$o || !in_array($o['status'], PO_AMEND_STATES, true)) return;
+    $open = (int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status IN ('open','partial')", [$oid]); $recv = (float) scalar("SELECT COALESCE(SUM(qty_received), 0) FROM po_lines WHERE order_id = ? AND status <> 'cancelled'", [$oid]);
+    $st = !$open ? 'received' : ($recv > 0.0005 ? 'partial' : (!empty($o['confirmed_at']) ? 'confirmed' : 'sent'));
+    if ($st !== $o['status']) q('UPDATE po_orders SET status = ? WHERE id = ?', [$st, $oid]);
+}
+function po_amend_clear(int $oid): void { q('UPDATE po_orders SET amend_at = NULL, amend_by = NULL, amend_name = NULL, amend_snap = NULL WHERE id = ?', [$oid]); }
+/** An approved payment request goes back to waiting: the same people decide again. Returns the state it waits in. */
+function po_req_reapprove(array $R, string $note): string {
+    $to = (int)$R['over_threshold'] === 1 ? 'mgmt' : 'submitted';
+    q('UPDATE si_requests SET status = ?, decided_by = NULL, decided_name = NULL, decided_at = NULL, decision_note = NULL WHERE id = ? AND status = ?', [$to, (int)$R['id'], 'approved']);
+    foreach (si_request_items((int)$R['id']) as $it) q('UPDATE si_invoices SET status = ? WHERE id = ? AND status = ?', ['requested', (int)$it['invoice_id'], 'approved']);
+    si_event(null, (int)$R['id'], 'po_reapprove', $note); return $to;
+}
+function po_amend_finish(int $oid, string $reason): array { return stk_tx(fn() => po_amend_finish_x($oid, $reason)); }
+function po_amend_finish_x(int $oid, string $reason): array {
+    $o = po_load($oid); if (!$o || !po_admin() || !po_amending($o)) throw new RuntimeException(t('err.noaccess'));
+    $reason = mb_substr(trim(preg_replace('/\s+/u', ' ', $reason)), 0, 400); $snap = json_decode((string)$o['amend_snap'], true); if (!is_array($snap) || !isset($snap['head'], $snap['lines'])) throw new RuntimeException(t('po.am_no_copy'));
+    po_recalc($oid);
+    if (!(int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status <> 'cancelled'", [$oid])) throw new RuntimeException(t('prq.need_lines'));
+    if ((int) scalar("SELECT COUNT(*) FROM po_lines WHERE order_id = ? AND status <> 'cancelled' AND unit_price IS NULL", [$oid])) throw new RuntimeException(t('po.need_prices'));
+    $D = po_amend_diff($snap, $oid); $u = current_user(); $cur = (string)$o['currency'];
+    if (!$D) { po_amend_clear($oid); po_event($oid, 'amend_none'); return ['changed' => false, 'rev' => (int)$o['rev_no'], 'effect' => 'none', 'reqs' => []]; }
+    $pay = po_pay_state($oid); if (((bool)$pay['approved'] || $pay['paid_any']) && mb_strlen($reason) < 5) throw new RuntimeException(t('po.am_need_reason'));
+    po_amend_pr_apply($snap, $oid); po_amend_sync($oid); $rev = (int)$o['rev_no'] + 1;
+    $effect = $pay['approved'] ? 'reapprove' : ($pay['open'] ? 'informed' : ($pay['paid_any'] ? 'paid' : 'none')); $reqs = array_merge($pay['approved'], $pay['open'], $pay['paid']);
+    q('INSERT INTO po_revisions (order_id, rev_no, reason, changes, snap, pay_effect, req_nos, user_id, user_name) VALUES (?,?,?,?,?,?,?,?,?)', [$oid, $rev, $reason !== '' ? $reason : null, json_encode($D, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR), (string)$o['amend_snap'], $effect, mb_substr(implode(', ', array_column($reqs, 'req_no')), 0, 255) ?: null, (int)$u['id'], $u['full_name']]);
+    q('UPDATE po_orders SET rev_no = ?, amend_at = NULL, amend_by = NULL, amend_name = NULL, amend_snap = NULL WHERE id = ?', [$rev, $oid]);
+    po_event($oid, 'amend', 'R' . $rev . ($reason !== '' ? ' · ' . $reason : '') . ' · ' . implode(' | ', po_amend_text($D, false, $cur)));
+    // the payment side: informed, back for a second approval, or told after a payment
+    $full = implode(' | ', po_amend_text($D, true, $cur)); $note = mb_substr($o['po_no'] . ' R' . $rev . ($reason !== '' ? ' · ' . $reason : '') . ' · ' . $full, 0, 600);
+    $body = $o['supplier'] . ($reason !== '' ? ' · ' . t('po.am_reason') . ': ' . $reason : '') . ' · ' . $full; $push = function (array $ids, string $kind, array $R, string $key) use ($o, $oid, $rev, $body, $u) {
+        if (!function_exists('nf_push')) return; try { nf_push(array_values(array_unique(array_filter(array_map('intval', $ids)))), $kind, 'po:' . $oid . ':rev:' . $rev . ':' . (int)($R['id'] ?? 0), t($key, ['no' => (string)$o['po_no'], 'r' => $rev, 'req' => (string)($R['req_no'] ?? '')]), $body, !empty($R['id']) ? url('payables', ['tab' => 'requests', 'id' => (int)$R['id']]) : url('purchase_order', ['id' => $oid]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {} };
+    $acc = function_exists('si_accounting_ids') ? si_accounting_ids() : []; $mg = function_exists('prq_mgmt_ids') ? prq_mgmt_ids() : [];
+    foreach ($pay['approved'] as $R) { $to = po_req_reapprove($R, $note); $push(array_merge($to === 'mgmt' ? $mg : $acc, [(int)$R['decided_by'], (int)$R['requested_by']]), $to === 'mgmt' ? 'work:si_mgmt' : 'work:si_request', $R, 'po.am_nf_again'); }
+    foreach ($pay['open'] as $R) { si_event(null, (int)$R['id'], 'po_amend', $note); $push(array_merge($R['status'] === 'mgmt' ? $mg : $acc, [(int)$R['requested_by']]), $R['status'] === 'mgmt' ? 'work:si_mgmt' : 'work:si_request', $R, 'po.am_nf_info'); }
+    foreach ($pay['paid'] as $R) { si_event(null, (int)$R['id'], 'po_amend', $note); $push(array_merge($acc, [(int)$R['decided_by']]), 'work:si_request', $R, 'po.am_nf_paid'); }
+    if ($pay['paid_any'] && !$pay['paid']) $push($acc, 'work:si_request', [], 'po.am_nf_paid');
+    if (function_exists('po_sp_cost_sync')) po_sp_cost_sync($oid); po_expected_update($oid); po_delivered_sync($oid); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
+    if (function_exists('eng_rows_reset')) eng_rows_reset(); cache_bump_later('inv'); cache_bump_later('eng');
+    return ['changed' => true, 'rev' => $rev, 'effect' => $effect, 'reqs' => array_column($reqs, 'req_no')];
+}
+/** Leave the amendment: the order goes back to the stored copy. A line added meanwhile that an invoice already names is kept. */
+function po_amend_discard(int $oid): void { stk_tx(fn() => po_amend_discard_x($oid)); }
+function po_amend_discard_x(int $oid): void {
+    $o = po_load($oid); if (!$o || !po_admin() || !po_amending($o)) throw new RuntimeException(t('err.noaccess'));
+    $snap = json_decode((string)$o['amend_snap'], true); if (!is_array($snap) || !isset($snap['head'], $snap['lines'])) { po_amend_clear($oid); po_event($oid, 'amend_discard'); return; }
+    $set = []; $a = []; foreach (PO_AMEND_HEAD as $k) if (array_key_exists($k, $snap['head'])) { $set[] = "$k = ?"; $a[] = $snap['head'][$k]; } if ($set) { $a[] = $oid; q('UPDATE po_orders SET ' . implode(', ', $set) . ' WHERE id = ?', $a); }
+    $keep = [];
+    foreach ($snap['lines'] as $l) { $lid = (int)$l['id']; $keep[] = $lid; $vals = []; foreach (PO_AMEND_LINE as $k) $vals[$k] = $l[$k] ?? null; $vals['status'] = in_array($l['status'] ?? '', ['open', 'partial', 'received', 'cancelled'], true) ? $l['status'] : 'open';
+        if (scalar('SELECT 1 FROM po_lines WHERE id = ? AND order_id = ?', [$lid, $oid])) q('UPDATE po_lines SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($vals))) . ' WHERE id = ? AND order_id = ?', array_merge(array_values($vals), [$lid, $oid]));
+        elseif (!scalar('SELECT 1 FROM po_lines WHERE id = ?', [$lid])) q('INSERT INTO po_lines (id, order_id, ' . implode(', ', array_keys($vals)) . ') VALUES (?,?,' . implode(',', array_fill(0, count($vals), '?')) . ')', array_merge([$lid, $oid], array_values($vals))); }
+    foreach (all('SELECT id FROM po_lines WHERE order_id = ?', [$oid]) as $l) if (!in_array((int)$l['id'], $keep, true) && !po_line_refs((int)$l['id'])) q('DELETE FROM po_lines WHERE id = ? AND order_id = ?', [(int)$l['id'], $oid]);
+    po_amend_clear($oid); po_recalc($oid); po_amend_sync($oid); po_event($oid, 'amend_discard');
+}
+function po_revisions(int $oid): array { if (!po_amend_has()) return []; try { return all('SELECT * FROM po_revisions WHERE order_id = ? ORDER BY rev_no DESC, id DESC', [$oid]); } catch (Throwable $e) { return []; } }

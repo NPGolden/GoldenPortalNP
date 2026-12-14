@@ -1,0 +1,25 @@
+-- GAS-CP-R97-387 — Purchase orders: amendment of an order that was sent (revisions), orders for services, «New similar»
+ALTER TABLE po_orders
+  ADD COLUMN IF NOT EXISTS order_type ENUM('goods','service') NOT NULL DEFAULT 'goods',
+  ADD COLUMN IF NOT EXISTS service_kind VARCHAR(20) NULL,
+  ADD COLUMN IF NOT EXISTS copied_from INT UNSIGNED NULL,
+  ADD COLUMN IF NOT EXISTS rev_no SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS amend_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS amend_by INT UNSIGNED NULL,
+  ADD COLUMN IF NOT EXISTS amend_name VARCHAR(120) NULL,
+  ADD COLUMN IF NOT EXISTS amend_snap MEDIUMTEXT NULL;
+CREATE TABLE IF NOT EXISTS po_revisions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id INT UNSIGNED NOT NULL,
+  rev_no SMALLINT UNSIGNED NOT NULL,
+  reason VARCHAR(400) NULL,
+  changes MEDIUMTEXT NULL,
+  snap MEDIUMTEXT NULL,
+  pay_effect VARCHAR(12) NOT NULL DEFAULT 'none',
+  req_nos VARCHAR(255) NULL,
+  user_id INT UNSIGNED NULL,
+  user_name VARCHAR(120) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_porev_order (order_id, rev_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

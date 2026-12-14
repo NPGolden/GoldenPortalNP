@@ -134,6 +134,7 @@ function prq_line_estimate(array $l, string $src = 'last'): array {
     return ['price' => $l['est_price'] !== null ? (float)$l['est_price'] : null, 'origin' => $l['est_price'] !== null ? t('prq.est_typed') : null];
 }
 function prq_recalc(int $rid): float {
+    try { q("UPDATE pr_lines l JOIN pr_requests r ON r.id = l.request_id JOIN inv_items i ON i.id = l.item_id SET l.unit = i.unit WHERE l.request_id = ? AND r.status = 'draft' AND i.unit <> '' AND l.unit <> i.unit", [$rid]); } catch (Throwable $e) {}   // R97-387: on a draft the unit of a line that names an inventory item is the unit of the item
     $t = 0.0; $src = function_exists('bom_price_has') && bom_price_has() ? (string) scalar('SELECT price_src FROM pr_requests WHERE id = ?', [$rid]) : 'last';
     foreach (all("SELECT * FROM pr_lines WHERE request_id = ? AND status <> 'cancelled'", [$rid]) as $l) {
         $e = prq_line_estimate($l, $src);
