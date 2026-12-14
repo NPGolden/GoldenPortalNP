@@ -13,6 +13,8 @@ const JD_STEPS    = ['dm', 'gm', 'ceo'];
 const JD_STATES   = ['draft', 'review', 'approved', 'retired'];
 
 function jd_has(): bool { static $h = null; if ($h === null) { try { $h = function_exists('hr2_has') && hr2_has() && (bool) scalar("SHOW TABLES LIKE 'hr_jds'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** R97-395: who counts as a holder of a job description — the HR card is active, the person has not left, and the portal account (when there is one) is active. SQL on the alias p of hr_people. */
+const JD_ACTIVE_SQL = "p.is_active = 1 AND (p.left_date IS NULL OR p.left_date >= CURDATE()) AND (p.user_id IS NULL OR EXISTS (SELECT 1 FROM customer_users au WHERE au.id = p.user_id AND au.is_active = 1))";
 function jd_me(): int { return (int)(current_user()['id'] ?? 0); }
 /** HR, administrators and Management write and maintain job descriptions. */
 function jd_manage(): bool { return jd_has() && is_staff() && ((function_exists('hr_can') && hr_can()) || is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())); }
@@ -58,7 +60,7 @@ function jd_list(array $f = []): array {
     elseif (($f['status'] ?? '') !== 'all') $w[] = "j.status <> 'retired'";
     if (!empty($f['q'])) { $w[] = '(j.title LIKE ? OR j.code LIKE ? OR j.purpose LIKE ?)'; $q = '%' . $f['q'] . '%'; array_push($a, $q, $q, $q); }
     return all('SELECT j.*, d.name AS discipline, d.manager_user_id AS dm_user_id, cu.full_name AS dm_user_name,
-                       (SELECT COUNT(*) FROM hr_people p WHERE p.jd_id = j.id AND p.is_active = 1) AS people_n,
+                       (SELECT COUNT(*) FROM hr_people p WHERE p.jd_id = j.id AND ' . JD_ACTIVE_SQL . ') AS people_n,
                        (SELECT MAX(r.rev) FROM hr_jd_revs r WHERE r.jd_id = j.id) AS issued_rev
                   FROM hr_jds j LEFT JOIN disciplines d ON d.id = j.discipline_id LEFT JOIN customer_users cu ON cu.id = d.manager_user_id
                  WHERE ' . implode(' AND ', $w) . ' ORDER BY d.sort_order, d.name, j.title, j.level', $a);
@@ -157,7 +159,7 @@ function jd_finish(array $jd): void {
     q("UPDATE hr_jds SET status = 'approved' WHERE id = ?", [(int)$jd['id']]); $jd = jd_load((int)$jd['id']);
     $snap = jd_content($jd);
     q('REPLACE INTO hr_jd_revs (jd_id, rev, title, body, approved_at) VALUES (?,?,?,?,NOW())', [(int)$jd['id'], (int)$jd['rev'], mb_substr((string)($jd['rev_title'] ?: t('jd.rev_first')), 0, 190), json_encode($snap, JSON_UNESCAPED_UNICODE)]);
-    jd_notify($jd, array_merge([(int)$jd['created_by']], array_map('intval', array_column(all('SELECT user_id FROM hr_people WHERE jd_id = ? AND is_active = 1 AND user_id IS NOT NULL', [(int)$jd['id']]), 'user_id'))), 'jd.nf_approved');
+    jd_notify($jd, array_merge([(int)$jd['created_by']], array_map('intval', array_column(all('SELECT p.user_id FROM hr_people p WHERE p.jd_id = ? AND ' . JD_ACTIVE_SQL . ' AND p.user_id IS NOT NULL', [(int)$jd['id']]), 'user_id'))), 'jd.nf_approved');
 }
 function jd_reject(int $id, string $note): void {
     $jd = jd_load($id); if (!$jd || $jd['status'] !== 'review') throw new RuntimeException(t('jd.not_review'));
@@ -203,13 +205,13 @@ function jd_options(): array { return jd_has() ? all("SELECT j.id, j.code, j.tit
 function jd_option_label(array $o): string { return $o['code'] . ' · ' . $o['title'] . ($o['level'] !== '' ? ' (' . jd_level_label((string)$o['level']) . ')' : '') . (!empty($o['discipline']) ? ' — ' . $o['discipline'] : ''); }
 
 /* ------------------------------------------------------------------ employees */
-function jd_people(int $jdId): array { return all('SELECT p.id, p.name_en, p.job_title, p.department_id, p.user_id, a.acked_at, a.rev AS ack_rev FROM hr_people p LEFT JOIN hr_jd_acks a ON a.jd_id = p.jd_id AND a.person_id = p.id AND a.rev = (SELECT MAX(a2.rev) FROM hr_jd_acks a2 WHERE a2.jd_id = p.jd_id AND a2.person_id = p.id) WHERE p.jd_id = ? AND p.is_active = 1 ORDER BY p.name_en', [$jdId]); }
+function jd_people(int $jdId): array { return all('SELECT p.id, p.name_en, p.job_title, p.department_id, p.user_id, a.acked_at, a.rev AS ack_rev FROM hr_people p LEFT JOIN hr_jd_acks a ON a.jd_id = p.jd_id AND a.person_id = p.id AND a.rev = (SELECT MAX(a2.rev) FROM hr_jd_acks a2 WHERE a2.jd_id = p.jd_id AND a2.person_id = p.id) WHERE p.jd_id = ? AND ' . JD_ACTIVE_SQL . ' ORDER BY p.name_en', [$jdId]); }
 /** Tick list on the job description: the ticked employees get it, an employee unticked here loses it. */
 function jd_assign_from_post(int $id): int {
     if (!jd_manage()) throw new RuntimeException(t('err.noaccess')); $jd = jd_load($id); if (!$jd) throw new RuntimeException(t('err.notfound'));
     $want = array_unique(array_filter(array_map('intval', (array)($_POST['people'] ?? [])))); if (count($want) > 500) throw new RuntimeException(t('err.noaccess'));
-    $ok = $want ? array_map('intval', array_column(all('SELECT id FROM hr_people WHERE id IN (' . implode(',', $want) . ')'), 'id')) : [];
-    q('UPDATE hr_people SET jd_id = NULL WHERE jd_id = ?' . ($ok ? ' AND id NOT IN (' . implode(',', $ok) . ')' : ''), [$id]);
+    $ok = $want ? array_map('intval', array_column(all('SELECT p.id FROM hr_people p WHERE p.id IN (' . implode(',', $want) . ') AND ' . JD_ACTIVE_SQL), 'id')) : [];
+    q('UPDATE hr_people p SET p.jd_id = NULL WHERE p.jd_id = ? AND ' . JD_ACTIVE_SQL . ($ok ? ' AND p.id NOT IN (' . implode(',', $ok) . ')' : ''), [$id]);   /* R97-395: only the people shown in the tick list are changed — a card of somebody who left keeps its record */
     if ($ok) q('UPDATE hr_people SET jd_id = ? WHERE id IN (' . implode(',', $ok) . ')', [$id]);
     return count($ok);
 }

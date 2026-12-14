@@ -6471,3 +6471,11 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people) — 28 checks, all passed.** Working time: same day, over a weekend, over a night; duration text; six tickets counted; first response ignores the opener's own comment and internal notes (60 and 180 min); share within target; resolution in working time (8 h 30 min and 1 h); ticket opened by the IT department left out of the response figures; waiting and over-target counts; open and urgent counts; figures per person and per priority; targets refused when the resolution is shorter than the response, saved and applied; employee cannot open the statistics or change targets, and gets the numbers of the card; urgent reminder: not more often than every 10 minutes, one reminder after 24 h, both IT colleagues and nobody else, text and link, history entry, young urgent ticket and other priorities untouched, nothing inside 24 h, again after 24 h without doubling the unread notice, stops when resolved, no second notice from the history. IT department suite of release 390 (21) still passes. Pages in English and Greek without warnings.
 
 **Not tested.** The push reaching a phone (no phone is registered on the bench; the bell notice that feeds the push was checked).
+
+## §673 Job descriptions: holders counted among active people only (GAS-CP-R97-395, v1.327.2)
+
+**Asked.** In the job description holders table only the active users are to be counted.
+
+**Code.** `app/jd.php`: `JD_ACTIVE_SQL` (HR card active, leaving date not passed, portal account not switched off; no account still counts) used by the count of `jd_list()`, by `jd_people()`, by the notice of a newly approved issue and by `jd_assign_from_post()`, which now changes only active people. `views/hr_jd.php`: the tick list shows active people only. No database change.
+
+**Tests (bench, invented people) — 4 checks, all passed.** Six cards on one job description: three counted (active account, no account, leaving next month), three not (account switched off, left, inactive card); the holders list shows the same three; an inactive person cannot be ticked; unticked active people lose the job description while the records of people who left stay as they were. Pages in English and Greek without warnings.

@@ -92,7 +92,7 @@ layout_head($jd ? $jd['code'] . ' · ' . $jd['title'] : t('jd.new'), 'hr_jds');
 </div>
 <?php endif; ?>
 <?php if ($showC): $jdC = $showC; $jdRevs = $revs; require __DIR__ . '/_jd_body.php'; else: ?><div class="empty"><?= tt('jd.mine_pending') ?></div><?php endif; ?>
-<?php if ($manage): $all = function_exists('hr_people') ? hr_people(true) : []; $have = array_flip(array_map('intval', array_column($people, 'id'))); $ackOf = []; foreach ($people as $pp) $ackOf[(int)$pp['id']] = $pp;
+<?php if ($manage): $all = function_exists('hr_people') ? array_values(array_filter(hr_people(true), fn($x) => (empty($x['left_date']) || $x['left_date'] >= date('Y-m-d')) && (empty($x['user_id']) || !empty($x['account_active'])))) : [];   /* R97-395: active people only */ $have = array_flip(array_map('intval', array_column($people, 'id'))); $ackOf = []; foreach ($people as $pp) $ackOf[(int)$pp['id']] = $pp;
   usort($all, fn($a, $b) => [(int)((int)($a['department_id'] ?? 0) !== (int)$jd['discipline_id'] && (int)($a['discipline_id'] ?? 0) !== (int)$jd['discipline_id']), (string)$a['name_en']] <=> [(int)((int)($b['department_id'] ?? 0) !== (int)$jd['discipline_id'] && (int)($b['discipline_id'] ?? 0) !== (int)$jd['discipline_id']), (string)$b['name_en']]); ?>
 <div class="card" id="jd-people"><h2>👥 <?= tt('jd.people') ?> <span class="count" id="jdp-n"><?= count($have) ?></span></h2><p class="hint"><?= tt('jd.people_hint') ?></p>
   <form method="post" action="<?= $self ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="jd_assign"><input type="hidden" name="id" value="<?= $id ?>">

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Job descriptions (v1.327.2): the number of holders of a position counts active people only.',
       'IT support (v1.327.1): the main dashboard has a card with the open IT tickets, the average first response and the average resolution of the last 30 days against the targets.',
       'Remote work (v1.327.0): employees ask for remote work at the latest the day before, so requests reach you in advance. For today or a past day only HR can register it.',
       'Remote work (v1.326.0): requests by the hour (RWH) reach you for approval like every request. On a remote day by the hour, punches at a company site are ordinary and punches elsewhere are marked remote work. A remote punch far from the home position set by HR comes to the exceptions for a decision.',

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.327.1** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.327.2** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.327.2 | GAS-CP-R97-395 | 2026-12-14 | Job descriptions: the holders are counted and listed among the active people only (active HR card, not left, portal account not switched off) | — |
 | 1.327.1 | GAS-CP-R97-394 | 2026-12-14 | IT tickets: response and resolution time of the IT department measured in working time against targets, card on the main dashboard and statistics page; urgent tickets notified again to the IT department by bell and phone every 24 hours until resolved | — |
 | 1.327.0 | GAS-CP-R97-393 | 2026-12-14 | Remote work: the employee acknowledges a notice before HR stores the home position; a remote request is made at the latest the day before; daily reminder to Accounting of telework not yet declared in ERGANI | `install/migrate_cp_r97_393_home_ack.sql` |
 | 1.326.0 | GAS-CP-R97-392 | 2026-12-14 | Remote work: by the hour as well, list of telework for ERGANI (type ΤΗΛΕΡΓΑΣΙΑ, from – to, declared or not), limit of remote days per person and month, home position of a person for In / Out, monthly note of remote punches without position | `install/migrate_cp_r97_392_remote_hours_ergani_home.sql` |

@@ -1,8 +1,8 @@
 {
     "name": "Golden A/S Customer Portal",
-    "version": "1.327.1",
+    "version": "1.327.2",
     "build": "2026-12-14",
-    "generated_at": "2026-12-14T16:26:58+00:00",
+    "generated_at": "2026-12-14T17:26:14+00:00",
     "count": 1138,
     "files": {
         ".htaccess": {
@@ -10,8 +10,8 @@
             "size": 181
         },
         "CHANGELOG.md": {
-            "sha256": "89af474494c24d9b1b91c305c4f10a4eab0d3e82e2bb1808f14cd85cf10c73fc",
-            "size": 261291
+            "sha256": "63404f37b7bc9108afef2b158a4122db51d586b9fa93217e6fbc14669c279060",
+            "size": 261483
         },
         "README.md": {
             "sha256": "aaac31c2a33e616de5c3dc217d5e2f5b7803f116db21e3d4a01cfb1b96e4b974",
@@ -946,8 +946,8 @@
             "size": 24955
         },
         "customer/app/jd.php": {
-            "sha256": "a052347876ea59468026310d16bc1fa35e8d7e2139a534344f3ddec268db99e7",
-            "size": 38486
+            "sha256": "ae05df04c4fc0112f49ed12cc2a395bd9eb7033fdd970eaefffee3ed50d73c11",
+            "size": 39094
         },
         "customer/app/jd_seed.php": {
             "sha256": "e6a8ad22d742032807d166528b53b23d4e4e496c9c0fa1f7b8bbbeec725b992f",
@@ -1250,8 +1250,8 @@
             "size": 6873
         },
         "customer/app/version.php": {
-            "sha256": "e6f5c966b0d2b4da48270cb91aa725abafc3e20914f0e115f80ff3ae6668b9d4",
-            "size": 345522
+            "sha256": "a92ee58ebba07e68554f02eb1b3b8bf4f9ff4b1cfe543e5cd65204aecd85d7bf",
+            "size": 345794
         },
         "customer/app/vh.php": {
             "sha256": "06dc02b03a9840b99ce9860942ba8ccf34169b2141ab182a1c34c10716cd6321",
@@ -3250,32 +3250,32 @@
             "size": 47982
         },
         "customer/views/_manual_golden.php": {
-            "sha256": "8250e95fbf0ba8ab163accb073e47dbd11b3ff48603f670abb74feaff0a1111b",
-            "size": 660292
+            "sha256": "774518726523a39d3782e0fecbe2c534c7577acf64357d202363200a7a3f7c35",
+            "size": 660898
         },
         "customer/views/_manual_hr.php": {
-            "sha256": "7ca9debf4d67fa6e813e9f77cb9b488ffd45d9e13cf34deb5a3ae5ddc5cde3a2",
-            "size": 122672
+            "sha256": "931dfb8f9b74d6a66bff522969c1b50496eafa4e9e45b4f1834ed19d5c1ee520",
+            "size": 123070
         },
         "customer/views/_manual_it.php": {
-            "sha256": "a2ed0f7dafed77efa5eb0c8fb3f3a359d25234f6e2015d6f4ee1d6bd8c1958e6",
-            "size": 85069
+            "sha256": "d21b2b1067596a4aaa3a5b01f108ebc9e6335ac7445b951b806bba1a3ad86ea7",
+            "size": 85315
         },
         "customer/views/_manual_payroll.php": {
             "sha256": "a98b75a2a363a998c0c7372c9354742525801e02844e5a2bf57c897ee5ccc3e1",
             "size": 8221
         },
         "customer/views/_manual_pm.php": {
-            "sha256": "a65b259161979a334eec4da756d4d3a12e7fa86470b5ddd58da0a994634cc217",
-            "size": 293867
+            "sha256": "36aeeb962a9b118362a7287cddb42265f8d036043bc025cb63e84a275bb2e5c3",
+            "size": 293968
         },
         "customer/views/_manual_qhse.php": {
             "sha256": "1a2b183699f8200e312d5229e76a7e1e6c04a2d2955144b5f2456a1935347238",
             "size": 20424
         },
         "customer/views/_manual_staff.php": {
-            "sha256": "963f42e7cdc1193aa47a17be31b70bdc0d9330f89399f239673d8531fea0f54e",
-            "size": 242983
+            "sha256": "a1c9a72d5b3d37a19d1283ac2e69ceb3c3e41f6db092cf102a1640411a9e0c8d",
+            "size": 243110
         },
         "customer/views/_mcs_overview.php": {
             "sha256": "e045d193b36969ea972c9f3bc3e74a20e3f3e2e7859abd6fb9afaa99a71109b0",
@@ -3678,8 +3678,8 @@
             "size": 1002
         },
         "customer/views/hr_jd.php": {
-            "sha256": "b601b9823b484d2c26306b5e5851d689d2a1dac7c770d4e3243ee6161ed6ff21",
-            "size": 18645
+            "sha256": "961d195d42f5c4d22440e41ca6c81b3782a98250089b6e22fb9039500fe1348a",
+            "size": 18839
         },
         "customer/views/hr_jds.php": {
             "sha256": "5e3cbba03f6c5eb07f5d5dd2e90c0ca9094a5f1d31388fd66ee7a37a9706dd9b",

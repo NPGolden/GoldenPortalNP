@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.327.1';
+const CP_VERSION = '1.327.2';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-395', 'version' => '1.327.2', 'date' => '2026-12-14', 'title' => 'Job descriptions: the holders are counted and listed among the active people only (active HR card, not left, portal account not switched off)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-394', 'version' => '1.327.1', 'date' => '2026-12-14', 'title' => 'IT tickets: response and resolution time of the IT department measured in working time against targets, card on the main dashboard and statistics page; urgent tickets notified again to the IT department by bell and phone every 24 hours until resolved', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-393', 'version' => '1.327.0', 'date' => '2026-12-14', 'title' => 'Remote work: the employee acknowledges a notice before HR stores the home position; a remote request is made at the latest the day before; daily reminder to Accounting of telework not yet declared in ERGANI', 'db' => 'install/migrate_cp_r97_393_home_ack.sql', 'check' => 'r9cf'],
         ['ref' => 'GAS-CP-R97-392', 'version' => '1.326.0', 'date' => '2026-12-14', 'title' => 'Remote work: by the hour as well, list of telework for ERGANI (type ΤΗΛΕΡΓΑΣΙΑ, from – to, declared or not), limit of remote days per person and month, home position of a person for In / Out, monthly note of remote punches without position', 'db' => 'install/migrate_cp_r97_392_remote_hours_ergani_home.sql', 'check' => 'r9ce'],
