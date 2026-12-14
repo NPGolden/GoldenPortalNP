@@ -35,7 +35,9 @@ function ptl_projects(?int $only = null, ?int $uid = null): array {
     if ($only) { $w[] = 's.project_id = ?'; $a[] = $only; }
     $o = [];
     foreach (all(ptl_sql() . ' WHERE ' . implode(' AND ', $w) . ' ORDER BY p.project_code, COALESCE(s.asset_tag, s.serial_no) LIMIT 5000', $a) as $u) { $pid = (int)$u['project_id'];
-        if (!isset($o[$pid])) $o[$pid] = ['p' => ['id' => $pid, 'code' => (string)$u['project_code'], 'name' => (string)$u['project_name'], 'status' => (string)$u['project_status']], 'units' => [], 'n' => ['all' => 0, 'out' => 0, 'late' => 0, 'missing' => 0, 'due' => 0]];
+        if (!isset($o[$pid])) $o[$pid] = ['p' => ['id' => $pid, 'code' => (string)$u['project_code'], 'name' => (string)$u['project_name'], 'status' => (string)$u['project_status']], 'units' => [], 'n' => ['all' => 0, 'out' => 0, 'late' => 0, 'missing' => 0, 'due' => 0, 'nodue' => 0], 'since' => null, 'since_last' => null, 'next_due' => null];
+        if ($u['site_since']) { if ($o[$pid]['since'] === null || $u['site_since'] < $o[$pid]['since']) $o[$pid]['since'] = (string)$u['site_since']; if ($o[$pid]['since_last'] === null || $u['site_since'] > $o[$pid]['since_last']) $o[$pid]['since_last'] = (string)$u['site_since']; }   /* R97-396: date given and the earliest expected return, for the list */
+        if ($u['site_due']) { if ($o[$pid]['next_due'] === null || $u['site_due'] < $o[$pid]['next_due']) $o[$pid]['next_due'] = (string)$u['site_due']; } else $o[$pid]['n']['nodue']++;
         $f = ptl_flag($u); $o[$pid]['units'][] = $u; $o[$pid]['n']['all']++; if ($f === 'late') { $o[$pid]['n']['late']++; $o[$pid]['n']['out']++; } elseif ($f !== 'site') $o[$pid]['n'][$f]++; if ($u['site_due'] && $u['site_due'] < date('Y-m-d')) $o[$pid]['n']['due']++; }
     return $o;
 }
@@ -52,7 +54,7 @@ function ptl_send_from_post(): int {
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['units'] ?? []))))); if (!$ids) throw new RuntimeException(t('ptl.e_none')); if (count($ids) > 300) throw new RuntimeException(t('ptl.e_many'));
     $P = one("SELECT id, project_code, name, status FROM projects WHERE id = ?", [(int)($_POST['project_id'] ?? 0)]); if (!$P || $P['status'] === 'completed') throw new RuntimeException(t('ptl.e_project'));
     $sup = (int)($_POST['site_user_id'] ?? 0); $supName = (string) scalar("SELECT full_name FROM customer_users WHERE id = ? AND is_active = 1 AND role <> 'customer'", [$sup]); if ($supName === '') throw new RuntimeException(t('ptl.e_sup'));
-    $due = eqp_d($_POST['site_due'] ?? ''); if ($due !== null && $due < date('Y-m-d')) $due = null; $ref = t('ptl.ref_send', ['p' => (string)$P['project_code'], 'n' => $supName]);
+    $due = eqp_d($_POST['site_due'] ?? ''); if ($due === null || $due < date('Y-m-d')) throw new RuntimeException(t('ptl.e_due'));   /* R97-396: the warehouse states when the tools are expected back */ $ref = t('ptl.ref_send', ['p' => (string)$P['project_code'], 'n' => $supName]);
     $wantDn = !empty($_POST['with_dn']) && function_exists('dn_can') && dn_can(); $dnTo = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['dn_name'] ?? ''))), 0, 120); $dnMail = strtolower(trim((string)($_POST['dn_email'] ?? '')));
     if ($wantDn && $dnMail !== '' && (!filter_var($dnMail, FILTER_VALIDATE_EMAIL) || strlen($dnMail) > 190)) throw new RuntimeException(t('dl.bad_email')); $GLOBALS['ptl_dn_ids'] = [];
     $n = stk_tx(function () use ($ids, $P, $sup, $due, $ref, $wantDn, $dnTo, $supName) { $n = 0; $dnL = [];
@@ -71,6 +73,16 @@ function ptl_send_from_post(): int {
     if ($dnIds && $dnMail !== '' && function_exists('dl_create')) { try { foreach ($dnIds as $did) dl_create('dn', (int)$did, $dnMail, $dnTo, true); $GLOBALS['ptl_dn']['mail'] = true; } catch (Throwable $e) { $GLOBALS['ptl_dn']['mail'] = $e->getMessage(); } }
     if (function_exists('nf_push') && $sup !== ptl_me()) { $u = current_user(); try { nf_push([$sup], 'ptl', 'ptl:send:' . $P['id'] . ':' . date('YmdHis'), t('ptl.nf_send', ['n' => $n, 'p' => (string)$P['project_code']]), t('ptl.nf_send_b'), url('project_tools', ['project' => (int)$P['id']]), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')); } catch (Throwable $e) {} }
     if (function_exists('cache_bump_later')) cache_bump_later('inv');
+    return $n;
+}
+/** R97-396: the warehouse sets or changes the date the ticked tools of a project are expected back. The supervisor is told. Returns how many changed. */
+function ptl_due_from_post(): int {
+    if (!ptl_has() || !eqp_can_stock()) throw new RuntimeException(t('err.noaccess')); $pid = (int)($_POST['project_id'] ?? 0);
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['units'] ?? []))))); if (!$ids) throw new RuntimeException(t('ptl.e_none')); if (count($ids) > 300) throw new RuntimeException(t('ptl.e_many'));
+    $due = eqp_d($_POST['site_due'] ?? ''); if ($due === null || $due < date('Y-m-d')) throw new RuntimeException(t('ptl.e_due'));
+    $rows = all("SELECT s.id, s.site_due, s.site_user_id, p.project_code FROM inv_serials s JOIN projects p ON p.id = s.project_id WHERE s.status = 'on_project' AND s.project_id = ? AND s.id IN (" . implode(',', $ids) . ')', [$pid]); $n = 0; $sup = []; $code = '';
+    foreach ($rows as $r) { if ((string)$r['site_due'] === $due) continue; q('UPDATE inv_serials SET site_due = ? WHERE id = ?', [$due, (int)$r['id']]); $n++; $code = (string)$r['project_code']; if ((int)$r['site_user_id']) $sup[(int)$r['site_user_id']] = 1; }
+    if ($n && function_exists('nf_push')) { $u = current_user(); try { nf_push(array_keys($sup), 'ptl', 'ptl:duechg:' . $pid . ':' . $due, t('ptl.nf_due_set', ['n' => $n, 'p' => $code, 'd' => fmt_date($due)]), null, url('project_tools', ['project' => $pid]), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')); } catch (Throwable $e) {} }
     return $n;
 }
 /** The ticked units of a project are back in the warehouse. A tool still with somebody is taken back first (result as stated). Returns how many. */
@@ -130,6 +142,13 @@ function ptl_sweep(?DateTime $now = null): int {
     if ((int)$now->format('G') >= 18 && (string) cp_setting('ptl_eod_day', '') !== $day) { cp_setting_set('ptl_eod_day', $day); $by = [];
         foreach (all(ptl_sql() . " WHERE s.status = 'on_project' AND d.id IS NOT NULL") as $u) { $to = (int)$u['site_user_id'] ?: (int)$u['pm_user_id']; if ($to) $by[$to][(int)$u['project_id']][] = $u; }
         foreach ($by as $to => $prj) foreach ($prj as $pid => $list) $n += (int) nf_push([$to], 'ptl', 'ptl:eod:' . $pid . ':' . $to . ':' . $day, t('ptl.nf_eod', ['n' => count($list), 'p' => (string)$list[0]['project_code']]), mb_substr(implode("\n", array_map(fn($u) => ($u['asset_tag'] ?: $u['serial_no']) . ' ' . $u['description'] . ' — ' . $u['d_person'], array_slice($list, 0, 12))), 0, 900), url('project_tools', ['project' => $pid]), null, null); }
+    /* R97-396, once a day after 08:00: tools whose expected return date passed yesterday (first alarm — supervisor, project manager, procurement / warehouse) and tools expected back tomorrow (to the supervisor) */
+    if ((int)$now->format('G') >= 8 && (string) cp_setting('ptl_due_day', '') !== $day) { cp_setting_set('ptl_due_day', $day); $proc = function_exists('prq_proc_ids') ? prq_proc_ids() : []; $yd = (clone $now)->modify('-1 day')->format('Y-m-d'); $tm = (clone $now)->modify('+1 day')->format('Y-m-d');
+        $grp = []; foreach (all(ptl_sql() . " WHERE s.status = 'on_project' AND s.site_due = ?", [$yd]) as $u) $grp[(int)$u['project_id']][] = $u;
+        foreach ($grp as $pid => $list) { $to = array_values(array_unique(array_filter(array_merge($proc, array_map(fn($u) => (int)$u['site_user_id'], $list), [(int)$list[0]['pm_user_id']])))); if (!$to) continue;
+            $n += (int) nf_push($to, 'ptl', 'ptl:overdue:' . $pid . ':' . $day, t('ptl.nf_due', ['n' => count($list), 'p' => (string)$list[0]['project_code']]), mb_substr(implode("\n", array_map(fn($u) => ($u['asset_tag'] ?: $u['serial_no']) . ' ' . $u['description'], array_slice($list, 0, 12))), 0, 900), url('project_tools', ['project' => $pid]), null, null); }
+        $grp = []; foreach (all(ptl_sql() . " WHERE s.status = 'on_project' AND s.site_due = ?", [$tm]) as $u) if ((int)$u['site_user_id']) $grp[(int)$u['project_id']][(int)$u['site_user_id']][] = $u;
+        foreach ($grp as $pid => $bySup) foreach ($bySup as $to => $list) $n += (int) nf_push([$to], 'ptl', 'ptl:duesoon:' . $pid . ':' . $to . ':' . $day, t('ptl.nf_due_soon', ['n' => count($list), 'p' => (string)$list[0]['project_code']]), null, url('project_tools', ['project' => $pid]), null, null); }
     if ($now->format('N') === '1' && (string) cp_setting('ptl_week_day', '') !== $day) { cp_setting_set('ptl_week_day', $day); $proc = function_exists('prq_proc_ids') ? prq_proc_ids() : [];
         $grp = []; foreach (all(ptl_sql() . " WHERE s.status = 'on_project' AND (p.status = 'completed' OR (s.site_due IS NOT NULL AND s.site_due < CURDATE()))") as $u) $grp[(int)$u['project_id']][] = $u;
         foreach ($grp as $pid => $list) { $to = array_values(array_unique(array_filter(array_merge($proc, array_map(fn($u) => (int)$u['site_user_id'], $list), [(int)$list[0]['pm_user_id']])))); if (!$to) continue;
@@ -141,6 +160,7 @@ function ptl_handle_action(string $action): bool {
     if (!str_starts_with($action, 'ptl_')) return false; if (!ptl_has()) throw new RuntimeException(t('err.noaccess'));
     switch ($action) {
         case 'ptl_send':   { $n = ptl_send_from_post(); $dn = $GLOBALS['ptl_dn'] ?? ['ids' => [], 'mail' => null]; flash('good', t('ptl.sent_ok', ['n' => $n]) . ($dn['ids'] ? ' ' . t('ptl.sent_dn', ['no' => implode(', ', array_map(fn($i) => (string) scalar('SELECT dn_no FROM inv_delivery_notes WHERE id = ?', [(int)$i]), $dn['ids']))]) . ($dn['mail'] === true ? ' ' . t('ptl.sent_dn_mail') : '') : '')); if (is_string($dn['mail'])) flash('warn', t('ptl.dn_mail_fail') . ' ' . $dn['mail']); if (count($dn['ids']) === 1) redirect('delivery_note', ['id' => (int)$dn['ids'][0], '_r' => uniqid()]); redirect('project_tools', ['project' => (int)($_POST['project_id'] ?? 0), '_r' => uniqid()]); }
+        case 'ptl_due':    { $n = ptl_due_from_post(); flash('good', t('ptl.due_ok', ['n' => $n])); redirect('project_tools', ['project' => (int)($_POST['project_id'] ?? 0), '_r' => uniqid()]); }   // R97-396
         case 'ptl_return': { $n = ptl_return_from_post(); flash('good', t('ptl.returned_ok', ['n' => $n])); redirect('project_tools', ['project' => (int)($_POST['project_id'] ?? 0), '_r' => uniqid()]); }
         case 'ptl_give':   { [$gp_, $gn_] = function_exists('eqp_pick_resolve') ? eqp_pick_resolve($_POST['person_id'] ?? '') : [(int)($_POST['person_id'] ?? 0), ''];   // R97-349: a portal user without a personnel record is noted by name
             $u = ptl_give((int)($_POST['unit_id'] ?? 0), $gp_, $gp_ || $gn_ === '' ? (string)($_POST['person_name'] ?? '') : $gn_); flash('good', t('ptl.given_ok', ['n' => (string)$u['d_person']])); redirect('project_tools', ['project' => (int)$u['project_id'], '_r' => uniqid()], '#u' . (int)$u['id']); }

@@ -6479,3 +6479,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Code.** `app/jd.php`: `JD_ACTIVE_SQL` (HR card active, leaving date not passed, portal account not switched off; no account still counts) used by the count of `jd_list()`, by `jd_people()`, by the notice of a newly approved issue and by `jd_assign_from_post()`, which now changes only active people. `views/hr_jd.php`: the tick list shows active people only. No database change.
 
 **Tests (bench, invented people) — 4 checks, all passed.** Six cards on one job description: three counted (active account, no account, leaving next month), three not (account switched off, left, inactive card); the holders list shows the same three; an inactive person cannot be ticked; unticked active people lose the job description while the records of people who left stay as they were. Pages in English and Greek without warnings.
+
+## §674 Tools on projects: date given, expected return set by the warehouse, alarm when it passes (GAS-CP-R97-396, v1.327.3)
+
+**Asked.** In the list Tools on projects show also the date given, and let the warehouse state an estimated return date so that there is an alarm in that list when the tools do not return.
+
+**Code.** `app/ptl.php`: the expected return date is mandatory in `ptl_send_from_post()`; `ptl_projects()` gives the first and last date given, the earliest expected return and the count of tools without a date; `ptl_due_from_post()` (action `ptl_due`); `ptl_sweep()` sends once a day after 08:00 the first alarm for dates that passed the day before and a heads-up for the next day. `views/project_tools.php`: two columns in the list and on the project, card Expected return date. `views/inv_equipment.php`: the date is required. No database change (the columns existed).
+
+**Tests (bench, invented data) — 17 checks, all passed.** Sending without a date or with a past date refused; sent with the date; list shows date given and earliest return; passed date counted; first alarm to supervisor, project manager and warehouse with the tool named, once a day, not before 08:00, not repeated daily for older ones; heads-up the day before to the supervisor only; tool without a date counted; warehouse: past date and empty selection refused, tool of another project untouched, date saved once, supervisor told; an employee cannot change it. Pages in English and Greek without warnings.
+
+**Not tested.** Nothing was tried on the live tools; the tools already out keep the dates they have until the warehouse sets them.

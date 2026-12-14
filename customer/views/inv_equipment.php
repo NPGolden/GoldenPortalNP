@@ -124,7 +124,7 @@ layout_head(t('eqp.title'), 'inventory');
     <div class="grid grid-3">
       <div class="field"><label><?= tt('ptl.project') ?></label><select name="project_id" required><option value="">—</option><?php foreach (ptl_open_projects() as $pj): ?><option value="<?= (int)$pj['id'] ?>"><?= e($pj['project_code'] . ' — ' . $pj['name']) ?></option><?php endforeach; ?></select></div>
       <div class="field"><label><?= tt('ptl.supervisor') ?></label><select name="site_user_id" id="ptl-sup" required><option value="">—</option><?php foreach (ptl_staff() as $su): ?><option value="<?= (int)$su['id'] ?>" data-n="<?= e((string)$su['full_name']) ?>" data-m="<?= e((string)($su['email'] ?? '')) ?>"><?= e(eqp_who_label((string)$su['full_name'], $su['email'] ?? '')) ?></option><?php endforeach; ?></select></div>
-      <div class="field"><label><?= tt('ptl.due') ?></label><input type="date" name="site_due" min="<?= date('Y-m-d') ?>"></div>
+      <div class="field"><label><?= tt('ptl.due') ?> *</label><input type="date" name="site_due" min="<?= date('Y-m-d') ?>" required><span class="hint"><?= tt('ptl.due_hint') ?></span></div>
     </div>
     <?php if (function_exists('dn_can') && dn_can()): ?><div class="grid grid-3">
       <div class="field"><label class="chk"><input type="checkbox" name="with_dn" value="1" checked> <b><?= tt('ptl.dn_h') ?></b></label></div>
