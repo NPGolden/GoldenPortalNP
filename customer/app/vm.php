@@ -52,11 +52,32 @@ function vm_canonical(string $name, string $defaultPrefix = ''): string {
 }
 
 /** Find the one vessel a name / IMO refers to. Never creates. Retired (merged) records resolve to their master. */
+/** R97-386: reading only. While switched on, vm_find() answers from one reading of the vessels and of the aliases kept for the request — for pages that look up many names
+ *  and write nothing (the Projects list). Imports leave it off: they add vessels and aliases between two look-ups. */
+function vm_find_keep(?bool $on = null): bool { static $k = false; if ($on !== null) $k = $on; return $k; }
+function vm_find_snap(): array {
+    static $s = null; if ($s !== null) return $s;
+    $s = ['by' => [], 'ex' => [], 'id' => [], 'al' => []];
+    foreach (all('SELECT id, name, customer_id, is_active, imo' . (vm_has() ? ', merged_into' : ', NULL AS merged_into') . ' FROM vessels') as $r) {
+        $s['id'][(int)$r['id']] = $r; $n = vm_norm((string)$r['name']); if ($n !== '') $s['by'][$n][] = $r;
+        $x = vm_ex_name((string)$r['name']); if ($x !== '' && ($xn = vm_norm($x)) !== '') $s['ex'][$xn][] = $r;
+    }
+    if (vm_has()) foreach (all('SELECT alias_norm, vessel_id FROM vessel_aliases ORDER BY id') as $a) $s['al'][(string)$a['alias_norm']] ??= (int)$a['vessel_id'];
+    return $s;
+}
+function vm_snap_resolve(array $s, int $id): int { for ($i = 0; $i < 5; $i++) { $m = $s['id'][$id]['merged_into'] ?? null; if (!$m) return $id; $id = (int)$m; } return $id; }
 function vm_find(string $name, ?string $imo = null, ?int $customerId = null): ?int {
     $imo = trim((string)$imo);
     if ($imo !== '' && preg_match('~^\d{7}$~', $imo)) { $id = scalar('SELECT id FROM vessels WHERE imo = ? ORDER BY merged_into IS NULL DESC, is_active DESC, id LIMIT 1', [$imo]); if ($id) return vm_resolve((int)$id); }
     $k = vm_norm($name);
     if ($k === '') return null;
+    if (vm_find_keep()) {   // R97-386: a list page that guesses for many rows — no statement per name
+        $s = vm_find_snap(); if (isset($s['al'][$k])) return vm_snap_resolve($s, (int)$s['al'][$k]);
+        $hits = $s['by'][$k] ?? ($s['ex'][$k] ?? []); if (!$hits) return null;
+        usort($hits, fn($a, $b) => [(int)($a['merged_into'] !== null), -(int)$a['is_active'], -(int)($customerId && (int)$a['customer_id'] === $customerId), -(int)!empty($a['imo']), (int)$a['id']]
+                               <=> [(int)($b['merged_into'] !== null), -(int)$b['is_active'], -(int)($customerId && (int)$b['customer_id'] === $customerId), -(int)!empty($b['imo']), (int)$b['id']]);
+        return vm_snap_resolve($s, (int)$hits[0]['id']);
+    }
     if (vm_has()) { $id = scalar('SELECT vessel_id FROM vessel_aliases WHERE alias_norm = ? LIMIT 1', [$k]); if ($id) return vm_resolve((int)$id); }
     $rows = all('SELECT id, name, customer_id, is_active, imo' . (vm_has() ? ', merged_into' : ', NULL AS merged_into') . ' FROM vessels');
     $hits = [];

@@ -295,9 +295,24 @@ function ct_vessels(int $cid): array {
     return all('SELECT cv.*, v.name, v.imo, c.name AS customer_name FROM contact_vessels cv JOIN vessels v ON v.id = cv.vessel_id LEFT JOIN customers c ON c.id = v.customer_id WHERE cv.contact_id = ? ORDER BY cv.is_primary DESC, v.name', [$cid]);
 }
 /** Contacts of one vessel (vessel page card). */
+function &ct_vessel_memo(): array { static $m = []; return $m; }
+/** R97-386: the contacts of every vessel of a page in one statement (same columns and order as ct_for_vessel), and the name and customer of each vessel in one more. */
+function ct_for_vessel_prime(array $vids): void {
+    $vids = array_values(array_unique(array_filter(array_map('intval', $vids)))); if (!$vids || !ct_has()) return;
+    $memo = &ct_vessel_memo(); $todo = array_values(array_filter($vids, fn($v) => !isset($memo[$v]))); if (count($todo) < 2) return;
+    try {
+        $in = implode(',', $todo); $by = array_fill_keys($todo, []);
+        foreach (all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name, cv.vessel_id AS cv_vessel_id FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id IN (' . $in . ') AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name') as $r) { $k = (int)$r['cv_vessel_id']; unset($r['cv_vessel_id']); if (isset($by[$k])) $by[$k][] = $r; }
+        foreach ($by as $k => $rows) $memo[$k] = $rows;
+        $head = &ct_vessel_head_memo(); foreach (all('SELECT id, name, customer_id FROM vessels WHERE id IN (' . $in . ')') as $v) $head[(int)$v['id']] = ['name' => (string)$v['name'], 'customer_id' => (int)$v['customer_id']];
+    } catch (Throwable $e) { /* the page reads per vessel as before */ }
+}
+function &ct_vessel_head_memo(): array { static $m = []; return $m; }
+/** Name and customer of a vessel for the «e-mail all» link — one statement per vessel and request. */
+function ct_vessel_head(int $vid): array { $m = &ct_vessel_head_memo(); if (!isset($m[$vid])) { $v = one('SELECT name, customer_id FROM vessels WHERE id = ?', [$vid]); $m[$vid] = ['name' => (string)($v['name'] ?? ''), 'customer_id' => (int)($v['customer_id'] ?? 0)]; } return $m[$vid]; }
 function ct_for_vessel(int $vid): array {
     if (!ct_has()) return [];
-    static $memo = []; if (isset($memo[$vid])) return $memo[$vid];   // R97-147: projects of the same vessel on one page ask once
+    $memo = &ct_vessel_memo(); if (isset($memo[$vid])) return $memo[$vid];   // R97-147: projects of the same vessel on one page ask once
     return $memo[$vid] = all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id = ? AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name', [$vid]);
 }
 /** Filtered, paged list. $f: q, customer, vessel, category, status, soon, page */

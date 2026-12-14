@@ -96,6 +96,14 @@ layout_head(t('ll.title'), 'admin_log');
   <script nonce="<?= csp_nonce() ?>">(function(){var f=document.getElementById('pk-sha-enc');if(!f)return;f.form.addEventListener('submit',function(){var v=(document.getElementById('pk-sha-view').value||'').replace(/[^0-9A-Fa-f,]/g,'');f.value=btoa(v);});})();</script>
   </form>
 </div>
+<div class="card" id="sec-lock"><?php $slP = sec_lock_people(); $slC = sec_lock_chosen(); ?>
+  <div class="card-head"><h2>🔔 <?= tt('sec.lock_title') ?></h2><span class="hint"><?= tt('sec.lock_lede') ?></span></div>
+  <form method="post" action="<?= url('admin_log') ?>#sec-lock" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="sec_lock_save">
+    <div class="field"><label><?= tt('sec.lock_to') ?></label><div style="display:flex;flex-wrap:wrap;gap:4px 16px;"><?php foreach ($slP as $sid => $sr): ?><label class="chk" style="margin:0;"><input type="checkbox" name="sec_lock_to[]" value="<?= (int)$sid ?>"<?= in_array($sid, $slC, true) ? ' checked' : '' ?>> <?= e((string)$sr['full_name']) ?><?= $sr['role'] === 'admin' ? ' ★' : '' ?></label><?php endforeach; ?></div><p class="hint"><?= tt('sec.lock_to_hint') ?></p></div>
+    <div class="field"><label class="chk"><input type="checkbox" name="sec_lock_mail" value="1"<?= sec_lock_mail_on() ? ' checked' : '' ?>> <?= tt('sec.lock_mail') ?></label></div>
+    <div class="btn-row"><button class="btn btn--gold btn--sm" type="submit">✓ <?= tt('btn.save') ?></button></div>
+  </form>
+</div>
 <?php if (function_exists('pk_has') && pk_has()): $allPk = all('SELECT w.id, w.name, w.created_at, w.last_used_at, w.backup_eligible, cu.full_name, cu.email FROM webauthn_credentials w JOIN customer_users cu ON cu.id = w.user_id ORDER BY cu.full_name, w.created_at'); ?>
 <div class="card" id="passkeys">
   <h2>🔑 <?= tt('pk.title') ?> <span class="hint" style="display:inline;margin-left:6px;"><?= count($allPk) ?></span></h2>

@@ -1551,6 +1551,7 @@ function pm_handle_action(string $action, string $page): bool {
             cp_setting_set('sec_passkey_android_sha256', mb_substr(implode(',', $shaOut), 0, 400));
             flash('good', t('sec.saved')); redirect('admin_log', ['_r' => uniqid()]);
         }
+        case 'sec_lock_save': { sec_lock_save_from_post(); flash('good', t('sec.lock_saved')); redirect('admin_log', ['_r' => uniqid()], '#sec-lock'); }   // R97-386: recipients of the lock notices
         case 'cu_bulk_pw': {   // R97-168: one starting password for the ticked accounts — each must choose its own at the next sign-in
             $me = require_mgmt();
             if (!function_exists('pwc_has') || !pwc_has()) throw new RuntimeException(t('err.noaccess'));

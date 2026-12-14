@@ -19,4 +19,5 @@ try { if (function_exists('sec_pubtest_daily') && ($pt = sec_pubtest_daily()) !=
 try { if (function_exists('fsr_sn_daily') && ($sn = fsr_sn_daily()) !== null) $out['fsr_sn'] = $sn; } catch (Throwable $e) { $out['fsr_sn_err'] = substr($e->getMessage(), 0, 80); }   // R97-225
 try { if (function_exists('sbp_ai_tick') && ($ai = sbp_ai_tick())) $out['sbp_ai'] = $ai; } catch (Throwable $e) { $out['sbp_ai_err'] = substr($e->getMessage(), 0, 80); }   // R97-332: price estimates that could not run after the page
 try { if (function_exists('erg_tick') && ($eg = erg_tick())) $out['ergani'] = $eg; } catch (Throwable $e) { $out['ergani_err'] = substr($e->getMessage(), 0, 80); }   // R97-379: digital work card events that wait
+try { if (function_exists('hk_tick') && (int) date('G') >= 6 && cp_setting('hk_day') !== date('Y-m-d')) { hk_tick(); $out['hk'] = 1; } } catch (Throwable $e) { $out['hk_err'] = substr($e->getMessage(), 0, 80); }   // R97-386: the daily house-keeping no longer waits for the first page of the day — from 06:00, once
 echo date('c') . ' tick ' . json_encode($out) . "\n";

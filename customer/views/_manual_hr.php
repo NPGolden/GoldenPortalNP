@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Daily reminders (v1.322.0): the reminders of HR documents and certificates and the weekly HR mails are sent by the clock job from 06:00, also on weekends and holidays when nobody opens the portal (before, they waited for the first page of the day). Nothing else changes in HR.',
       'Transport (v1.321.0): additions for Purchasing and the drivers — payment at collection, number of the supplier, vessel as a stop and routes with several stops. Nothing changes in HR.',
       'System Budgets (v1.320.0): a pricing change for the people who prepare budgets — the flat labour rate now prices every labour row. Nothing changes in HR.',
       'Pages that hold secrets (v1.319.0): Suppliers – Notes, the settings of the assistant and of the website, and the connection of ERGANI open only with the authenticator code. People who use them need two-step verification on their account; the sign-in history shows each opening.',

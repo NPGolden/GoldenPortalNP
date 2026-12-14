@@ -58,6 +58,7 @@ function tk_list(array $f = []): array {
     if (!tk_has()) return [];
     [$scope, $args] = tk_scope(); $w = [$scope . tk_dept_sql()];
     foreach (['vessel' => 't.vessel_id', 'project' => 't.project_id', 'assigned' => 't.assigned_to', 'customer' => 'v.customer_id'] as $k => $col) if (!empty($f[$k])) { $w[] = "{$col} = ?"; $args[] = (int)$f[$k]; }
+    if (!empty($f['projects']) && is_array($f['projects'])) { $pi_ = array_values(array_unique(array_filter(array_map('intval', $f['projects'])))); $w[] = $pi_ ? 't.project_id IN (' . implode(',', $pi_) . ')' : '1 = 0'; }   // R97-386
     if (!empty($f['status'])) { if ($f['status'] === 'open_all') $w[] = "t.status IN ('open','in_progress','waiting_customer')"; elseif (in_array($f['status'], tk_statuses(), true)) { $w[] = 't.status = ?'; $args[] = $f['status']; } }
     if (!empty($f['priority']) && array_key_exists($f['priority'], tk_priorities())) { $w[] = 't.priority = ?'; $args[] = $f['priority']; }
     if (!empty($f['category']) && array_key_exists($f['category'], tk_categories())) { $w[] = 't.category = ?'; $args[] = $f['category']; }
@@ -343,10 +344,15 @@ function vessel_history(int $vid, ?int $onlyProject = null): ?array {
     return $h;
 }
 
+/** R97-386: the open tickets of several projects in one statement, in the order of tk_list(), for tk_card_html(). */
+function tk_card_prime(array $pids): void {
+    $pids = array_values(array_unique(array_filter(array_map('intval', $pids)))); if (count($pids) < 2 || !tk_has()) return;
+    try { $m = array_fill_keys($pids, []); foreach (tk_list(['projects' => $pids, 'status' => 'open_all']) as $r) { $k = (int)($r['project_id'] ?? 0); if (isset($m[$k])) $m[$k][] = $r; } $GLOBALS['_tkp'] = $m; } catch (Throwable $e) { /* per project as before */ }
+}
 /** Open tickets of a project as a compact block for the project tree (GAS-CP-R30-003). '' when there are none. */
 function tk_card_html(int $projectId, ?string $newUrl, int $limit = 6): string {
     if (!tk_has() || !$projectId) return '';
-    $rows = tk_list(['project' => $projectId, 'status' => 'open_all']);
+    $rows = $GLOBALS['_tkp'][$projectId] ?? tk_list(['project' => $projectId, 'status' => 'open_all']);   // R97-386: read for the whole page by tk_card_prime()
     $n = count($rows); if (!$n) return '';
     $allUrl = url('tickets', ['view' => 'open', 'project' => $projectId, 'status' => 'open_all']);
     $h = '<div class="tk-block"><div class="page-head" style="margin-bottom:6px;"><h3 class="ed-h" style="margin:0;"><a href="' . $allUrl . '" style="text-decoration:none;color:inherit;">' . tt('tk.open_in_project') . '</a> <span class="count">' . $n . '</span></h3>'

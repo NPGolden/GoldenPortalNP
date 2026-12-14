@@ -129,7 +129,7 @@ function lot_handle_action(string $action): bool {
 const LOT_CATS_371 = ['Antenna Cables', 'Cables', 'CABLES MARINE', 'CANBus Cables', 'DALI Cables', 'Data Cables', 'Data Cables (Non Marine)', 'KNX Cables', 'Marine Cables', 'Marine Cables-old', 'Shore Cables', 'Sound Cable', 'Special Cables', 'Switchboard Cables'];
 function lot_cats(): array { static $c = null; if ($c === null) $c = array_values(array_filter(array_map('intval', explode(',', (string) cp_setting('lot_cats', ''))))); return $c; }
 function lot_cat_on(int $catId): bool { return $catId > 0 && in_array($catId, lot_cats(), true); }
-function lot_cat_set(int $catId, bool $on): void { if ($catId <= 0 || !lot_has()) return; $c = array_diff(lot_cats(), [$catId]); if ($on) $c[] = $catId; sort($c); cp_setting_set('lot_cats', implode(',', array_unique($c))); if ($on) cp_setting_set('lot_auto_left', '1'); }
+function lot_cat_set(int $catId, bool $on): void { if ($catId <= 0 || !lot_has()) return; $c = array_diff(lot_cats(), [$catId]); if ($on) $c[] = $catId; sort($c); cp_setting_set('lot_cats', implode(',', array_unique($c))); if ($on) cp_setting_set('lot_auto_left', '1'); cp_setting_set('lot_auto_after', '0'); }
 /** A new item of such a category starts kept by lot (not one followed by serial numbers). */
 function lot_cat_default(int $itemId): void {
     if (!lot_has() || !lot_cats()) return; try { $it = one('SELECT id, category_id, lot_tracked' . (function_exists('sn_has') && sn_has() ? ', track_serial' : '') . ' FROM inv_items WHERE id = ?', [$itemId]);
@@ -144,9 +144,10 @@ function lot_auto(int $max = 300): int {
             $ids = array_values(array_unique($ids)); sort($ids); cp_setting_set('lot_cats', implode(',', $ids)); cp_setting_set('lot_auto_left', $ids ? '1' : '0'); }
         if (cp_setting('lot_auto_left', '0') !== '1') return 0;
         $ids = array_values(array_filter(array_map('intval', explode(',', (string) cp_setting('lot_cats', ''))))); if (!$ids) { cp_setting_set('lot_auto_left', '0'); return 0; }
-        $rows = all('SELECT id FROM inv_items WHERE lot_tracked = 0 AND category_id IN (' . implode(',', $ids) . ')' . (function_exists('sn_has') && sn_has() ? ' AND COALESCE(track_serial, 0) = 0' : '') . ' ORDER BY id LIMIT ' . max(1, min(2000, $max + 1)));
-        foreach (array_slice($rows, 0, $max) as $r) { try { lot_set_tracked((int)$r['id'], true); $n++; } catch (Throwable $e) {} }
-        if (count($rows) <= $max) cp_setting_set('lot_auto_left', '0');
+        $after = (int) cp_setting('lot_auto_after', '0');   // R97-386: the round continues after the last item tried — an item that cannot be converted is not read again on every visit
+        $rows = all('SELECT id FROM inv_items WHERE lot_tracked = 0 AND id > ' . $after . ' AND category_id IN (' . implode(',', $ids) . ')' . (function_exists('sn_has') && sn_has() ? ' AND COALESCE(track_serial, 0) = 0' : '') . ' ORDER BY id LIMIT ' . max(1, min(2000, $max + 1)));
+        $last = $after; foreach (array_slice($rows, 0, $max) as $r) { $last = (int)$r['id']; try { lot_set_tracked((int)$r['id'], true); $n++; } catch (Throwable $e) {} }
+        if (count($rows) <= $max) { cp_setting_set('lot_auto_left', '0'); cp_setting_set('lot_auto_after', '0'); } elseif ($last !== $after) cp_setting_set('lot_auto_after', (string)$last);
     } catch (Throwable $e) {}
     return $n;
 }

@@ -652,8 +652,9 @@ function pr_vessel_guess(array $p): ?array {
     if (($x = vm_ex_name($name)) !== '') $cands[] = $x;
     foreach (array_unique(array_map('trim', $cands)) as $c) {
         if ($c === '' || mb_strlen($c) < 3) continue;
-        $vid = vm_find($c, null, (int)($p['customer_id'] ?? 0) ?: null);
-        if ($vid) { $v = one('SELECT id, name, customer_id FROM vessels WHERE id = ?', [$vid]); if ($v) return $v; }
+        $keep = function_exists('vm_find_keep'); if ($keep) vm_find_keep(true);   // R97-386: the vessels and aliases are read once for the page
+        try { $vid = vm_find($c, null, (int)($p['customer_id'] ?? 0) ?: null); } finally { if ($keep) vm_find_keep(false); }
+        if ($vid) { $v = $keep && isset(vm_find_snap()['id'][$vid]) ? array_intersect_key(vm_find_snap()['id'][$vid], ['id' => 1, 'name' => 1, 'customer_id' => 1]) : one('SELECT id, name, customer_id FROM vessels WHERE id = ?', [$vid]); if ($v) return $v; }
     }
     return null;
 }

@@ -263,17 +263,41 @@ function login_log(?int $userId, string $email, string $outcome): void {
 
 /** Tell every administrator that an account was locked after too many wrong passwords
  *  (bell notification, group Library; one open entry per account — a repeat lock refreshes it).
- *  Never blocks the sign-in flow.                                         GAS-CP-R36-001 */
-function sec_notify_locked(array $u): void {
+ *  Never blocks the sign-in flow.                                         GAS-CP-R36-001
+ *  R97-386: the recipients ticked under Settings › Login history hear about it as well — bell and, when switched on, e-mail — and
+ *  $again tells that the attempts go on against an account that is already locked. */
+function sec_notify_locked(array $u, bool $again = false, int $n = 0): void {
     try {
-        if (!function_exists('nf_push') || !function_exists('nf_has') || !nf_has()) return;
         $admins = array_map('intval', array_column(all("SELECT id FROM customer_users WHERE role = 'admin' AND is_active = 1"), 'id'));
-        if (!$admins) return;
+        $people = sec_lock_people(); $chosen = array_values(array_intersect(sec_lock_chosen(), array_keys($people)));
+        if (!$admins && !$chosen) return;
         $ip = trim(explode(',', (string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? ''))[0]);
         $who = (string)$u['full_name'] . ' <' . (string)$u['email'] . '>';
-        nf_push($admins, 'sec:locked', 'sec:locked:' . (int)$u['id'], t('nf.sec_locked_t', ['u' => $who]),
-                t('nf.sec_locked_b', ['n' => 5, 'm' => 15, 'ip' => $ip !== '' ? $ip : '—']), url('admin_users', ['q' => (string)$u['email']]), null, null);
+        $title = t($again ? 'nf.sec_lockagain_t' : 'nf.sec_locked_t', ['u' => $who]);
+        $body  = $again ? t('nf.sec_lockagain_b', ['n' => $n, 'ip' => $ip !== '' ? $ip : '—']) : t('nf.sec_locked_b', ['n' => 5, 'm' => 15, 'ip' => $ip !== '' ? $ip : '—']);
+        $ref   = ($again ? 'sec:lockagain:' : 'sec:locked:') . (int)$u['id'];
+        if (function_exists('nf_push') && function_exists('nf_has') && nf_has()) {
+            if ($admins) nf_push($admins, 'sec:locked', $ref, $title, $body, url('admin_users', ['q' => (string)$u['email']]), null, null);
+            foreach (array_diff($chosen, $admins) as $uid) nf_push([(int)$uid], 'sec:locked', $ref, $title, $body, url('dashboard'), null, null);   // not an administrator: the notice without a link to the accounts
+        }
+        if ($chosen && sec_lock_mail_on() && function_exists('cp_mail')) foreach ($chosen as $uid) { try { cp_mail((string)$people[$uid]['email'], '[' . t('nf.k_sec_locked') . '] ' . $title, $title . "\n" . $body . "\n\n" . date('d/m/Y H:i') . "\n" . t('sec.lock_mail_foot')); } catch (Throwable $e) { error_log('[sec-lock] ' . $e->getMessage()); } }
     } catch (Throwable $e) { /* notifying must never block access */ }
+}
+/* R97-386: recipients of the lock notices. Settings (cp_settings): sec_lock_to = ids of active internal accounts (administrators and staff), sec_lock_mail 1|0 (default 1).
+ * Administrators always get the bell; the ticked accounts get the bell and the e-mail. Only accounts of the portal — the notice names a person and an address. */
+function sec_lock_people(): array { $o = []; try { foreach (all("SELECT id, full_name, email, role FROM customer_users WHERE role IN ('admin', 'staff') AND is_active = 1 ORDER BY full_name") as $r) $o[(int)$r['id']] = $r; } catch (Throwable $e) {} return $o; }
+function sec_lock_chosen(): array { return function_exists('cp_setting') ? array_values(array_unique(array_filter(array_map('intval', explode(',', (string) cp_setting('sec_lock_to', '')))))) : []; }
+function sec_lock_mail_on(): bool { return function_exists('cp_setting') && (string) cp_setting('sec_lock_mail', '1') === '1'; }
+function sec_lock_save_from_post(): void {
+    require_cp_admin();
+    cp_setting_set('sec_lock_to', implode(',', array_values(array_intersect(array_keys(sec_lock_people()), array_map('intval', (array)($_POST['sec_lock_to'] ?? []))))));
+    cp_setting_set('sec_lock_mail', !empty($_POST['sec_lock_mail']) ? '1' : '0');
+}
+const SEC_LOCK_AGAIN_AT = 3;
+/** Called after an attempt on an account that is already locked was written to the sign-in history: at the third «locked» line of the account within 24 hours
+ *  the recipients are told once that the attempts go on. One statement, only on such a refused attempt. */
+function sec_locked_again(array $u): void {
+    try { $n = (int) scalar("SELECT COUNT(*) FROM login_log WHERE user_id = ? AND outcome = 'locked' AND created_at > NOW() - INTERVAL 24 HOUR", [(int)$u['id']]); if ($n === SEC_LOCK_AGAIN_AT) sec_notify_locked($u, true, $n); } catch (Throwable $e) { /* never blocks */ }
 }
 
 /* ------------------------------------------------------------------ R97-167: password of the first sign-in
@@ -367,7 +391,7 @@ function attempt_login(string $email, string $pass): array {
 
     if ($u['locked_until'] && strtotime($u['locked_until']) > time()) {
         $mins = (int)ceil((strtotime($u['locked_until']) - time()) / 60);
-        login_log((int)$u['id'], $email, 'locked');
+        login_log((int)$u['id'], $email, 'locked'); sec_locked_again($u);   // R97-386
         return ['ok' => false, 'error' => t('login.locked', ['mins' => $mins])];
     }
     if (!password_verify($pass, $u['password_hash'])) {

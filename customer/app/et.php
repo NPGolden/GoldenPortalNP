@@ -35,11 +35,13 @@ function et_all(): array {
 }
 function et_get(int $id): ?array { return et_has() ? one('SELECT * FROM email_templates WHERE id = ?', [$id]) : null; }
 
+/** R97-386: the active templates of a kind, read once per request (a list page asks for the same kind once per row). et_kind_rows('', true) forgets them after a change. */
+function et_kind_rows(string $kind, bool $forget = false): array { static $m = []; if ($forget) { $m = []; return []; } return $m[$kind] ??= all('SELECT * FROM email_templates WHERE kind = ? AND is_active = 1', [$kind]); }
 /** The template that applies, or null. */
 function et_resolve(string $kind, string $locale, ?int $branchId, ?int $customerId): ?array {
     if (!et_has()) return null;
     $best = null; $bs = -1;
-    foreach (all('SELECT * FROM email_templates WHERE kind = ? AND is_active = 1', [$kind]) as $t) {
+    foreach (et_kind_rows($kind) as $t) {
         $s = 0;
         if ($t['customer_id'] !== null) { if ((int)$t['customer_id'] !== (int)$customerId) continue; $s += 4; }
         if ($t['branch_id'] !== null)   { if ((int)$t['branch_id'] !== (int)$branchId) continue; $s += 2; }
@@ -103,19 +105,24 @@ function et_save_from_post(): int {
     if ($kind !== 'signature' && $subject === '') throw new RuntimeException(t('et.need_subject'));
     if (trim($body) === '') throw new RuntimeException(t('et.need_body'));
     $active = !empty($_POST['is_active']) ? 1 : 0;
+    et_kind_rows('', true);   // R97-386
     if ($id) q('UPDATE email_templates SET kind=?, name=?, locale=?, branch_id=?, customer_id=?, subject=?, body=?, is_active=?, updated_by=? WHERE id=?', [$kind, $name, $locale, $bid, $cid, $subject, $body, $active, (int)$u['id'], $id]);
     else { q('INSERT INTO email_templates (kind, name, locale, branch_id, customer_id, subject, body, is_active, updated_by) VALUES (?,?,?,?,?,?,?,?,?)', [$kind, $name, $locale, $bid, $cid, $subject, $body, $active, (int)$u['id']]); $id = (int) db()->lastInsertId(); }
     return $id;
 }
-function et_delete(int $id): void { require_cp_admin(); if (et_has()) q('DELETE FROM email_templates WHERE id = ?', [$id]); }
+function et_delete(int $id): void { require_cp_admin(); if (et_has()) q('DELETE FROM email_templates WHERE id = ?', [$id]); et_kind_rows('', true); }
 function et_duplicate(int $id): int {
     require_cp_admin(); $t = et_get($id); if (!$t) throw new RuntimeException(t('err.notfound'));
+    et_kind_rows('', true);
     q('INSERT INTO email_templates (kind, name, locale, branch_id, customer_id, subject, body, is_active, updated_by) VALUES (?,?,?,?,?,?,?,0,?)', [$t['kind'], mb_substr($t['name'] . ' (2)', 0, 120), $t['locale'], $t['branch_id'], $t['customer_id'], $t['subject'], $t['body'], (int)current_user()['id']]);
     return (int) db()->lastInsertId();
 }
 
 /** The language a message to this customer should use: the customer's portal accounts' most common language, else the sender's. */
 function et_customer_locale(?int $customerId): string {
-    if ($customerId) { try { $l = scalar("SELECT locale FROM customer_users WHERE customer_id = ? AND role = 'customer' AND is_active = 1 AND locale IS NOT NULL AND locale <> '' GROUP BY locale ORDER BY COUNT(*) DESC LIMIT 1", [$customerId]); if ($l && isset(LOCALES[$l])) return (string)$l; } catch (Throwable $e) {} }
+    static $memo = [];   // R97-386: once per customer and request
+    if ($customerId && array_key_exists($customerId, $memo)) return $memo[$customerId] ?? locale();
+    if ($customerId) $memo[$customerId] = null;
+    if ($customerId) { try { $l = scalar("SELECT locale FROM customer_users WHERE customer_id = ? AND role = 'customer' AND is_active = 1 AND locale IS NOT NULL AND locale <> '' GROUP BY locale ORDER BY COUNT(*) DESC LIMIT 1", [$customerId]); if ($l && isset(LOCALES[$l])) return $memo[$customerId] = (string)$l; } catch (Throwable $e) {} }
     return locale();
 }

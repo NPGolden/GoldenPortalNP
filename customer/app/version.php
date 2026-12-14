@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.321.0';
-const CP_BUILD   = '2026-12-11';
+const CP_VERSION = '1.322.0';
+const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-386', 'version' => '1.322.0', 'date' => '2026-12-14', 'title' => 'Corrections after the health report of 14/12/2026: account lock notices to chosen recipients, by bell and e-mail, also when attempts go on against a locked account; daily house-keeping run by the clock job from 06:00; the error log check fails only for fatal errors of the last 7 days; Projects reads contacts, vessel look-up, finance totals and tickets once per page; the first dashboard after an update shows the kept KPI list; lots conversion tries each item once per round', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-385', 'version' => '1.321.0', 'date' => '2026-12-11', 'title' => 'Transport: payment at collection (paid, or the driver pays an amount), offer / order number at the supplier, vessel as collection point or destination, route with several stops created in one go; shown to the driver on My transport and in the apps', 'db' => 'install/migrate_cp_r97_385_transport_pay_ref_vessel_route.sql', 'check' => 'r9ca'],
         ['ref' => 'GAS-CP-R97-384', 'version' => '1.320.0', 'date' => '2026-12-11', 'title' => 'System Budgets: the flat labour rate prices every labour row, rate-card rows included; choice per budget (every labour row, or rows without a rate card only); finished budgets keep the earlier rule', 'db' => 'install/migrate_cp_r97_384_flat_all.sql', 'check' => 'r9c9'],
         ['ref' => 'GAS-CP-R97-383', 'version' => '1.319.0', 'date' => '2026-12-10', 'title' => 'Pages that hold secrets open only with the authenticator code and lock by themselves after 2 minutes without activity: Settings Assistant, Settings Website and mail, Suppliers Notes, ERGANI Connection; openings and wrong codes in the sign-in history', 'db' => 'install/migrate_cp_r97_383_stepup_log.sql', 'check' => 'r9c8'],

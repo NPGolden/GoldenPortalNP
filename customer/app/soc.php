@@ -43,7 +43,11 @@ function soc_events(int $days = 14): array {
     $ev = []; foreach (function_exists('cel_upcoming') ? cel_upcoming($days, false) : [] as $c) $ev[] = ['date' => $c['date'], 'kind' => $c['kind'], 'person' => $c['person'], 'label' => $c['name'] ?? null, 'years' => null];
     foreach (soc_milestones($days) as $m) $ev[] = ['date' => $m['date'], 'kind' => $m['kind'], 'person' => $m['person'], 'label' => null, 'years' => $m['years']];
     usort($ev, fn($a, $b) => [$a['date'], $a['kind']] <=> [$b['date'], $b['kind']]);
-    if (soc_has()) { $me = soc_me(); foreach ($ev as &$e) { $uid = (int)($e['person']['user_id'] ?? 0); $e['uid'] = $uid; $e['wishes'] = $uid ? all('SELECT w.*, cu.full_name FROM soc_wishes w JOIN customer_users cu ON cu.id = w.from_user_id WHERE w.to_user_id = ? AND w.kind = ? AND w.on_date = ? ORDER BY w.created_at', [$uid, $e['kind'], $e['date']]) : []; $e['mine'] = (bool) array_filter($e['wishes'], fn($w) => (int)$w['from_user_id'] === $me); $e['can'] = $uid && $uid !== $me && $e['date'] <= date('Y-m-d', strtotime('+1 day')); } unset($e); }
+    if (soc_has()) { $me = soc_me();
+        // R97-386: the wishes of every event of the list in one statement (was one per event), grouped by person, kind and day
+        $uids_ = array_values(array_unique(array_filter(array_map(fn($x) => (int)($x['person']['user_id'] ?? 0), $ev)))); $dts_ = array_values(array_unique(array_filter(array_map(fn($x) => (string)$x['date'], $ev), fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)))); $wBy = [];
+        if ($uids_ && $dts_) foreach (all('SELECT w.*, cu.full_name FROM soc_wishes w JOIN customer_users cu ON cu.id = w.from_user_id WHERE w.to_user_id IN (' . implode(',', $uids_) . ') AND w.on_date IN (' . implode(',', array_fill(0, count($dts_), '?')) . ') ORDER BY w.created_at', $dts_) as $w_) $wBy[(int)$w_['to_user_id'] . '|' . $w_['kind'] . '|' . substr((string)$w_['on_date'], 0, 10)][] = $w_;
+        foreach ($ev as &$e) { $uid = (int)($e['person']['user_id'] ?? 0); $e['uid'] = $uid; $e['wishes'] = $uid ? ($wBy[$uid . '|' . $e['kind'] . '|' . substr((string)$e['date'], 0, 10)] ?? []) : []; $e['mine'] = (bool) array_filter($e['wishes'], fn($w) => (int)$w['from_user_id'] === $me); $e['can'] = $uid && $uid !== $me && $e['date'] <= date('Y-m-d', strtotime('+1 day')); } unset($e); }
     return $ev;
 }
 function soc_wish_send(): void {

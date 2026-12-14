@@ -35,13 +35,17 @@ if ($tree) { $ids_ = array_map('intval', array_column($tree, 'id'));   /* R97-14
     $otBy = null; if (function_exists('of_has') && of_has() && of_visible()) { $otBy = array_fill_keys($ids_, []); foreach (of_list(['projects' => $ids_]) as $o_) if (isset($otBy[(int)$o_['project_id']])) $otBy[(int)$o_['project_id']][] = $o_;
         $otFilesAll = []; $fi_ = array_values(array_unique(array_filter(array_map(fn($o_) => (int)($o_['file_id'] ?? 0), array_merge([], ...array_values($otBy)))))); if ($fi_) foreach (all('SELECT id, original_name FROM sp_files WHERE id IN (' . implode(',', $fi_) . ')') as $f_) $otFilesAll[(int)$f_['id']] = $f_['original_name']; }
     if ($staff && function_exists('td_card_prime')) td_card_prime($ids_);
+    /* R97-386: contacts of the vessels, finance totals of the projects — for the whole page at once */
+    if ($staff && function_exists('ct_for_vessel_prime')) ct_for_vessel_prime(array_column($tree, 'vessel_id'));
+    if ($staff && function_exists('fs_prime')) fs_prime($ids_);
     $sids_ = array_map('intval', array_merge([], ...array_values(array_map(fn($p_) => array_column($p_['subs'] ?? [], 'id'), $tree))));
     if (function_exists('bg_prime')) bg_prime($sids_);
     if ($staff && $sids_ && function_exists('pd_sub_fed')) {   /* R97-287: what the stage line of every sub-project needs, read for the whole page at once */
         if (function_exists('pd_sub_prime')) pd_sub_prime($sids_);
         if (function_exists('proc_sub_pct_prime')) proc_sub_pct_prime($sids_);
         if (function_exists('eng_rows_prime') && function_exists('eng_sub_with')) { $engW_ = eng_sub_with(); eng_rows_prime($engW_ === null ? $sids_ : array_values(array_filter($sids_, fn($i_) => isset($engW_[$i_])))); } } }
-$tkOpen = []; if (function_exists('tk_has') && tk_has() && $tree) { [$tkScope, $tkArgs] = tk_scope(); foreach (all("SELECT t.project_id, COUNT(*) n FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$tkScope} AND t.project_id IS NOT NULL AND t.status IN ('open','in_progress','waiting_customer') GROUP BY t.project_id", $tkArgs) as $r) $tkOpen[(int)$r['project_id']] = (int)$r['n']; }   // R30-003: open tickets per project
+$tkOpen = []; if (function_exists('tk_has') && tk_has() && $tree) { [$tkScope, $tkArgs] = tk_scope(); foreach (all("SELECT t.project_id, COUNT(*) n FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$tkScope} AND t.project_id IS NOT NULL AND t.status IN ('open','in_progress','waiting_customer') GROUP BY t.project_id", $tkArgs) as $r) $tkOpen[(int)$r['project_id']] = (int)$r['n'];
+    if (function_exists('tk_card_prime')) tk_card_prime(array_values(array_filter(array_map('intval', array_column($tree, 'id')), fn($i_) => !empty($tkOpen[$i_])))); }   /* R97-386 */   // R30-003: open tickets per project
 $keep  = array_filter(['q' => $q, 'st' => $st, 'customer' => $fCustomer, 'vessel' => $fVessel, 'pm' => $fPm, 'branch' => $fBranch, 'iss' => $fIss, 'per' => $per, 'f' => 1]);
 $issBy = $tree && function_exists('iss_open_by_project') ? iss_open_by_project(array_column($tree, 'id')) : [];   // R97-162: open issues of the page, one query
 

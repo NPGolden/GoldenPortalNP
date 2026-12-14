@@ -218,11 +218,16 @@ function kpi_cockpit(int $limit = 5): array {
     // R97-056: the block costs ~11 statements per active sub-project (thousands on the live data). A page never waits for it once a
     // value exists: it shows the kept value (up to a day old) and the background sweep renews it every 10 minutes (kpi_cockpit_refresh()).
     $c = cache_get(kpi_cockpit_key($limit)); if (is_array($c) && isset($c['rows'])) return $c['rows'];
+    // R97-386: a release empties the kept values (the key carries the version). The first dashboard after an update shows the list kept from before the update
+    // (at most a day old) and the background sweep renews it within its next run — the page computes it itself only when nothing was ever kept.
+    if (function_exists('cache_keep_get')) { $k = cache_keep_get(kpi_cockpit_key($limit)); if (is_array($k) && isset($k['rows']) && is_array($k['rows']) && kpi_cockpit_rows_ok($k['rows'])) return $k['rows']; }
     return kpi_cockpit_store($limit);
 }
 /** One kept value per project scope: staff limited to a branch never share the list of the others (R97-056). */
 function kpi_cockpit_key(int $limit): string { $s = 'all'; if (function_exists('br_scope_sql')) { [$w, $a] = br_scope_sql('p'); if ($a) $s = 'b' . implode('-', array_map('intval', $a)) . (str_contains($w, 'IS NULL') ? 'd' : ''); } return 'kpi_cockpit:' . $limit . ':' . $s; }
-function kpi_cockpit_store(int $limit): array { $rows = kpi_cockpit_compute($limit); cache_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); return $rows; }
+function kpi_cockpit_store(int $limit): array { $rows = kpi_cockpit_compute($limit); cache_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); if (function_exists('cache_keep_set')) cache_keep_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); return $rows; }
+/** R97-386: rows kept by an earlier release are shown only when they have the shape this release draws. */
+function kpi_cockpit_rows_ok(array $rows): bool { foreach ($rows as $r) if (!is_array($r) || !isset($r['P'], $r['red'], $r['amber'], $r['reds']) || !is_array($r['P']) || !isset($r['P']['tone'], $r['P']['pid'], $r['P']['p']) || !is_array($r['P']['p']) || !is_array($r['reds'])) return false; return true; }
 /** Background sweep: renew the kept value of the signed-in account's scope when it is older than 10 minutes. Returns 1 when renewed. */
 function kpi_cockpit_refresh(int $limit = 5): int {
     if (!function_exists('cache_get') || !kpi_can()) return 0;

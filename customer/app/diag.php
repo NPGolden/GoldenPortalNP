@@ -174,8 +174,8 @@ function diag_run(): array {
         $f = diag_error_log_path(); if (!is_file($f)) { $R[] = diag_row('app', t('dg.errlog'), 'ok', t('dg.errlog_empty')); return; }
         $size = (int) filesize($f); $tail = ''; $h = fopen($f, 'r'); if ($h) { fseek($h, max(0, $size - 65536)); $tail = (string) stream_get_contents($h); fclose($h); }
         $lines = array_values(array_filter(explode("\n", $tail))); $recent = array_slice($lines, -12); $cut = date('d-M-Y', time() - 7 * 86400);
-        $fatal = count(array_filter($lines, fn($l) => stripos($l, 'fatal') !== false || stripos($l, 'Uncaught') !== false)); $week = count(array_filter($lines, fn($l) => preg_match('/^\[(\d{2}-\w{3}-\d{4})/', $l, $m) && strtotime($m[1]) >= strtotime($cut)));
-        $R[] = diag_row('app', t('dg.errlog'), $fatal ? 'fail' : ($week ? 'warn' : 'ok'), diag_fmt_bytes($size) . ' · ' . t('dg.errlog_detail', ['f' => $fatal, 'w' => $week]) . ($recent ? "\n" . implode("\n", array_map(fn($l) => mb_substr($l, 0, 220), $recent)) : ''), $fatal || $week ? t('dg.fix_errlog') : '');
+        [$fatal, $week, $old] = diag_errlog_count($lines, strtotime($cut));   // R97-386: a fatal error older than seven days no longer fails the check — it is counted apart
+        $R[] = diag_row('app', t('dg.errlog'), $fatal ? 'fail' : ($week ? 'warn' : 'ok'), diag_fmt_bytes($size) . ' · ' . t('dg.errlog_detail', ['f' => $fatal, 'w' => $week]) . ($old ? ' · ' . t('dg.errlog_old', ['n' => $old]) : '') . ($recent && ($fatal || $week) ? "\n" . implode("\n", array_map(fn($l) => mb_substr($l, 0, 220), $recent)) : ''), $fatal || $week ? t('dg.fix_errlog') : '');
         if ($size > 20 * 1048576) $R[] = diag_row('app', t('dg.errlog'), 'warn', diag_fmt_bytes($size), t('dg.fix_errlog_size'));
     }, 'app', t('dg.errlog'));
 
@@ -190,6 +190,15 @@ function diag_text(array $res): string {
 /** Truncate the error log (admin). */
 function diag_cache_flush(): int { require_cp_admin(); return cache_flush(); }   // R69-002
 function diag_slowlog_clear(): void { require_cp_admin(); $f = dirname(__DIR__) . '/storage/slow-pages.log'; if (is_file($f)) @file_put_contents($f, ''); }
+/** R97-386: [fatal lines of the last seven days, dated entries of the last seven days, fatal lines before that]. A line without a date (stack trace, «thrown in») belongs to the dated line above it. */
+function diag_errlog_count(array $lines, int $cutTs): array {
+    $fatal = 0; $week = 0; $old = 0; $in = false;
+    foreach ($lines as $l) {
+        if (preg_match('/^\[(\d{2}-\w{3}-\d{4})/', (string)$l, $m)) { $ts = strtotime($m[1]); $in = $ts !== false && $ts >= $cutTs; if ($in) $week++; }
+        if (stripos((string)$l, 'fatal') !== false || stripos((string)$l, 'Uncaught') !== false) { if ($in) $fatal++; else $old++; }
+    }
+    return [$fatal, $week, $old];
+}
 function diag_errlog_clear(): void { require_cp_admin(); $f = diag_error_log_path(); if (is_file($f)) @file_put_contents($f, ''); }
 
 /* ================================================================ R97-045: daily health report by e-mail

@@ -313,8 +313,27 @@ function pi_notify(array $r, string $kind): void {
 function fs_totals(int $pid, ?int $sid = null): array {
     $z = ['offered' => 0.0, 'invoiced' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'n_pi' => 0, 'n_overdue' => 0, 'cur' => 'EUR'];
     if (!pi_has() || !fin_visible()) return $z;
+    if ($sid === null && isset($GLOBALS['_fsp'][$pid])) return $GLOBALS['_fsp'][$pid];   // R97-386: read for the whole page by fs_prime()
     if (function_exists('cache_remember')) return cache_remember('fs:' . cache_ver('fs') . ':' . $pid . ':' . (int)$sid, 180, fn() => fs_totals_build($pid, $sid, $z));   // R77-021
     return fs_totals_build($pid, $sid, $z);
+}
+/** R97-386: the totals of every project of a page — the two statements of fs_totals_build() grouped by project instead of once per project. */
+function fs_prime(array $pids): void {
+    $pids = array_values(array_unique(array_filter(array_map('intval', $pids)))); if (count($pids) < 2 || !pi_has() || !fin_visible()) return;
+    try {
+        $z = ['offered' => 0.0, 'invoiced' => 0.0, 'collected' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'n_pi' => 0, 'n_overdue' => 0, 'cur' => 'EUR']; $m = array_fill_keys($pids, $z); $in = implode(',', $pids);
+        $defs = of_status_defs(); $appr = array_keys(array_filter($defs, fn($d) => in_array($d['behaves'], ['approved', 'closed_won'], true))); if (!$appr) $appr = ['approved'];
+        foreach (all("SELECT o.project_id, COALESCE(SUM(o.amount),0) s FROM offers o WHERE o.project_id IN ({$in}) AND o.status IN (" . implode(',', array_fill(0, count($appr), '?')) . ") AND (o.converted_to IS NULL) GROUP BY o.project_id", $appr) as $r) if (isset($m[(int)$r['project_id']])) $m[(int)$r['project_id']]['offered'] = (float)$r['s'];
+        foreach (all("SELECT pi.project_id, COUNT(*) n, COALESCE(SUM(CASE WHEN pi.kind IN ('invoice','credit') THEN pi.gross ELSE GREATEST(0, pi.gross - " . PI_INV_SQL . ") END),0) g, COALESCE(SUM(CASE WHEN pi.kind = 'credit' THEN " . PI_ADV_SQL . " ELSE LEAST(pi.gross, " . PI_ADV_SQL . ") END),0) paid,
+                     SUM(CASE WHEN pi.status IN ('issued','sent','partly_paid') AND pi.due_date < CURDATE() AND " . PI_OPEN_SQL . " > 0.005 THEN 1 ELSE 0 END) n_od,
+                     COALESCE(SUM(CASE WHEN pi.status IN ('issued','sent','partly_paid') AND pi.due_date < CURDATE() THEN GREATEST(0, " . PI_OPEN_SQL . ") ELSE 0 END),0) od,
+                     MAX(pi.currency) cur
+              FROM proformas pi WHERE pi.project_id IN ({$in}) AND pi.status IN ('issued','sent','partly_paid','paid') GROUP BY pi.project_id") as $r) {
+            $k = (int)$r['project_id']; if (!isset($m[$k])) continue;
+            $m[$k]['invoiced'] = (float)$r['g']; $m[$k]['collected'] = (float)$r['paid']; $m[$k]['outstanding'] = max(0, (float)$r['g'] - (float)$r['paid']); $m[$k]['overdue'] = (float)$r['od']; $m[$k]['n_pi'] = (int)$r['n']; $m[$k]['n_overdue'] = (int)$r['n_od']; if ($r['cur']) $m[$k]['cur'] = $r['cur'];
+        }
+        $GLOBALS['_fsp'] = ($GLOBALS['_fsp'] ?? []) + $m;
+    } catch (Throwable $e) { /* the page reads per project as before */ }
 }
 function fs_totals_build(int $pid, ?int $sid, array $z): array {
     $w = $sid ? 'o.subproject_id = ?' : 'o.project_id = ?'; $arg = [$sid ?: $pid];

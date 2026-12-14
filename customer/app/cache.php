@@ -19,6 +19,21 @@ function cache_set(string $k, $v, int $ttl): void {
     $f = cache_dir() . '/' . sha1($key) . '.cache'; $tmp = $f . '.' . getmypid() . '.tmp';
     if (@file_put_contents($tmp, serialize(['exp' => time() + $ttl, 'v' => $v]), LOCK_EX) !== false) @rename($tmp, $f);
 }
+/** R97-386: a value that outlives a release (the key carries no version) — only for plain data that a page may show a few minutes old right after an update
+ *  instead of computing it while the page is drawn. Files backend and APCu alike; an APCu restart empties it like everything else. */
+function cache_keep_get(string $k) {
+    $key = 'gascp:keep:' . $k;
+    if (cache_backend() === 'apcu') { $ok = false; $v = apcu_fetch($key, $ok); return $ok ? $v : null; }
+    $f = cache_dir() . '/' . sha1($key) . '.cache'; if (!is_file($f)) return null;
+    $raw = @file_get_contents($f); if ($raw === false) return null; $d = @unserialize($raw, ['allowed_classes' => false]); if (!is_array($d) || ($d['exp'] ?? 0) < time()) { @unlink($f); return null; }
+    return $d['v'];
+}
+function cache_keep_set(string $k, $v, int $ttl): void {
+    $key = 'gascp:keep:' . $k; $ttl = max(1, $ttl);
+    if (cache_backend() === 'apcu') { apcu_store($key, $v, $ttl); return; }
+    $f = cache_dir() . '/' . sha1($key) . '.cache'; $tmp = $f . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, serialize(['exp' => time() + $ttl, 'v' => $v]), LOCK_EX) !== false) @rename($tmp, $f);
+}
 function cache_forget(string $k): void { $key = cache_key($k); if (cache_backend() === 'apcu') { apcu_delete($key); return; } @unlink(cache_dir() . '/' . sha1($key) . '.cache'); }
 /** Compute once, keep for $ttl seconds. */
 function cache_remember(string $k, int $ttl, callable $fn) { $v = cache_get($k); if ($v !== null) return $v; $v = $fn(); cache_set($k, $v, $ttl); return $v; }
@@ -71,7 +86,7 @@ function hk_tick(): void {
         try { if (function_exists('hr_log_weekly')) $log[] = hr_log_weekly(); } catch (Throwable $e) { $log[] = 'hr-log err'; }   // R97-246
         try { if (function_exists('wl_daily')) $log[] = wl_daily(); } catch (Throwable $e) { $log[] = 'wl err'; }   // R97-194
         try { if (function_exists('ft_daily')) $log[] = ft_daily(); } catch (Throwable $e) { $log[] = 'bin err'; }   // R97-190: files in the recycle bin longer than 30 days
-        $dirs = (array) @glob($storage . '/backups/*', GLOB_ONLYDIR); rsort($dirs); $n = 0; foreach (array_slice($dirs, 3) as $d) { cp_rmtree((string)$d, $storage . '/backups'); if (!is_dir($d)) $n++; }   // R97-104: backup folders hold sub-folders — the old loop could not empty them $log[] = 'backups ' . $n;
+        $dirs = (array) @glob($storage . '/backups/*', GLOB_ONLYDIR); rsort($dirs); $n = 0; foreach (array_slice($dirs, 3) as $d) { cp_rmtree((string)$d, $storage . '/backups'); if (!is_dir($d)) $n++; } $log[] = 'backups ' . $n;   // R97-104: backup folders hold sub-folders — the old loop could not empty them
         foreach (['/slow-pages.log' => 2, '/php-errors.log' => 20, '/gate_debug.log' => 2] as $f => $mb) { $p = $storage . $f; if (is_file($p) && filesize($p) > $mb * 1048576) { $tail = (string) @file_get_contents($p, false, null, max(0, filesize($p) - 512 * 1024)); @file_put_contents($p, $tail); $log[] = basename($f) . ' trimmed'; } }
         cp_setting_set('hk_last', $day . ' ' . implode(' · ', $log));
     } catch (Throwable $e) { error_log('hk_tick: ' . $e->getMessage()); }
