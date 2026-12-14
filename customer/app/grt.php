@@ -32,6 +32,23 @@ const GRT_DEFAULT = [
 function grt_test(): ?array { return PHP_SAPI === 'cli' && isset($GLOBALS['grt_test_mailer']) && is_callable($GLOBALS['grt_test_mailer']) ? [$GLOBALS['grt_test_mailer'], (string)($GLOBALS['grt_test_domain'] ?? 'demo.test')] : null; }
 function grt_send_on(): bool { return grt_test() !== null || (function_exists('em_send_on') && em_send_on()); }
 function grt_has(): bool { static $h = null; if ($h === null) { try { $h = function_exists('ct_has') && ct_has() && (bool) scalar("SHOW TABLES LIKE 'ct_greetings'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** Wishes one person may send in 24 hours (R97-399). */
+const GRT_PER_DAY = 50;
+function grt_ng_has(): bool { static $h = null; if ($h === null) { try { $h = grt_has() && (bool) scalar("SHOW COLUMNS FROM contacts LIKE 'no_greet_at'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** R97-399: «No greetings» is set or removed in one place, so that who did it, when and why always stays on the contact and in its notes. */
+function grt_no_greet_set(int $cid, bool $on, string $why): bool {
+    $u = current_user(); $cur = one('SELECT no_greet FROM contacts WHERE id = ?', [$cid]); if (!$cur || (bool)$cur['no_greet'] === $on) return false;
+    $why = mb_substr(trim(preg_replace('/\s+/u', ' ', $why) ?? ''), 0, 200);
+    if (grt_ng_has()) q('UPDATE contacts SET no_greet = ?, no_greet_at = NOW(), no_greet_by = ?, no_greet_by_name = ?, no_greet_why = ? WHERE id = ?', [$on ? 1 : 0, (int)$u['id'], (string)$u['full_name'], $why !== '' ? $why : null, $cid]);
+    else q('UPDATE contacts SET no_greet = ? WHERE id = ?', [$on ? 1 : 0, $cid]);
+    try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$cid, (int)$u['id'], t($on ? 'grt.ng_note_on' : 'grt.ng_note_off', ['w' => $why])]); } catch (Throwable $e) {}
+    return true;
+}
+/** The button in the notes of a contact: the person asked not to be written to. */
+function grt_no_greet_from_post(): int {
+    require_staff(); $cid = (int)($_POST['id'] ?? 0); $c = ct_load($cid); if (!$c) throw new RuntimeException(t('err.notfound'));
+    grt_no_greet_set($cid, true, t('grt.ng_why_asked')); return $cid;
+}
 /** Management: CEO, General Manager, Owner. They keep the templates and name the assistants. */
 function grt_admin(): bool { return is_staff() && function_exists('mgmt_can') && mgmt_can(); }
 /** People named by Management who may send wishes on behalf of a relationship owner. */
@@ -127,6 +144,7 @@ function grt_send_from_post(): array {
     $lang = isset(GRT_LANGS[$_POST['lang'] ?? '']) ? (string)$_POST['lang'] : grt_lang($c); $tone = in_array($_POST['tone'] ?? '', GRT_TONES, true) ? (string)$_POST['tone'] : 'friendly'; $as = mb_substr(trim((string)($_POST['address_as'] ?? '')), 0, 60);
     $uid = (int)$u['id']; $mailbox = strtolower(trim((string)$r['from']['email']));
     if (function_exists('em_sent_has') && em_sent_has() && (int) scalar('SELECT COUNT(*) FROM em_sent WHERE user_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)', [$uid]) >= EM_SEND_PER_HOUR) throw new RuntimeException(t('em.send_rate'));
+    if ((int) scalar('SELECT COUNT(*) FROM ct_greetings WHERE user_id = ? AND sent_at > (NOW() - INTERVAL 24 HOUR)', [$uid]) >= GRT_PER_DAY) throw new RuntimeException(t('grt.e_day', ['n' => GRT_PER_DAY]));
     /* the record first: its unique key is what stops two people sending the same wish at the same moment */
     try { q('INSERT INTO ct_greetings (contact_id, kind, yr, lang, tone, subject, mailbox, from_user_id, from_name, user_id, user_name, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())', [$cid, $kind, $oc['yr'], $lang, $tone, $subject, $mailbox, (int)$r['from']['id'], (string)$r['from']['full_name'], $uid, (string)$u['full_name']]); $gid = (int) db()->lastInsertId(); }
     catch (Throwable $e) { throw new RuntimeException(t('grt.e_sent')); }
@@ -152,7 +170,8 @@ function grt_daily(): string {
     return 'grt ' . $n;
 }
 function grt_handle_action(string $action): bool {
-    if (!in_array($action, ['grt_send', 'grt_tpl_save'], true)) return false;
+    if (!in_array($action, ['grt_send', 'grt_tpl_save', 'grt_no_greet'], true)) return false;
+    if ($action === 'grt_no_greet') { try { $cid = grt_no_greet_from_post(); flash('good', t('grt.ng_done')); redirect('contact', ['id' => $cid, '_r' => uniqid()]); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('contacts'); } return true; }
     try {
         if ($action === 'grt_tpl_save') { grt_tpl_save_from_post(); flash('good', t('ism.saved')); redirect('greetings', ['tab' => 'tpl', '_r' => uniqid()]); }
         $r = grt_send_from_post(); flash('good', t('grt.sent_ok', ['n' => (string)$r['contact']['full_name'], 'f' => (string)$r['from']['full_name']]));

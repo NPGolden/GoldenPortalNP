@@ -6509,3 +6509,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented contacts, test mail transport) — 52 checks, all passed.** Form of address in Greek and other languages (18); Management: send, one per year, refusal for No greetings, without address, with a place left unfilled, note on the contact, log of sent e-mail (17); a project manager without the right is refused (3); Sales: own and ownerless contacts yes, the contact of another owner no (3); assistant: mailbox of the owner, notice to the owner, default owner, no default owner (7); morning reminder once a day (2); contact form saves the three fields (2). Pages in English and Greek without warnings; scope and API module checks pass.
 
 **Not tested.** A real e-mail through Microsoft 365 (the bench has none): the first wish on the live portal is the test, and the page reports the refusal of Microsoft if the mailbox of the owner is not allowed for the portal. The reminder as push on a phone.
+
+## §677 Wishes to contacts: daily limit per sender, one-press No greetings, record on the contact (GAS-CP-R97-399, v1.329.0)
+
+**Asked.** (1) A daily limit of wishes per sender = 50. (2) A one-press No greetings from the notes of a contact when the person asks not to be written to. (3) This to be recorded on the contact, to avoid future problems.
+
+**Database.** `install/migrate_cp_r97_399_no_greetings_record.sql`: columns `no_greet_at`, `no_greet_by`, `no_greet_by_name`, `no_greet_why` on `contacts`. Key `r9d1`. Safe to run twice.
+
+**Code.** `app/grt.php`: `GRT_PER_DAY` = 50 checked in `grt_send_from_post()` before anything is recorded or sent; `grt_no_greet_set()` is the single place that sets or removes the mark (record on the contact plus a note; no change, no record); `grt_no_greet_from_post()` and action `grt_no_greet`. `app/ct.php`: the tick on the form goes through the same function. `views/contact.php`: button or the mark with who, when and why in the card Notes. `views/contact_edit.php`: the record under the tick. Nine texts in six languages.
+
+**Tests (bench, invented contacts) — 14 checks, all passed.** One press sets the mark with who, when and why; note written; contact no longer proposed and a wish to it refused by the server; second press changes nothing; removal recorded too; unknown contact refused (9). The 50th wish of 24 hours leaves, the 51st is refused with nothing sent or recorded, the count frees up after 24 hours (3). Tick on the form records who and when; saving again keeps the first record (2). The 26 checks of release 398 run again still pass. Contact page in English and Greek without warnings.
+
+**Not tested.** A real e-mail through Microsoft 365 (as in § 676).

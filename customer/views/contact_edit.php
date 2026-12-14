@@ -65,7 +65,7 @@ layout_head($title, 'contacts');
       <div class="form-grid">
         <div class="field"><label for="owner_id"><?= tt('grt.th_owner') ?></label><select id="owner_id" name="owner_id"><option value="0">—</option><?php foreach ($grtStaff as $s_): ?><option value="<?= (int)$s_['id'] ?>"<?= $c && (int)($c['owner_id'] ?? 0) === (int)$s_['id'] ? ' selected' : '' ?>><?= e($s_['full_name']) ?></option><?php endforeach; ?></select><p class="hint"><?= tt('grt.owner_hint') ?></p></div>
         <div class="field"><label for="greet_name"><?= tt('grt.address_as') ?></label><input id="greet_name" name="greet_name" maxlength="60" value="<?= $c ? e((string)($c['greet_name'] ?? '')) : '' ?>"><p class="hint"><?= tt('grt.address_hint') ?></p></div>
-        <div class="field"><label class="chk"><input type="hidden" name="grt_form" value="1"><input type="checkbox" name="no_greet" value="1"<?= $c && !empty($c['no_greet']) ? ' checked' : '' ?>> <?= tt('grt.no_greet') ?></label><p class="hint"><?= tt('grt.no_greet_hint') ?></p></div>
+        <div class="field"><label class="chk"><input type="hidden" name="grt_form" value="1"><input type="checkbox" name="no_greet" value="1"<?= $c && !empty($c['no_greet']) ? ' checked' : '' ?>> <?= tt('grt.no_greet') ?></label><p class="hint"><?= tt('grt.no_greet_hint') ?><?= $c && !empty($c['no_greet']) && !empty($c['no_greet_at']) ? ' ' . e(t('grt.ng_set', ['n' => (string)($c['no_greet_by_name'] ?? ''), 'd' => fmt_datetime((string)$c['no_greet_at'])])) : '' ?></p></div>
       </div>
       <?php endif; ?>
       <div class="field"><label for="interests"><?= tt('ct.interests') ?></label><textarea id="interests" name="interests" rows="3" placeholder="<?= tt('ct.interests_ph') ?>"><?= $v('interests') ?></textarea></div>

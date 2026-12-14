@@ -82,6 +82,10 @@ layout_head($c['full_name'], 'contacts');
       <div class="field"><textarea data-mt name="body" rows="3" required placeholder="<?= tt('ct.note_ph') ?>"></textarea></div>
       <button class="btn btn--gold btn--sm" type="submit"><?= tt('ct.add_note') ?></button>
     </form>
+    <?php if (function_exists('grt_has') && grt_has() && is_staff()): /* R97-399: one press when the person asks not to be written to; who and when stays on the contact */ ?>
+    <?php if (!empty($c['no_greet'])): ?><p style="margin-top:12px;"><?= pill('mute', t('grt.no_greet')) ?> <span class="hint" style="display:inline;"><?= !empty($c['no_greet_at']) ? e(t('grt.ng_set', ['n' => (string)($c['no_greet_by_name'] ?? ''), 'd' => fmt_datetime((string)$c['no_greet_at'])])) . (!empty($c['no_greet_why']) ? ' · ' . e((string)$c['no_greet_why']) : '') : '' ?></span></p>
+    <?php else: ?><form method="post" action="<?= url('contact', ['id' => $id]) ?>" style="margin-top:12px;" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="grt_no_greet"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn btn--sm" type="submit"><?= tt('grt.ng_btn') ?></button> <span class="hint" style="display:inline;"><?= tt('grt.ng_hint') ?></span></form><?php endif; ?>
+    <?php endif; ?>
     <?php if (!$c['notes']): ?><div class="empty" style="margin-top:12px;"><?= tt('ct.no_notes') ?></div><?php else: ?>
     <div class="ct-notes">
       <?php foreach ($c['notes'] as $n): ?>

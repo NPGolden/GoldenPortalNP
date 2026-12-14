@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.328.0';
+const CP_VERSION = '1.329.0';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-399', 'version' => '1.329.0', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: limit of 50 wishes per sender in 24 hours; one-press No greetings in the notes of the contact; who set it, when and why recorded on the contact', 'db' => 'install/migrate_cp_r97_399_no_greetings_record.sql', 'check' => 'r9d1'],
         ['ref' => 'GAS-CP-R97-398', 'version' => '1.328.0', 'date' => '2026-12-14', 'title' => 'Contacts: name day and birthday wishes by e-mail from the portal, from the mailbox of the relationship owner, with templates in three languages; relationship owner and no greetings on the contact; morning reminder', 'db' => 'install/migrate_cp_r97_398_contact_greetings.sql', 'check' => 'r9d0'],
         ['ref' => 'GAS-CP-R97-397', 'version' => '1.327.4', 'date' => '2026-12-14', 'title' => 'IT tickets: the response targets are set only by the CEO and the General Manager; the IT department sees them and is told of every change', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-396', 'version' => '1.327.3', 'date' => '2026-12-14', 'title' => 'Tools on projects: date given and expected return shown in the list; the expected return date is mandatory when the warehouse sends tools and can be set or changed later; alarm the day after it passes', 'db' => null, 'check' => null],
@@ -910,6 +911,7 @@ function cp_migration_state(): array {
         'r9ce' => $has("SHOW TABLES LIKE 'erg_telework'"),   // R97-392
         'r9cf' => $has("SHOW TABLES LIKE 'io_home_ack'"),   // R97-393
         'r9d0' => $has("SHOW TABLES LIKE 'ct_greetings'"),   // R97-398
+        'r9d1' => $has("SHOW COLUMNS FROM contacts LIKE 'no_greet_at'"),   // R97-399
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
