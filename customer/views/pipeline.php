@@ -35,6 +35,9 @@ layout_head(t('pp.title'), 'pipeline');
   <div class="btn-row"><a class="btn btn--ghost btn--sm<?= $view === 'board' ? ' is-on' : '' ?>" href="<?= url('pipeline', ['view' => 'board'] + array_filter($f)) ?>">▦ <?= tt('pp.board') ?></a><a class="btn btn--ghost btn--sm<?= $view === 'list' ? ' is-on' : '' ?>" href="<?= url('pipeline', ['view' => 'list'] + array_filter($f)) ?>">☰ <?= tt('pp.list') ?></a><a class="btn btn--ghost btn--sm" href="<?= url('sales') ?>">📈 <?= tt('sl.title') ?></a></div>
 </div>
 
+<?php if (function_exists('crm_can') && crm_can() && ($crmS = crm_stats($f['owner'])) && $crmS['n']): /* R97-403: work expected before an offer exists */ ?>
+<div class="card card--tight" style="margin-bottom:12px;"><div class="btn-row" style="align-items:center;justify-content:space-between;"><span>🤝 <b><?= (int)$crmS['n'] ?></b> <?= tt('crm.pp_line') ?> · <b><?= e(of_money($crmS['value'])) ?></b> · <?= e(t('pp.weighted_short', ['v' => of_money($crmS['weighted'])])) ?><?= $crmS['overdue'] ? ' · ' . pill('bad', $crmS['overdue'] . ' ' . t('crm.k_overdue')) : '' ?></span><a class="btn btn--ghost btn--sm" href="<?= url('crm', $f['owner'] ? ['owner' => $f['owner']] : []) ?>"><?= tt('crm.tab_opps') ?> →</a></div></div>
+<?php endif; ?>
 <div class="kpi kpi--5" style="margin-bottom:16px;">
   <div class="stat gold"><b><?= $tot['n'] ?></b><?= tt('pp.k_open') ?><span class="s"><?= e(of_money($tot['amount'])) ?></span></div>
   <div class="stat green"><b><?= e(of_money($tot['weighted'])) ?></b><?= tt('pp.k_weighted') ?><span class="s"><?= $tot['amount'] > 0 ? round($tot['weighted'] / $tot['amount'] * 100) . ' %' : '' ?></span></div>

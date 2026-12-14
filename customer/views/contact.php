@@ -18,6 +18,7 @@ layout_head($c['full_name'], 'contacts');
       <p class="lede" style="margin:4px 0 0;"><?= e(implode(' · ', array_filter([$c['position'], $c['company_name'] ?: $c['customer_name']]))) ?> <?= ct_cat_pill($c['category']) ?></p></div>
   </div>
   <div class="btn-row">
+    <?php if (function_exists('crm_can') && crm_can()): /* R97-403 */ ?><?php if (!empty($c['company_id'])): ?><a class="btn btn--ghost" href="<?= url('crm_account', ['id' => (int)$c['company_id']]) ?>">🏛 <?= tt('crm.account_btn') ?></a><?php endif; ?><a class="btn btn--ghost" href="<?= url('crm', ['new_contact' => $id]) ?>#crm-new">🎯 <?= tt('crm.opp_new') ?></a><?php if (function_exists('crm_gdpr_has') && crm_gdpr_has() && crm_manage()): /* R97-407 */ ?><a class="btn btn--ghost" href="<?= url('crm', ['tab' => 'privacy', 'person' => $id]) ?>#gd-one">🔒 <?= tt('crm.tab_privacy') ?></a><?php endif; ?><?php endif; ?>
     <a class="btn btn--ghost" href="<?= url('contact_edit', ['id' => $id]) ?>">✎ <?= tt('btn.edit') ?></a>
     <?php if (is_cp_admin()): ?><form method="post" action="<?= url('contact', ['id' => $id]) ?>" data-confirm="<?= e(t('ct.delete_confirm', ['name' => $c['full_name']])) ?>" data-confirm-title="<?= tt('dlg.title') ?>" data-confirm-ok="<?= tt('btn.delete') ?>" data-confirm-cancel="<?= tt('btn.cancel') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="ct_delete"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn btn--ghost btn--danger-ghost" type="submit"><?= tt('btn.delete') ?></button></form><?php endif; ?>
   </div>
@@ -101,4 +102,5 @@ layout_head($c['full_name'], 'contacts');
   <?php if (function_exists('iv_section') && (is_cp_admin() || iv_count('contact', $id))) iv_section('contact', $id, url('contact', ['id' => $id]), (int)($_GET['iv'] ?? 0)); ?>
 </div>
 </div>
+<?php if (function_exists('crm_can') && crm_can()) { $crmHist = ['contact' => $id]; require __DIR__ . '/_crm_hist.php'; $crmCtx = ['contact' => $id]; $crmBack = ['contact', $id]; $crmLinks = ['contact_id' => $id, 'company_id' => (int)($c['company_id'] ?? 0)]; $crmPeople = []; require __DIR__ . '/_crm_card.php'; }   // R97-403: activities with this person ?>
 <?php layout_foot(); ?>

@@ -13,13 +13,18 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.329.3';
+const CP_VERSION = '1.334.0';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-407', 'version' => '1.334.0', 'date' => '2026-12-14', 'title' => 'CRM, part 5: personal data of contacts — list of people without contact for the retention period, copy of the data of one person, erasure with a register (CEO, COO, General Manager, Developer); the Monday list of Sales by e-mail and notice; reminder to the customer on an offer sent and not answered, prepared in the e-mail card and sent by the person', 'db' => 'install/migrate_cp_r97_407_crm_personal_data.sql', 'check' => 'r9d6'],
+        ['ref' => 'GAS-CP-R97-406', 'version' => '1.333.0', 'date' => '2026-12-14', 'title' => 'CRM, part 4: events (boat shows, shipyard visits) with the people met and the opportunities opened there; suggestions (customers gone quiet, key accounts without contact, warranty ending, old units, newsletter readers who clicked); agreed terms of a customer with validity; career history of a person and earlier management of a vessel', 'db' => 'install/migrate_cp_r97_406_crm_events_terms_history.sql', 'check' => 'r9d5'],
+        ['ref' => 'GAS-CP-R97-405', 'version' => '1.332.0', 'date' => '2026-12-14', 'title' => 'CRM, part 3: customer satisfaction questionnaire answered by a personal link without an account, with the questions kept in a table and changed on the page (mark 1 – 5, score 0 – 10, yes / no, statement in free text); low answers to follow up; complaints of the quality register seen and written from the CRM', 'db' => 'install/migrate_cp_r97_405_crm_satisfaction.sql', 'check' => 'r9d4'],
+        ['ref' => 'GAS-CP-R97-404', 'version' => '1.331.0', 'date' => '2026-12-14', 'title' => 'CRM, part 2: register of competitors and the competitor on a lost offer or opportunity; win / loss analysis by customer, shipyard, class of offer, sales person and competitor with the reasons; the year against its target with the weighted forecast of open offers and opportunities', 'db' => 'install/migrate_cp_r97_404_crm_winloss.sql', 'check' => 'r9d3'],
+        ['ref' => 'GAS-CP-R97-403', 'version' => '1.330.0', 'date' => '2026-12-14', 'title' => 'CRM, part 1: opportunities before the offer (stage, estimated value, expected date, owner, next action, link to the offer), activities (calls, meetings, visits, e-mails, notes) with follow-up dates and one timeline per organisation, person and vessel, and the account page of an organisation with its owner and class', 'db' => 'install/migrate_cp_r97_403_crm_core.sql', 'check' => 'r9d2'],
         ['ref' => 'GAS-CP-R97-402', 'version' => '1.329.3', 'date' => '2026-12-14', 'title' => 'IT tickets: the priority is set by the IT department, not by the person who asks; IT support in the Service (0.8.22), Golden PM (1.0.36), Employee (1.1.19) and Golden HR (1.2.8) apps with the progress of each ticket', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-401', 'version' => '1.329.2', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: the wish is placed as a draft in the Outlook of the sender, who reads it and sends it himself; nothing leaves from the portal; Prepare again', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-400', 'version' => '1.329.1', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: the page now opens inside the portal frame (menu, style, theme) like every other page; own line in the menu; assistants chosen with ticks', 'db' => null, 'check' => null],
@@ -915,6 +920,11 @@ function cp_migration_state(): array {
         'r9cf' => $has("SHOW TABLES LIKE 'io_home_ack'"),   // R97-393
         'r9d0' => $has("SHOW TABLES LIKE 'ct_greetings'"),   // R97-398
         'r9d1' => $has("SHOW COLUMNS FROM contacts LIKE 'no_greet_at'"),   // R97-399
+        'r9d2' => $has("SHOW TABLES LIKE 'crm_opps'") && $has("SHOW TABLES LIKE 'crm_acts'") && $has("SHOW TABLES LIKE 'crm_accounts'"),   // R97-403
+        'r9d3' => $has("SHOW TABLES LIKE 'crm_competitors'") && $has("SHOW COLUMNS FROM offers LIKE 'competitor_id'"),   // R97-404
+        'r9d4' => $has("SHOW TABLES LIKE 'crm_surveys'") && $has("SHOW TABLES LIKE 'crm_survey_questions'") && $has("SHOW TABLES LIKE 'crm_survey_answers'"),   // R97-405
+        'r9d5' => $has("SHOW TABLES LIKE 'crm_events'") && $has("SHOW TABLES LIKE 'crm_terms'") && $has("SHOW TABLES LIKE 'crm_contact_history'") && $has("SHOW COLUMNS FROM crm_acts LIKE 'event_id'"),   // R97-406
+        'r9d6' => $has("SHOW TABLES LIKE 'crm_gdpr_log'"),   // R97-407
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

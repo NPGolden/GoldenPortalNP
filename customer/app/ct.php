@@ -459,6 +459,7 @@ function ct_save_from_post(int $id): int {
     }
     $note = trim((string)($_POST['note'] ?? ''));
     if ($note !== '') ct_note_add($id, $note);
+    if (function_exists('crm_ct_track')) crm_ct_track($id);   // R97-406: a change of organisation or position is kept as history
     return $id;
 }
 function ct_delete(int $id): void {

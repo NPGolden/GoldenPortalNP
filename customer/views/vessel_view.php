@@ -167,6 +167,7 @@ layout_head($v['name'], 'vessels');
 <?php endif; ?>
 
 <?php elseif ($tab === 'history'): ?>
+<?php if ($staff && function_exists('crm_can') && crm_can()) { $crmHist = ['vessel' => $id]; require __DIR__ . '/_crm_hist.php'; $crmCtx = ['vessel' => $id]; $crmBack = ['vessel', $id]; $crmLinks = ['vessel_id' => $id]; $crmPeople = []; require __DIR__ . '/_crm_card.php'; }   // R97-403: activities recorded for this vessel ?>
 <div class="card">
   <h2><?= tt('vh.t_timeline') ?></h2><p class="hint"><?= tt('vh.timeline_hint') ?></p>
   <?php if (!$h['timeline']): ?><div class="empty"><?= tt('vh.none') ?></div><?php else: ?>

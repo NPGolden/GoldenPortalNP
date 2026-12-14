@@ -41,7 +41,7 @@ layout_head(t('co.title'), 'contacts');
       <thead><tr><th><?= tt('co.one') ?></th><th><?= tt('co.kind') ?></th><th><?= tt('rp.customer') ?></th><th><?= tt('co.place') ?></th><th><?= tt('ct.reach') ?></th><th class="num"><?= tt('ct.title') ?></th><?php if ($admin): ?><th></th><?php endif; ?></tr></thead>
       <tbody><?php [$pageRows, $pager] = page_list($rows, 'companies', ['q' => $q, 'kind' => $fk]); foreach ($pageRows as $r): ?>
         <tr<?= $r['is_active'] ? '' : ' class="is-retired"' ?>>
-          <td><a href="<?= url('contacts', ['company' => $r['id'], 'status' => 'all']) ?>"><b><?= e($r['name']) ?></b></a><?= $r['website'] ? '<br><a class="hint" href="' . e(preg_match('#^https?://#', $r['website']) ? $r['website'] : 'https://' . $r['website']) . '" target="_blank" rel="noopener">' . e($r['website']) . '</a>' : '' ?></td>
+          <td><a href="<?= url('contacts', ['company' => $r['id'], 'status' => 'all']) ?>"><b><?= e($r['name']) ?></b></a><?php if (function_exists('crm_can') && crm_can()): ?> <a class="hint" href="<?= url('crm_account', ['id' => (int)$r['id']]) ?>" title="<?= tt('crm.account_btn') ?>">🏛</a><?php endif; ?><?= $r['website'] ? '<br><a class="hint" href="' . e(preg_match('#^https?://#', $r['website']) ? $r['website'] : 'https://' . $r['website']) . '" target="_blank" rel="noopener">' . e($r['website']) . '</a>' : '' ?></td>
           <td><?= co_role_pills($r) ?><?= $kb ? kym_brand_pills($r) : '' ?></td>
           <td><?= $r['customer_name'] ? e($r['customer_name']) : '<span class="hint">—</span>' ?></td>
           <td><?= e(implode(', ', array_filter([$r['city'], $r['country']]))) ?: '<span class="hint">—</span>' ?></td>

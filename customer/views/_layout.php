@@ -35,6 +35,7 @@ function nav_groups_build(): array {
     if ($staff && function_exists('grt_can') && grt_has() && grt_can()) $g[3]['items'][] = ['greetings', t('grt.title'), '🎉'];   // R97-400
     if ($staff && function_exists('kpi_can') && kpi_can()) $g[2]['items'][] = ['kpis', t('kpi.title'), '🎯'];
     if ($staff && function_exists('pp_can') && pp_can()) $g[3]['items'][] = ['pipeline', t('pp.title'), '🎯'];   // R75-001
+    if ($staff && function_exists('crm_can') && crm_can()) $g[3]['items'][] = ['crm', t('crm.title') . (crm_my_followups() ? ' (' . crm_my_followups() . ')' : ''), '🤝'];   // R97-403
     if ($staff && function_exists('sl_can') && sl_can()) $g[3]['items'][] = ['sales', t('sl.title'), '📈'];
     if ($staff && function_exists('eng_is_management') && eng_has() && (eng_is_management() || eng_is_pm())) $g[2]['items'][] = ['eng_requests', t('eng.requests'), '📐'];   // R47-001 / R48-001
     if (function_exists('kb_has') && kb_has()) $g[4]['items'][] = ['kb', t('kb.title'), '💬'];

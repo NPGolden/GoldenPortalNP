@@ -1,0 +1,20 @@
+<?php
+/** Account page › satisfaction and complaints of the account (GAS-CP-R97-405). Included by crm_account.php with $crmAcc (the account) and $id (the organisation). */
+if (!function_exists('crm_sat_has') || !crm_sat_has()) return;
+$satRows_ = crm_sat_list(['company' => $id], 12); $satS_ = crm_sat_stats(['company' => $id]); $cplRows_ = function_exists('crm_cpl_has') && crm_cpl_has() ? crm_complaints($crmAcc, [], 30) : []; $cplTk_ = function_exists('crm_complaint_tickets') ? crm_complaint_tickets($crmAcc, 15) : [];
+$qh_ = function_exists('qh_can') && qh_can(); $fmt_ = fn($v) => $v === null ? '—' : number_format((float)$v, 1, ',', '');
+?>
+<div class="grid grid-2" id="acc-sat">
+  <div class="card" style="min-width:0;">
+    <div class="card-head"><h2>⭐ <?= tt('crm.tab_sat') ?> <span class="count"><?= (int)$satS_['answered'] ?></span></h2><a class="btn btn--ghost btn--sm" href="<?= url('crm', ['tab' => 'satisfaction', 'new_company' => $id]) ?>#sat-new">+ <?= tt('crm.sat_new') ?></a></div>
+    <?php if ($satS_['answered']): ?><p><?= tt('crm.sat_k_avg') ?> <?= crm_sat_score_pill($satS_['avg']) ?> · <?= tt('crm.sat_k_nps') ?> <b><?= $satS_['nps'] === null ? '—' : ($satS_['nps'] > 0 ? '+' : '') . (int)$satS_['nps'] ?></b> · <span class="hint"><?= (int)$satS_['answered'] ?> / <?= (int)$satS_['asked'] ?></span></p><?php endif; ?>
+    <?php if (!$satRows_): ?><div class="empty"><?= tt('crm.sat_none_acc') ?></div><?php else: ?><div class="table-scroll" style="max-height:300px;overflow:auto;"><table class="tbl tbl--compact tbl--wrap"><tbody><?php foreach ($satRows_ as $r_): ?><tr><td><a href="<?= url('crm', ['tab' => 'satisfaction', 'id' => (int)$r_['id']]) ?>#sat-one"><?= e((string)$r_['to_name']) ?></a><?= $r_['vessel'] ? '<br><span class="hint">⚓ ' . e((string)$r_['vessel']) . '</span>' : '' ?></td><td class="date hint"><?= e(fmt_date(substr((string)($r_['answered_at'] ?: $r_['created_at']), 0, 10))) ?></td><td class="num"><?= $r_['answered_at'] ? crm_sat_score_pill(crm_sat_score($r_)) : '' ?></td><td><?= crm_sat_pill($r_) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
+  </div>
+  <div class="card" style="min-width:0;">
+    <div class="card-head"><h2>📣 <?= tt('crm.tab_cpl') ?> <span class="count"><?= count($cplRows_) + count($cplTk_) ?></span></h2><?php if (function_exists('crm_cpl_has') && crm_cpl_has()): ?><a class="btn btn--ghost btn--sm" href="<?= url('crm', ['tab' => 'complaints', 'new_company' => $id]) ?>#cpl-new">+ <?= tt('crm.cpl_new') ?></a><?php endif; ?></div>
+    <?php if (!$cplRows_ && !$cplTk_): ?><div class="empty"><?= tt('crm.cpl_none_acc') ?></div><?php else: ?><div class="table-scroll" style="max-height:300px;overflow:auto;"><table class="tbl tbl--compact tbl--wrap"><tbody>
+      <?php foreach ($cplRows_ as $r_): ?><tr><td><?= $qh_ ? '<a class="mono" href="' . url('isms_rec', ['id' => (int)$r_['id']]) . '">' . e((string)$r_['code']) . '</a>' : '<span class="mono">' . e((string)$r_['code']) . '</span>' ?></td><td><?= e((string)$r_['title']) ?><br><span class="hint"><?= tt('crm.cpl_k_' . (in_array($r_['fb_kind'], ['complaint', 'feedback', 'praise'], true) ? $r_['fb_kind'] : 'complaint')) ?><?= $r_['vessel'] ? ' · ⚓ ' . e((string)$r_['vessel']) : '' ?></span></td><td class="date hint"><?= e(fmt_date((string)($r_['received_on'] ?: substr((string)$r_['created_at'], 0, 10)))) ?></td><td><?= function_exists('ism_status_pill') ? ism_status_pill('qcomplaint', (string)$r_['status']) : e((string)$r_['status']) ?></td></tr><?php endforeach; ?>
+      <?php foreach ($cplTk_ as $t_): ?><tr><td><a class="mono" href="<?= url('ticket', ['id' => (int)$t_['id']]) ?>"><?= e((string)$t_['ticket_no']) ?></a></td><td><?= e((string)$t_['title']) ?><br><span class="hint">🎫 <?= e((string)($t_['vessel'] ?: '')) ?></span></td><td class="date hint"><?= e(fmt_date(substr((string)$t_['created_at'], 0, 10))) ?></td><td><?= function_exists('tk_status_pill') ? tk_status_pill((string)$t_['status']) : e((string)$t_['status']) ?></td></tr><?php endforeach; ?>
+    </tbody></table></div><?php endif; ?>
+  </div>
+</div>

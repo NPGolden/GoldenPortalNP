@@ -6559,3 +6559,93 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people) — 23 checks, all passed.** Person: ticket from the app and from the portal starts Normal whatever is sent; cannot change priority or set an IT status; sees only own tickets; empty ticket refused; answer never internal (9). IT: sees and works, sets priority with history, no double entry, unknown priority refused, internal note, resolved with solution, own ticket with priority (8). Person again: sees priority, progress and solution but no internal note and no history notes; closes; closed list (5). Another employee cannot open the ticket (1). Earlier IT checks still pass (targets 9, statistics, urgent reminders 10, IT visibility 22). App screens looked at in pictures at phone size, Greek and English.
 
 **Not tested.** The screens inside the installed apps on a phone and the routes over the network with a signed-in app; push arriving on a phone.
+
+## §681 CRM, part 1: opportunities, activities, accounts (GAS-CP-R97-403, v1.330.0)
+
+**Asked.** A full CRM on top of what the portal has: work expected before an offer (item 1), an activity history per account (item 2) and one page per customer (item 4).
+
+**Found in the code first.** Monthly sales targets (`sales_targets`), loss reasons and hit rate (`app/sales.php`), people in several organisations (`contact_companies`) and vessel owner periods (`vessel_owners`) already exist — they are not rebuilt.
+
+**Database.** `install/migrate_cp_r97_403_crm_core.sql` (key `r9d2`): `crm_opps`, `crm_opp_events`, `crm_acts`, `crm_accounts`. New tables only.
+
+**Code.** `app/crm.php` — access (`crm_can()` = staff who see the pipeline, not a limited role; `crm_manage()` = administrator, management, Sales module), opportunities (`crm_opp_*`, number `OPP-YYYY-NNNN`, stages with probability in the setting `crm_stage_prob`), activities (`crm_act_*`; the moment typed in the company's zone is kept in the database zone, `crm_to_db()`), accounts (`crm_account_scope()` = customer of the organisation + vessels owned, related or of the customer + people; `crm_account()`, `crm_accounts()`), timeline (`crm_timeline()` joins `crm_acts`, `contact_notes`, `offer_events`, `crm_opp_events`, `tickets`), daily job `crm_daily()` from `hk_tick()`, actions `crm_handle_action()`. Views `crm.php` (tabs from `_crm_opps.php`, `_crm_acts.php`, `_crm_accounts.php`, `_crm_settings.php`), `crm_opp.php`, `crm_account.php`, the card `_crm_card.php` included in `contact.php` and `vessel_view.php` (tab History). Links in `companies.php`, `pipeline.php`, `web_inbox.php`, menu in `_layout.php`; `app/act.php` counts CRM activities and opportunities under Contacts in the activity score. Notices use the kind `of:opp` / `of:followup`, so they follow the module rule of R97-354 and reach the Golden PM app only (R97-217). 218 texts in six languages.
+
+**Cybersecurity.** Every page and action asks `crm_can()`; account data, settings and delete ask `crm_manage()`; the limited roles are also stopped by their page and action lists. All input is bound or cast; user text is escaped (rich text through `rt_html()`). No export of the lists was added (the rule of R97-047 for contacts stays the only export). Performance: lists are paged (50), the account page caps every list, the menu counter is kept two minutes per person. Proposals: (1) neutral lock-screen text for commercial notices (still open from R97-216); (2) a register of deleted opportunities and activities instead of the error log line; (3) if an export of opportunities is wanted, the same rule as for contacts.
+
+**Tests (bench, invented data).** 48 function checks as Sales, 10 as a project manager without the Sales module, 5 each as technician without financial data, HR, IT and customer (all refused); request token (missing, empty) refused over HTTP; a form posted end to end; pages in English and Greek with no warnings and no raw text keys; no element wider than the window at 1440 and 390 px.
+
+**Not tested.** Nothing on live records. The notices on a phone.
+
+## §682 CRM, part 2: competitors, win / loss, the year against its target (GAS-CP-R97-404, v1.331.0)
+
+**Asked.** Win / loss analysis (item 5) and sales targets (item 6) of the CRM list.
+
+**Found in the code first.** Monthly targets (`sales_targets`), loss reasons (`SL_LOST`) and the hit rate of the Sales KPIs exist (`app/sales.php`). Added only what was missing: the competitor, the analysis by shipyard / class / competitor, and the year against the target with the forecast.
+
+**Database.** `install/migrate_cp_r97_404_crm_winloss.sql` (key `r9d3`): table `crm_competitors`; column `competitor_id` on `offers` and on `crm_opps`.
+
+**Code.** `app/crm2.php` — `crm_competitors()`, `crm_cmp_save_from_post()`, `crm_cmp_delete()` (in use → switched off), `crm_offer_competitor_post()` (called from `of_decide()` on rejection), `crm_offer_loss_save_from_post()`, `crm_winloss($from, $to, $f)` (reads `sl_offers()`), `crm_targets_year()`, `crm_targets_save_from_post()` (writes the twelve rows of `sales_targets`), actions `crm_handle_action_b()`. Views `_crm_winloss.php`, `_crm_targets.php`; the competitor select in the reject form of `offer.php`.
+
+**Access.** Reading: `crm_can()`. Register of competitors: `crm_manage()`. Targets: administrator or management (`crm_tg_can_set()`).
+
+**Cybersecurity.** No new public surface. Figures follow the visibility of the Sales KPIs; targets cannot be set by a sales person for himself. Input bound or cast, text escaped. Performance: the analysis reads one list of offers per period and groups it in memory.
+
+**Tests (bench).** 22 function checks as Sales, 4 as project manager, 7 as CEO; pages in English and Greek with no warnings.
+
+**Not tested.** Live records.
+
+## §683 CRM, part 3: satisfaction questionnaire with editable questions; complaints (GAS-CP-R97-405, v1.332.0)
+
+**Asked.** Customer satisfaction and complaints (item 7). During the work: «satisfaction survey should be parametric so we can modify the questions» and «add also a statement field so they can add any comment».
+
+**Found in the code first.** The quality register «Customer complaints & feedback» (`ism_records`, reg `qcomplaint`) and the ticket category `complaint` exist: no second register was made.
+
+**Database.** `install/migrate_cp_r97_405_crm_satisfaction.sql` (key `r9d4`): `crm_surveys` (the link as SHA-256 only; `score` = mean of the marks 1 – 5, `nps` = first 0 – 10 answer, `low`), `crm_survey_questions` (kind `rate5 | score10 | yesno | text`, scope `all | service | project | general`, text in en / el / it, order, in use, alert), `crm_survey_answers` (one row per answer with the text of the question as it was read).
+
+**Code.** `app/crm3.php` — questionnaires (`crm_sat_create_from_post()`, `crm_sat_renew()`, `crm_sat_mail_text()`, `crm_sat_mailed()` from `em_after()`, `crm_sat_reviewed()`), questions (`crm_satq_seed()` writes the six starting questions once, `crm_satq_all()`, `crm_satq_for($kind)`, `crm_satq_save_from_post()`, `crm_satq_delete()`), public side (`crm_sat_find()`, `crm_sat_answer()`: every value checked against the kind of its question, answers written in one transaction, once only), figures (`crm_sat_stats()` per question), complaints bridge (`crm_complaints()`, `crm_complaint_register_from_post()`). Public page `customer/survey.php`. Views `_crm_satisfaction.php`, `_crm_complaints.php`, `_crm_acc_sat.php`; button on `fsr_view.php`.
+
+**Access.** Asking and reading: `crm_can()`. Changing the questions: `crm_manage()`. Answering: the personal link only.
+
+**Cybersecurity.** `survey.php` runs without account, session or cookie; strict Content-Security-Policy (`default-src 'none'`), no framing, no indexing; the link is 40 random characters and only its SHA-256 is stored, it works once and for 30 days; 60 requests a minute per address. The page shows the name of the person asked, the subject and the questions — nothing else of the portal. Only answers to questions of that questionnaire are taken; statements are cut at 2 000 characters and shown escaped to staff. One open questionnaire per address in 14 days. Proposals: (1) add `survey.php` to the daily self-test of the public pages and check that the website firewall lets it through; (2) keep the questions few — a long questionnaire is answered less.
+
+**Tests (bench).** 38 + 6 + 12 function checks as Sales, refusals as project manager and technician; 17 checks over HTTP (no account, no cookie, strict headers, Greek, Italian, empty answer, second answer refused, remark escaped, more than 60 requests a minute refused); the questions editor through the browser path; the public page fits 390 and 360 px.
+
+**Not tested.** Real e-mail sending; live records.
+
+## §684 CRM, part 4: events, suggestions, agreed terms, history (GAS-CP-R97-406, v1.333.0)
+
+**Asked.** The smaller gaps of the CRM list: contacts who move, vessel history, proactive opportunities, the link from marketing to sales, events, commercial terms per customer.
+
+**Found in the code first.** A person in several organisations (`contact_companies`) and the ownership periods of a vessel (`vessel_owners`) exist. Missing were the dates of a person's past positions and the past managers of a vessel.
+
+**Database.** `install/migrate_cp_r97_406_crm_events_terms_history.sql` (key `r9d5`): `crm_events`, column `event_id` on `crm_acts`, `crm_terms`, `crm_contact_history`, `crm_vessel_roles`, `crm_idea_dismiss`.
+
+**Code.** `app/crm4.php` — events (`crm_events()`, `crm_ev_save_from_post()`, `crm_ev_met_from_post()`: an opportunity of an event has `source = 'event'`, `source_ref = 'EV:<id>'`), agreed terms (`crm_terms()`, `crm_term_state()`, `crm_terms_for_customer()`), history (`crm_ct_track()` called at the end of `ct_save_from_post()` and once a day for contacts changed by an import; `crm_vessel_role_keep()` called from `vm_related_set()` on a change of role and from `vm_related_remove()`), suggestions (`crm_ideas()`: five queries, 40 rows each at most, failures written to the error log), daily job `crm_daily_d()` from `hk_tick()`. Views `_crm_events.php`, `_crm_ideas.php`, `_crm_acc_terms.php`, `_crm_hist.php` (included in `contact.php` and `vessel_view.php`). The new-opportunity form accepts `new_title` and `new_source`.
+
+**Access.** Events and suggestions: `crm_can()`; an event is changed by its owner, its author or a manager and deleted by a manager. Agreed terms and deleting a line of history: `crm_manage()`.
+
+**Cybersecurity.** No new public surface and nothing sent to customers. The newsletter suggestion uses clicks already recorded with the consent of the newsletter; it is shown only to the people who see the pipeline. Agreed terms are commercial data: read only by `crm_can()`. Performance: the suggestions are worked out when the page opens, with capped queries on indexed columns. Proposal: if the suggestions page becomes slow on the live data, keep its result for an hour.
+
+**Tests (bench).** 28 + 3 + 7 function checks as Sales, 6 as project manager, 2 as technician (refused); pages in English and Greek with no warnings; no element wider than the window at 1440 and 390 px.
+
+**Not tested.** Live records (the suggestion rules were tried on invented data only).
+
+## §685 CRM, part 5: personal data of contacts, Monday list, reminder on an offer (GAS-CP-R97-407, v1.334.0)
+
+**Asked.** The smaller gaps of the CRM list: a retention rule and an erasure procedure for contacts; the Monday digest for Sales; reminders to customers on open offers.
+
+**Decided.** A reminder to a customer is never sent by the portal on its own: it is prepared and the person sends it (the house rule for every message to a customer).
+
+**Database.** `install/migrate_cp_r97_407_crm_personal_data.sql` (key `r9d6`): `crm_gdpr_log` (number of the contact, kind, request, who, when, counts — no personal data).
+
+**Code.** `app/crm5.php` — `crm_gdpr_stale()`, `crm_gdpr_counts()`, `crm_gdpr_data()`, `crm_gdpr_export()` (JSON download, written in `storage/exports.log` and in the register), `crm_gdpr_erase()` (one transaction; personal fields emptied in `contacts`, links and notes deleted, `crm_acts` / `crm_opps` keep the record without the person, `crm_surveys` and `nl_sends` anonymised, free-text statements deleted, an unsubscription in `nl_subs` kept); `crm_weekly_people()`, `crm_weekly_build()`, `crm_weekly()` from `hk_tick()` (once per ISO week, settings `crm_weekly`, `crm_weekly_on`); `crm_offer_can_remind()`, `crm_offer_reminder_text()`, `crm_offer_reminded()` from `em_after()` (field `crm_offer_rem`). Views `_crm_privacy.php`, `_crm_set_more.php`; `offer.php` (`&remind=1&rl=en|el|it`), button on `contact.php`.
+
+**Access.** The list: `crm_manage()`. Copy and erasure: `export_people_can()` — the roles of the contacts export (R97-047). Settings: `crm_manage()`.
+
+**Cybersecurity.** Erasure asks for the number of the contact typed by hand and a confirmation; it refuses a person with a portal account; a refused copy is written in the export log. The register and the error log hold no personal data. The Monday list is sent only to people of Sales, each with his own items. Proposals: (1) what was typed as free text in activities about an erased person stays — read the activities of the organisation after an erasure; (2) decide the retention period with the DPO and write it in the privacy policy; (3) neutral lock-screen text for commercial notices (open since R97-216).
+
+**Not built.** Capture of e-mail and calendar from Outlook (item 3, not asked). A CRM screen in the Golden PM app (quick activity, follow-ups on the phone, business-card capture): the apps were being changed by another release on the same day (IT support, v1.329.3), and reading a business card needs a text-recognition service that must be chosen first.
+
+**Tests (bench).** 18 function checks as Sales, 14 as CEO, 4 as project manager (refused); copy downloaded over HTTP as CEO and refused as Sales; pages in English and Greek with no warnings.
+
+**Not tested.** Real e-mail sending of the Monday list; live records.

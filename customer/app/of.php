@@ -202,6 +202,7 @@ function of_decide(int $id, string $decision, string $note, ?array $acc = null):
     q('UPDATE offers SET status = ?, status_at = CURDATE(), decided_by = ?, decided_name = ?, decided_at = NOW(), decided_ip = ?, decision_note = ? WHERE id = ?',
       [$decision, (int)$u['id'], $u['full_name'] . (is_staff() ? ' (Golden A/S)' : ''), tk_ip(), $note ?: null, $id]);
     if ($decision === 'rejected' && function_exists('sl_has') && sl_has()) { $why = in_array($_POST['lost_reason'] ?? '', SL_LOST, true) ? $_POST['lost_reason'] : (is_staff() ? null : 'other'); if ($why) q('UPDATE offers SET lost_reason = ? WHERE id = ?', [$why, $id]); }   // R39-002
+    if ($decision === 'rejected' && function_exists('crm_offer_competitor_post')) { try { crm_offer_competitor_post($id); } catch (Throwable $e) {} }   // R97-404: the competitor the offer went to
     of_event($id, $decision, $note ?: null);
     of_sync_project((int)$o['project_id']);                                                                           // R57-001
     if ($decision === 'approved' && function_exists('of_acc_store')) {   // R97-284: the acceptance in the portal or the app leaves the same completed form as the e-mail link

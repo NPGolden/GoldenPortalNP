@@ -124,7 +124,8 @@ function vm_related_set(int $vid, int $who, string $role, ?string $note = null):
     $role = in_array($role, VM_ROLES, true) ? $role : 'other'; $note = $note !== null ? mb_substr($note, 0, 255) : null;
     if (!vm_orgs_has()) { q('INSERT INTO vessel_companies (vessel_id, customer_id, role, note) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), note = COALESCE(VALUES(note), note)', [$vid, $who, $role, $note]); return; }
     $cu = scalar('SELECT customer_id FROM companies WHERE id = ?', [$who]);
-    if ($x = scalar('SELECT id FROM vessel_companies WHERE vessel_id = ? AND company_id = ?', [$vid, $who])) q('UPDATE vessel_companies SET role = ?, note = COALESCE(?, note) WHERE id = ?', [$role, $note, (int)$x]);
+    if ($x = scalar('SELECT id FROM vessel_companies WHERE vessel_id = ? AND company_id = ?', [$vid, $who])) { if (function_exists('crm_vessel_role_keep')) crm_vessel_role_keep((int)$x, $role); }   // R97-406: the role it had is kept as history
+    if ($x) q('UPDATE vessel_companies SET role = ?, note = COALESCE(?, note) WHERE id = ?', [$role, $note, (int)$x]);
     else q('INSERT INTO vessel_companies (vessel_id, customer_id, company_id, role, note) VALUES (?,?,?,?,?)', [$vid, $cu ?: null, $who, $role, $note]);
 }
 /** From an import that knows only the customer: resolve the organisation (creating it) and link. */
@@ -132,7 +133,7 @@ function vm_related_set_customer(int $vid, int $customerId, string $role, ?strin
     if (vm_orgs_has() && function_exists('org_ensure_for_customer') && ($co = org_ensure_for_customer($customerId))) { vm_related_set($vid, $co, $role, $note); return; }
     vm_related_set($vid, $customerId, $role, $note);
 }
-function vm_related_remove(int $id): void { if (vm_has()) q('DELETE FROM vessel_companies WHERE id = ?', [$id]); }
+function vm_related_remove(int $id): void { if (vm_has() && function_exists('crm_vessel_role_keep')) crm_vessel_role_keep($id); if (vm_has()) q('DELETE FROM vessel_companies WHERE id = ?', [$id]); }
 function vm_role_label(string $r): string { return t('vm.role_' . (in_array($r, VM_ROLES, true) ? $r : 'other')); }
 
 /** What hangs on a vessel — the counts shown before a merge. */

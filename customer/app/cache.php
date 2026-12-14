@@ -81,6 +81,9 @@ function hk_tick(): void {
         $log[] = 'cache ' . cache_sweep();
         try { $log[] = 'perf ' . perf_rollup(); } catch (Throwable $e) {}   // R97-046: yesterday's page timings into the trend
         try { if (function_exists('pp_daily')) $log[] = pp_daily(); } catch (Throwable $e) { $log[] = 'pipeline err'; }   // R75-001
+        try { if (function_exists('crm_daily')) $log[] = crm_daily(); } catch (Throwable $e) { $log[] = 'crm err'; }   // R97-403
+        try { if (function_exists('crm_daily_d')) $log[] = crm_daily_d(); } catch (Throwable $e) { $log[] = 'crm4 err'; }   // R97-406
+        try { if (function_exists('crm_weekly')) $log[] = crm_weekly(); } catch (Throwable $e) { $log[] = 'crm list err'; }   // R97-407
         try { if (function_exists('proc_feed_all') && cp_setting('proc_feed_v1', '') !== '1') { cp_setting_set('proc_feed_v1', '1'); $log[] = 'procurement stage ' . proc_feed_all(); } } catch (Throwable $e) { $log[] = 'procurement stage err'; }   // R97-096: once
         try { if (function_exists('rs_weekly')) $log[] = rs_weekly(); } catch (Throwable $e) { $log[] = 'subscriptions err'; }   // R97-092
         try { if (function_exists('hr_doc_daily')) $log[] = hr_doc_daily(); } catch (Throwable $e) { $log[] = 'hr-doc err'; }

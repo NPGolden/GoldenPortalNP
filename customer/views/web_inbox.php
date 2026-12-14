@@ -63,6 +63,10 @@ layout_head(t('web.inbox'), 'web_sales');
       <button class="btn btn--gold">👤 <?= tt('web.ct_btn') ?></button>
       <p class="hint" style="flex-basis:100%;margin:0;"><?= e(t('web.ct_hint', ['b' => $brandName])) ?></p></form>
     <?php endif; ?>
+    <?php if ($cur['kind'] === 'contact' && (string)$cur['system_kind'] !== 'careers' && function_exists('crm_can') && crm_can()): $crmOpp_ = (int) scalar("SELECT id FROM crm_opps WHERE source = 'website' AND source_ref = ? LIMIT 1", [(string)$cur['ref']]); /* R97-403 */ ?>
+      <?php if ($crmOpp_): ?><a class="btn btn--ghost" href="<?= url('crm_opp', ['id' => $crmOpp_]) ?>">🎯 <?= tt('crm.inq_open') ?></a>
+      <?php else: ?><form method="post" action="<?= url('crm') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="crm_opp_inquiry"><input type="hidden" name="inquiry_id" value="<?= (int)$cur['id'] ?>"><button class="btn btn--ghost" type="submit">🎯 <?= tt('crm.inq_btn') ?></button></form><?php endif; ?>
+    <?php endif; ?>
     <?php if ($cur['kind'] === 'access' && function_exists('url')): ?><a class="btn btn--gold" href="<?= url('admin_users') ?>">👤 <?= tt('web.open_accounts') ?></a><?php endif; ?>
     <form method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="web_inq_status"><input type="hidden" name="id" value="<?= (int)$cur['id'] ?>">
       <select name="status" data-nosearch><?php foreach (['new', 'in_progress', 'done', 'spam'] as $s): ?><option value="<?= $s ?>"<?= $cur['status'] === $s ? ' selected' : '' ?>><?= tt('web.st_' . $s) ?></option><?php endforeach; ?></select>

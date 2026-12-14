@@ -180,6 +180,8 @@ function em_post_parts(): array {
 }
 /** What a prepared / sent message marks on its document (proforma sent, PO sent, recruiting log, accounting report). */
 function em_after(array $to, string $subject): void {
+    if (!empty($_POST['crm_survey']) && function_exists('crm_sat_mailed')) { try { crm_sat_mailed((int)$_POST['crm_survey'], (string)($_POST['action'] ?? '') === 'em_send' ? 'sent' : ((string)($_POST['action'] ?? '') === 'em_odraft' ? 'outlook' : 'file')); } catch (Throwable $e) {} }   // R97-405: the satisfaction questionnaire counts as sent
+    if (!empty($_POST['crm_offer_rem']) && function_exists('crm_offer_reminded')) { try { crm_offer_reminded((int)$_POST['crm_offer_rem'], (string)($_POST['action'] ?? '') === 'em_send' ? 'sent' : ((string)($_POST['action'] ?? '') === 'em_odraft' ? 'outlook' : 'file')); } catch (Throwable $e) { error_log('[crm] reminder: ' . $e->getMessage()); } }   // R97-407
     if (!empty($_POST['proforma']) && function_exists('pi_mark_sent')) pi_mark_sent((int)$_POST['proforma']);   // R44-003
     if (!empty($_POST['po_id']) && !empty($_POST['rfq_sup']) && function_exists('rfo_mark_sent') && po_admin()) { try { rfo_mark_sent((int)$_POST['po_id'], (int)$_POST['rfq_sup'], $to); } catch (Throwable $e) {} }   // R88-001: RFO to this invited supplier
     elseif (!empty($_POST['po_id']) && function_exists('po_mark_sent') && po_admin()) { try { po_mark_sent((int)$_POST['po_id'], $to); } catch (Throwable $e) {} }   // R80-003: the PO / RFQ counts as sent once the draft is prepared

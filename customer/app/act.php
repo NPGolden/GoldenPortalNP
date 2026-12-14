@@ -51,6 +51,8 @@ function act_sources(): array {
         ['act.equipment', 'SELECT created_by uid, COUNT(DISTINCT DATE(created_at)) n FROM equipment WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.equipment', 'SELECT created_by uid, COUNT(DISTINCT DATE(created_at)) n FROM equipment_history WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         ['act.contacts', 'SELECT author_id uid, COUNT(*) n FROM contact_notes WHERE created_at BETWEEN ? AND ? GROUP BY author_id'],
+        ['act.contacts', 'SELECT user_id uid, COUNT(*) n FROM crm_acts WHERE user_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY user_id'],   // R97-403: calls, meetings, visits recorded in the CRM
+        ['act.contacts', 'SELECT created_by uid, COUNT(*) n FROM crm_opps WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],   // R97-403: opportunities opened
         ['act.accounting', 'SELECT created_by uid, COUNT(*) n FROM acc_reports WHERE created_by IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY created_by'],
         /* R97-348: purchasing, warehouse, project management documents and system budgets. One document = 1; work that comes in bulk (stock moves, budget editing) counts the days worked on it. */
         ['act.purchasing', 'SELECT requester_id uid, COUNT(*) n FROM pr_requests WHERE requester_id IS NOT NULL AND created_at BETWEEN ? AND ? GROUP BY requester_id'],
