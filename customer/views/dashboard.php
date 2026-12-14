@@ -132,6 +132,18 @@ layout_head(t('dash.title'), 'dashboard');
   </tbody></table></div>
 </div>
 <?php endif; endif; ?>
+<?php if ($staff && function_exists('itk_dash') && itk_has()): $itD = itk_dash(); $itN = $itD['now']; $itP = $itD['prev']; if ($itN['n'] || $itN['open'] || $itP['n']): /* R97-394: response of the IT department */
+  $itTr = function (?float $now, ?float $prev, bool $lowGood = true): string { if ($now === null || $prev === null || abs($now - $prev) < 0.5) return ''; $up = $now > $prev; $good = $lowGood ? !$up : $up; return ' <span style="color:var(--' . ($good ? 'green' : 'red') . ');font-size:12px;">' . ($up ? '▲' : '▼') . '</span>'; }; ?>
+<div class="card">
+  <div class="page-head" style="margin-bottom:6px;"><h2 style="margin:0;">🖥 <?= tt('itk.d_title') ?> <span class="hint" style="font-weight:400;"><?= tt('itk.d_sub') ?></span></h2><a class="btn btn--ghost btn--sm" href="<?= url('it_help', itk_stats_can() ? ['view' => 'stats'] : []) ?>"><?= tt(itk_stats_can() ? 'itk.st_title' : 'itk.nav') ?> ›</a></div>
+  <div class="kpi kpi--4"><span class="stat<?= $itN['urgent_open'] ? ' red' : ($itN['open'] ? ' gold' : ' green') ?>"><b><?= (int)$itN['open'] ?></b><span class="s"><?= tt('itk.st_open_now') ?><?= $itN['urgent_open'] ? ' · ' . e(t('itk.d_urgent', ['n' => $itN['urgent_open']])) : '' ?></span></span>
+    <span class="stat"><b><?= e(itk_dur($itN['resp_avg'])) ?><?= $itTr($itN['resp_avg'], $itP['resp_avg']) ?></b><span class="s"><?= tt('itk.st_resp_avg') ?><?= $itN['resp_ok'] !== null ? ' · ' . e(t('itk.d_ok', ['p' => $itN['resp_ok']])) : '' ?></span></span>
+    <span class="stat"><b><?= e(itk_dur($itN['res_avg'])) ?><?= $itTr($itN['res_avg'], $itP['res_avg']) ?></b><span class="s"><?= tt('itk.st_res_avg') ?><?= $itN['res_ok'] !== null ? ' · ' . e(t('itk.d_ok', ['p' => $itN['res_ok']])) : '' ?></span></span>
+    <span class="stat<?= $itN['late_open'] ? ' red' : ($itN['waiting'] ? ' gold' : '') ?>"><b><?= (int)$itN['waiting'] ?></b><span class="s"><?= tt('itk.st_waiting') ?><?= $itN['late_open'] ? ' · ' . e(t('itk.st_late', ['n' => $itN['late_open']])) : '' ?></span></span></div>
+  <p class="hint" style="margin:8px 0 0;"><?= e(t('itk.d_foot', ['n' => (int)$itN['n'], 'r' => (int)$itN['res_n']])) ?></p>
+  <?php if (itk_stats_can() && $itN['by_agent']): ?><div class="table-scroll" style="margin-top:8px;"><table class="tbl tbl--compact"><thead><tr><th><?= tt('io.th_person') ?></th><th class="num"><?= tt('itk.st_a_first') ?></th><th class="num"><?= tt('itk.st_resp_avg') ?></th><th class="num"><?= tt('itk.st_a_res') ?></th><th class="num"><?= tt('itk.st_res_avg') ?></th></tr></thead><tbody><?php foreach (array_slice($itN['by_agent'], 0, 6, true) as $x): ?><tr><td><?= e($x['name']) ?></td><td class="num"><?= (int)$x['resp_n'] ?></td><td class="num"><?= e(itk_dur($x['resp_avg'])) ?></td><td class="num"><?= (int)$x['res_n'] ?></td><td class="num"><?= e(itk_dur($x['res_avg'])) ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
+</div>
+<?php endif; endif; ?>
 <?php if ($staff && function_exists('pl_has') && pl_has()): $plFrom = date('Y-m-d'); $plTo = date('Y-m-d', strtotime('+6 days')); $plMine = pl_grid($plFrom, $plTo, (int)$u['id'])[(int)$u['id']] ?? []; if ($plMine || pl_can_edit()): ?>
 <div class="card">
   <div class="page-head" style="margin-bottom:6px;"><h2 style="margin:0;"><?= tt('pl.my_week') ?></h2><a class="btn btn--ghost btn--sm" href="<?= url('planning', pl_can_edit() ? [] : ['me' => 1]) ?>"><?= tt('pl.title') ?> ›</a></div>

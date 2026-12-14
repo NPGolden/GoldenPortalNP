@@ -289,7 +289,7 @@ function nf_push(array $userIds, string $kind, string $refKey, string $title, ?s
 
 /* ----------------------------------------------------------- sources */
 
-const NF_TK_SKIP  = ['edited'];
+const NF_TK_SKIP  = ['edited', 'urgent_remind' /* R97-394: the reminder is itself the notice */];
 const NF_JO_SKIP  = ['saved'];
 const NF_FSR_SKIP = ['saved', 'created'];
 const NF_TS_SKIP  = ['saved', 'created'];

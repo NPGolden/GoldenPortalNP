@@ -106,6 +106,84 @@ function itk_handle_action(string $action): bool {
     if (!itk_has() || !is_staff()) throw new RuntimeException(t('err.noaccess'));
     if ($action === 'itk_new') { $id = itk_new_from_post(); flash('good', t('itk.new_ok', ['c' => (string) scalar('SELECT ticket_no FROM tickets WHERE id = ?', [$id])])); redirect('it_help', ['id' => $id]); }
     if ($action === 'itk_comment') { $id = itk_comment_from_post(); flash('good', t('itk.comment_ok')); redirect('it_help', ['id' => $id, '_r' => uniqid()], '#thread'); }
+    if ($action === 'itk_sla_save') { itk_sla_save_from_post(); if (function_exists('cache_set')) cache_set('itk_dash', null, 1); flash('good', t('ism.saved')); redirect('it_help', ['view' => 'stats', '_r' => uniqid()]); }   // R97-394
     if ($action === 'itk_update') { $id = itk_update_from_post(); flash('good', t('ism.saved')); redirect('it_help', ['id' => $id, '_r' => uniqid()]); }
     throw new RuntimeException(t('err.noaccess'));
+}
+
+/* ------------------------------------------------------------------ R97-394: response time of the IT department · urgent tickets pushed every 24 h */
+/** Targets in working hours per priority: [first response, resolution]. Saved by an administrator or the IT department on the statistics page. */
+const ITK_SLA_DEF = ['urgent' => [1, 8], 'high' => [4, 16], 'normal' => [8, 40], 'low' => [16, 80]];
+const ITK_RESP_EVENTS = ['assigned', 'status_in_progress', 'status_waiting_customer', 'status_resolved', 'status_closed'];
+function itk_sla(): array {
+    $s = json_decode((string) cp_setting('itk_sla', ''), true); $o = ITK_SLA_DEF;
+    if (is_array($s)) foreach ($o as $k => $d) if (isset($s[$k][0], $s[$k][1])) $o[$k] = [max(0.25, min(999, (float)$s[$k][0])), max(0.25, min(9999, (float)$s[$k][1]))];
+    return $o;
+}
+function itk_stats_can(): bool { return is_staff() && (itk_agent() || (function_exists('mgmt_can') && mgmt_can())); }
+function itk_sla_save_from_post(): void {
+    if (!is_staff() || !(itk_agent() || is_cp_admin())) throw new RuntimeException(t('err.noaccess')); $o = [];
+    foreach (ITK_SLA_DEF as $k => $d) { $a = (float) str_replace(',', '.', (string)($_POST['resp_' . $k] ?? $d[0])); $b = (float) str_replace(',', '.', (string)($_POST['res_' . $k] ?? $d[1])); if ($a <= 0 || $b <= 0 || $b < $a) throw new RuntimeException(t('itk.sla_bad')); $o[$k] = [round(min(999, $a), 2), round(min(9999, $b), 2)]; }
+    cp_setting_set('itk_sla', json_encode($o));
+}
+/** Calendar whose working hours measure the response time: the head office (GR), else the first active one. */
+function itk_cal(): string { static $c = null; if ($c === null) { $c = 'GR'; try { if (function_exists('wc_has') && wc_has()) { $all = wc_calendars(true); if ($all && !isset($all['GR'])) $c = (string) array_key_first($all); } } catch (Throwable $e) {} } return $c; }
+/** Working minutes between two stored moments (Monday – Friday inside the working hours of the calendar, holidays out). */
+function itk_work_min(?string $from, ?string $to): ?int {
+    $a = tz_local($from); $b = tz_local($to); if (!$a || !$b) return null; if ($b <= $a) return 0; $cal = itk_cal(); $min = 0; $d = (clone $a)->setTime(0, 0); $guard = 0; static $win = [];
+    while ($d <= $b && $guard++ < 800) { $day = $d->format('Y-m-d');
+        if (!isset($win[$day])) { $w = null; try { $x = function_exists('wc_day') ? wc_day($cal, $day) : null; if ($x === null) $w = (int)$d->format('N') < 6 ? ['09:00:00', '17:00:00'] : null; elseif ($x['workday']) $w = [!empty($x['rule']['start_time']) ? (string)$x['rule']['start_time'] : '09:00:00', !empty($x['rule']['end_time']) ? (string)$x['rule']['end_time'] : '17:00:00']; } catch (Throwable $e) { $w = (int)$d->format('N') < 6 ? ['09:00:00', '17:00:00'] : null; } $win[$day] = $w; }
+        if ($win[$day]) { $s = new DateTime($day . ' ' . $win[$day][0], $a->getTimezone()); $e = new DateTime($day . ' ' . $win[$day][1], $a->getTimezone()); $lo = max($s, $a); $hi = min($e, $b); if ($hi > $lo) $min += (int) round(($hi->getTimestamp() - $lo->getTimestamp()) / 60); }
+        $d->modify('+1 day'); }
+    return $min;
+}
+/** "3 h 20 min" / "2 d 4 h" (a working day = 8 h) / "25 min". */
+function itk_dur(?float $min): string { if ($min === null) return '—'; $m = (int) round($min); if ($m < 60) return $m . ' min'; $h = intdiv($m, 60); $r = $m % 60; if ($h < 16) return $h . ' h' . ($r ? ' ' . $r . ' min' : ''); return intdiv($h, 8) . ' d' . ($h % 8 ? ' ' . ($h % 8) . ' h' : ''); }
+/**
+ * Figures of the IT tickets opened in a period ($days back from now, $offset days earlier for the comparison).
+ * First response = the first answer, assignment or change of status by somebody other than the person who opened it; tickets opened by the IT department itself are left out of the response figures.
+ * Resolution = until «resolved» (or closed when it was never marked resolved). Both in working time.
+ */
+function itk_stats(int $days = 30, int $offset = 0): array {
+    $z = ['days' => $days, 'n' => 0, 'open' => 0, 'urgent_open' => 0, 'waiting' => 0, 'waiting_oldest' => null, 'resp_n' => 0, 'resp_avg' => null, 'resp_ok' => null, 'res_n' => 0, 'res_avg' => null, 'res_ok' => null, 'by_pri' => [], 'by_agent' => [], 'late_open' => 0];
+    if (!itk_has()) return $z; $sla = itk_sla(); $team = itk_team_ids(); $now = gmdate('Y-m-d H:i:s');
+    $to = date('Y-m-d H:i:s', strtotime("-$offset days")); $from = date('Y-m-d H:i:s', strtotime('-' . ($offset + $days) . ' days'));
+    $rows = all("SELECT id, priority, status, created_at, created_by, assigned_to, assigned_name, resolved_at, resolved_name, closed_at, NOW() AS db_now FROM tickets WHERE dept = 'it' AND created_at >= (NOW() - INTERVAL ? DAY) AND created_at < (NOW() - INTERVAL ? DAY) ORDER BY id LIMIT 5000", [$offset + $days, $offset]);
+    if (!$offset) { $o = one("SELECT SUM(status IN ('open','in_progress','waiting_customer')) o, SUM(status IN ('open','in_progress','waiting_customer') AND priority = 'urgent') u FROM tickets WHERE dept = 'it'"); $z['open'] = (int)($o['o'] ?? 0); $z['urgent_open'] = (int)($o['u'] ?? 0); }
+    if (!$rows) return $z; $ids = array_map('intval', array_column($rows, 'id')); $in = implode(',', $ids); $first = [];
+    foreach (all("SELECT ticket_id, user_id, author AS name, created_at FROM ticket_comments WHERE ticket_id IN ($in) AND deleted_at IS NULL AND visibility = 'external' UNION ALL SELECT ticket_id, user_id, user_name AS name, created_at FROM ticket_events WHERE ticket_id IN ($in) AND event IN ('" . implode("','", ITK_RESP_EVENTS) . "') ORDER BY created_at") as $c) { $tid = (int)$c['ticket_id']; if (!isset($first[$tid])) $first[$tid] = []; $first[$tid][] = $c; }
+    $rs = $rr = 0; $rsOk = $rrOk = 0; $P = []; $A = []; $names = [];
+    foreach ($rows as $t) { $z['n']++; $id = (int)$t['id']; $pri = (string)$t['priority']; $tg = $sla[$pri] ?? $sla['normal']; $P[$pri] ??= ['n' => 0, 'resp_n' => 0, 'resp_sum' => 0, 'resp_ok' => 0, 'res_n' => 0, 'res_sum' => 0, 'res_ok' => 0, 'open' => 0]; $P[$pri]['n']++;
+        $isOpen = in_array($t['status'], ['open', 'in_progress', 'waiting_customer'], true); if ($isOpen) $P[$pri]['open']++;
+        $own = in_array((int)$t['created_by'], $team, true); $f = null; foreach ($first[$id] ?? [] as $c) if ((int)$c['user_id'] && (int)$c['user_id'] !== (int)$t['created_by']) { $f = $c; break; }
+        if (!$own) {
+            if ($f) { $m = itk_work_min((string)$t['created_at'], (string)$f['created_at']); $ok = $m <= $tg[0] * 60; $z['resp_n']++; $rs += $m; $rsOk += $ok ? 1 : 0; $P[$pri]['resp_n']++; $P[$pri]['resp_sum'] += $m; $P[$pri]['resp_ok'] += $ok ? 1 : 0;
+                $u = (int)$f['user_id']; $names[$u] = (string)$f['name']; $A[$u] ??= ['resp_n' => 0, 'resp_sum' => 0, 'resp_ok' => 0, 'res_n' => 0, 'res_sum' => 0]; $A[$u]['resp_n']++; $A[$u]['resp_sum'] += $m; $A[$u]['resp_ok'] += $ok ? 1 : 0; }
+            elseif ($isOpen) { $z['waiting']++; if ($z['waiting_oldest'] === null || $t['created_at'] < $z['waiting_oldest']) $z['waiting_oldest'] = (string)$t['created_at']; if (itk_work_min((string)$t['created_at'], (string)$t['db_now']) > $tg[0] * 60) $z['late_open']++; }
+        }
+        $end = $t['resolved_at'] ?: (in_array($t['status'], ['resolved', 'closed'], true) ? $t['closed_at'] : null);
+        if ($end) { $m = itk_work_min((string)$t['created_at'], (string)$end); $ok = $m <= $tg[1] * 60; $z['res_n']++; $rr += $m; $rrOk += $ok ? 1 : 0; $P[$pri]['res_n']++; $P[$pri]['res_sum'] += $m; $P[$pri]['res_ok'] += $ok ? 1 : 0;
+            $u = (int)$t['assigned_to']; if ($u) { $names[$u] ??= (string)$t['assigned_name']; $A[$u] ??= ['resp_n' => 0, 'resp_sum' => 0, 'resp_ok' => 0, 'res_n' => 0, 'res_sum' => 0]; $A[$u]['res_n']++; $A[$u]['res_sum'] += $m; } }
+    }
+    if ($z['resp_n']) { $z['resp_avg'] = $rs / $z['resp_n']; $z['resp_ok'] = (int) round(100 * $rsOk / $z['resp_n']); }
+    if ($z['res_n']) { $z['res_avg'] = $rr / $z['res_n']; $z['res_ok'] = (int) round(100 * $rrOk / $z['res_n']); }
+    foreach (array_keys(ITK_SLA_DEF) as $k) if (isset($P[$k])) { $x = $P[$k]; $z['by_pri'][$k] = ['n' => $x['n'], 'open' => $x['open'], 'resp_n' => $x['resp_n'], 'resp_avg' => $x['resp_n'] ? $x['resp_sum'] / $x['resp_n'] : null, 'resp_ok' => $x['resp_n'] ? (int) round(100 * $x['resp_ok'] / $x['resp_n']) : null, 'res_n' => $x['res_n'], 'res_avg' => $x['res_n'] ? $x['res_sum'] / $x['res_n'] : null, 'res_ok' => $x['res_n'] ? (int) round(100 * $x['res_ok'] / $x['res_n']) : null, 'target' => $sla[$k]]; }
+    foreach ($A as $u => $x) $z['by_agent'][$u] = ['name' => $names[$u] ?? ('#' . $u), 'resp_n' => $x['resp_n'], 'resp_avg' => $x['resp_n'] ? $x['resp_sum'] / $x['resp_n'] : null, 'resp_ok' => $x['resp_n'] ? (int) round(100 * $x['resp_ok'] / $x['resp_n']) : null, 'res_n' => $x['res_n'], 'res_avg' => $x['res_n'] ? $x['res_sum'] / $x['res_n'] : null];
+    uasort($z['by_agent'], fn($a, $b) => ($b['resp_n'] + $b['res_n']) <=> ($a['resp_n'] + $a['res_n']));
+    return $z;
+}
+/** The figures of the dashboard card, kept two minutes. */
+function itk_dash(): array { $v = function_exists('cache_get') ? cache_get('itk_dash') : null; if (is_array($v)) return $v; $v = ['now' => itk_stats(30, 0), 'prev' => itk_stats(30, 30)]; if (function_exists('cache_set')) cache_set('itk_dash', $v, 120); return $v; }
+/** Urgent IT tickets that are not resolved: every 24 hours the IT department is told again (bell and phone) until the ticket is resolved or closed. Called by the clock job; looks at most every 10 minutes. */
+function itk_urgent_tick(bool $force = false): int {
+    if (!itk_has() || !function_exists('nf_push')) return 0; if (!$force && strtotime((string) cp_setting('itk_urg_at', '2000-01-01')) > time() - 600) return 0; cp_setting_set('itk_urg_at', date('Y-m-d H:i:s'));
+    $team = itk_team_ids(); if (!$team) return 0; $n = 0;
+    foreach (all("SELECT t.id, t.ticket_no, t.title, t.created_at, t.assigned_name, TIMESTAMPDIFF(HOUR, t.created_at, NOW()) AS age_h FROM tickets t
+                  WHERE t.dept = 'it' AND t.priority = 'urgent' AND t.status IN ('open','in_progress','waiting_customer') AND t.created_at <= NOW() - INTERVAL 24 HOUR
+                    AND NOT EXISTS (SELECT 1 FROM ticket_events e WHERE e.ticket_id = t.id AND e.event = 'urgent_remind' AND e.created_at > NOW() - INTERVAL 24 HOUR) ORDER BY t.id LIMIT 50") as $t) {
+        $d = max(1, intdiv((int)$t['age_h'], 24));
+        nf_push($team, 'tk:urgent', 'tk:' . (int)$t['id'] . ':urgent', t('itk.urg_nf', ['no' => (string)$t['ticket_no'], 'd' => $d]), (string)$t['title'] . ($t['assigned_name'] ? ' · ' . $t['assigned_name'] : ''), url('it_help', ['id' => (int)$t['id']]), null, null);
+        q("INSERT INTO ticket_events (ticket_id, event, user_id, user_name, note, ip) VALUES (?, 'urgent_remind', NULL, NULL, ?, NULL)", [(int)$t['id'], t('itk.urg_ev', ['n' => count($team), 'd' => $d])]); $n++;
+    }
+    return $n;
 }
