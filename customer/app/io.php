@@ -7,8 +7,8 @@
  *  The portal itself registers In / Out only from the network addresses of a site. Statistics: HR, CEO, General Manager. */
 declare(strict_types=1);
 
-const IO_FLAGS = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double', 'offday', 'remote'];   // remote (R97-391): the day is approved remote work — a mark, never an exception
-const IO_EXC   = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double'];   // flags that make a punch wait for a decision (offday is overtime, decided there)
+const IO_FLAGS = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double', 'offday', 'remote', 'farhome'];   // remote (R97-391): the day is approved remote work — a mark, never an exception
+const IO_EXC   = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double', 'farhome'];   // flags that make a punch wait for a decision (offday is overtime, decided there)
 
 function io_has(): bool { static $v = null; if ($v === null) { try { $v = (bool) one("SHOW TABLES LIKE 'io_entries'"); } catch (Throwable $e) { $v = false; } } return $v; }
 function io_set(string $k, int $def): int { $v = function_exists('cp_setting') ? (string)(cp_setting($k, '') ?? '') : ''; return $v !== '' && is_numeric($v) ? max(0, (int)$v) : $def; }
@@ -98,8 +98,11 @@ function io_punch(int $uid, array $in): array {
     $lng = isset($in['lng']) && is_numeric($in['lng']) && abs((float)$in['lng']) <= 180 ? round((float)$in['lng'], 6) : null;
     if ($lat === null || $lng === null) { $lat = $lng = null; }
     $acc = isset($in['acc']) && is_numeric($in['acc']) ? max(0, min(100000, (int) round((float)$in['acc']))) : null;
-    $flags = []; $siteId = null; $dist = null; $remote = io_remote_day($uid, $day);
-    if ($remote) { $flags[] = 'remote'; if ($lat !== null) { $n = io_nearest($lat, $lng); if ($n && $n['dist'] <= (int)$n['site']['radius_m'] + min((int)($acc ?? 0), 100)) { $siteId = (int)$n['site']['id']; $dist = $n['dist']; } } }   /* R97-391: approved remote work — the place is not checked against the sites; the working time is */
+    $flags = []; $siteId = null; $dist = null; $rmode = io_remote_mode($uid, $day);
+    $near = $lat !== null ? io_nearest($lat, $lng) : null; $inside = $near && $near['dist'] <= (int)$near['site']['radius_m'] + min((int)($acc ?? 0), 100);
+    $remote = $rmode === 'day' || ($rmode === 'hours' && !$inside);   /* R97-392: remote work by the hour — a punch at a company site is an ordinary punch, a punch elsewhere is the remote part of the day */
+    if ($remote) { $flags[] = 'remote'; if ($inside) { $siteId = (int)$near['site']['id']; $dist = $near['dist']; }   /* R97-391: approved remote work — the place is not checked against the sites; the working time is */
+        elseif ($lat !== null && ($hm = io_home($uid)) && io_dist($lat, $lng, (float)$hm['lat'], (float)$hm['lng']) > io_home_radius() + min((int)($acc ?? 0), 100)) $flags[] = 'farhome'; }   /* R97-392: far from the home position of the person — waits for a decision */
     elseif ($lat === null) $flags[] = 'nogps';
     else { $n = io_nearest($lat, $lng); if ($n) { $siteId = (int)$n['site']['id']; $dist = $n['dist']; if ($dist > (int)$n['site']['radius_m'] + min((int)($acc ?? 0), 100)) $flags[] = 'outside'; }
            if ($acc !== null && $acc > io_weak()) $flags[] = 'weakgps'; }
@@ -129,6 +132,34 @@ function io_today(): string { return (new DateTime('now', new DateTimeZone(tz_ap
 function io_remote_day(int $uid, string $day): bool {
     static $c = []; $k = $uid . ':' . $day; if (isset($c[$k])) return $c[$k];
     try { return $c[$k] = (bool) scalar("SELECT 1 FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = 'remote' LIMIT 1", [$uid, $day]); } catch (Throwable $e) { return $c[$k] = false; }
+}
+/** R97-392: «day» = the whole day is remote work, «hours» = part of it (every remote entry of the day has hours), «» = none. */
+function io_remote_mode(int $uid, string $day): string {
+    static $c = []; $k = $uid . ':' . $day; if (isset($c[$k])) return $c[$k];
+    try { $r = one("SELECT COUNT(*) n, SUM(hours IS NULL OR hours <= 0) full FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = 'remote'", [$uid, $day]); } catch (Throwable $e) { $r = null; }
+    return $c[$k] = (!$r || !(int)$r['n']) ? '' : ((int)$r['full'] > 0 ? 'day' : 'hours');
+}
+/** R97-392: home position of a person — set by HR from one of his remote punches; a remote punch further than the radius is held for review. */
+function io_home_has(): bool { static $v = null; if ($v === null) { try { $v = (bool) one("SHOW TABLES LIKE 'io_home'"); } catch (Throwable $e) { $v = false; } } return $v; }
+function io_home_radius(): int { return max(100, io_set('io_home_radius_m', 1000)); }
+function io_remote_max(): int { return io_set('io_remote_max', 0); }   // remote days a person may ask for in a month; 0 = no limit
+function io_home(int $uid): ?array { static $c = []; if (!array_key_exists($uid, $c)) $c[$uid] = io_home_has() ? (one('SELECT * FROM io_home WHERE user_id = ?', [$uid]) ?: null) : null; return $c[$uid]; }
+function io_homes(): array { $o = []; if (io_home_has()) foreach (all('SELECT * FROM io_home') as $r) $o[(int)$r['user_id']] = $r; return $o; }
+function io_home_can(): bool { return is_staff() && ((function_exists('hr_can') && hr_can()) || (function_exists('mgmt_can') && mgmt_can())); }
+function io_home_set(int $entryId): void {
+    if (!io_home_can() || !io_home_has()) throw new RuntimeException(t('err.noaccess')); $e = one('SELECT * FROM io_entries WHERE id = ?', [$entryId]); $u = current_user();
+    if (!$e || $e['lat'] === null || !in_array('remote', explode(',', (string)$e['flags']), true)) throw new RuntimeException(t('io.home_need'));
+    q('REPLACE INTO io_home (user_id, lat, lng, entry_id, set_by, set_name, set_at) VALUES (?,?,?,?,?,?,NOW())', [(int)$e['user_id'], $e['lat'], $e['lng'], $entryId, (int)$u['id'], (string)$u['full_name']]);
+    if (function_exists('hr_audit')) { try { $pp = function_exists('hr_person_of_user') ? hr_person_of_user((int)$e['user_id']) : null; if ($pp) hr_audit((int)$pp['id'], 'inout', 'home_set', '#' . $entryId, null); } catch (Throwable $x) {} }
+}
+function io_home_clear(int $uid): void { if (!io_home_can() || !io_home_has()) throw new RuntimeException(t('err.noaccess')); q('DELETE FROM io_home WHERE user_id = ?', [$uid]); }
+/** R97-392, once a month (daily job): HR is told how many remote punches of the previous month came without a position, with the list. */
+function io_remote_monthly(): string {
+    if (!io_has() || !function_exists('nf_push') || !function_exists('hr_hr_user_ids')) return 'io-remote off'; $ym = date('Y-m'); if (cp_setting('io_rm_month', '') === $ym) return 'io-remote —'; cp_setting_set('io_rm_month', $ym);
+    $from = date('Y-m-01', strtotime($ym . '-01 -1 month')); $to = date('Y-m-t', strtotime($from)); $n = (int) scalar("SELECT COUNT(*) FROM io_entries WHERE local_day BETWEEN ? AND ? AND FIND_IN_SET('remote', flags) AND lat IS NULL AND status <> 'rejected'", [$from, $to]); if (!$n) return 'io-remote 0';
+    $pp = (int) scalar("SELECT COUNT(DISTINCT user_id) FROM io_entries WHERE local_day BETWEEN ? AND ? AND FIND_IN_SET('remote', flags) AND lat IS NULL AND status <> 'rejected'", [$from, $to]);
+    foreach (array_unique(array_filter(array_map('intval', hr_hr_user_ids()))) as $h) nf_push([$h], 'io:remote_nopos', 'io:rm:' . $from, t('io.nf_rm', ['n' => $n, 'p' => $pp, 'm' => fmt_month(substr($from, 0, 7))]), null, url('inout', ['tab' => 'list', 'from' => $from, 'to' => $to, 'rp' => 1]), null, null);
+    return 'io-remote ' . $n;
 }
 function io_remote_ids(string $day): array { try { return array_fill_keys(array_map('intval', array_column(all("SELECT DISTINCT user_id FROM plan_entries WHERE plan_date = ? AND kind = 'remote'", [$day]), 'user_id')), true); } catch (Throwable $e) { return []; } }
 /** In / Out from the portal: only from a network address registered on a site; the position is the site's. */
@@ -252,7 +283,7 @@ function io_site_save(array $in): void {
 }
 function io_settings_save(array $in): void {
     if (!io_sites_can()) throw new RuntimeException(t('err.noaccess'));
-    foreach (['io_tolerance_min' => [0, 120], 'io_weak_gps_m' => [20, 5000], 'io_ot_min' => [0, 240], 'io_diff_min' => [0, 240], 'io_ev_ok' => [50, 100]] as $k => [$lo, $hi]) if (isset($in[$k])) cp_setting_set($k, (string) max($lo, min($hi, (int)$in[$k])));
+    foreach (['io_tolerance_min' => [0, 120], 'io_weak_gps_m' => [20, 5000], 'io_ot_min' => [0, 240], 'io_diff_min' => [0, 240], 'io_ev_ok' => [50, 100], 'io_remote_max' => [0, 31], 'io_home_radius_m' => [100, 50000]] as $k => [$lo, $hi]) if (isset($in[$k])) cp_setting_set($k, (string) max($lo, min($hi, (int)$in[$k])));
 }
 
 function io_entries(array $f, int $limit = 400): array {
@@ -263,6 +294,7 @@ function io_entries(array $f, int $limit = 400): array {
     if (!empty($f['from'])) { $w[] = 'e.local_day >= ?'; $b[] = $f['from']; }
     if (!empty($f['to'])) { $w[] = 'e.local_day <= ?'; $b[] = $f['to']; }
     if (!empty($f['status'])) { $w[] = 'e.status = ?'; $b[] = $f['status']; }
+    if (!empty($f['remote'])) $w[] = "FIND_IN_SET('remote', e.flags)" . ($f['remote'] === 'nopos' ? ' AND e.lat IS NULL' : '');   // R97-392
     return all('SELECT e.*, cu.full_name, s.name AS site_name, s.radius_m, d.full_name AS decided_name FROM io_entries e JOIN customer_users cu ON cu.id = e.user_id LEFT JOIN io_sites s ON s.id = e.site_id LEFT JOIN customer_users d ON d.id = e.decided_by WHERE ' . implode(' AND ', $w) . ' ORDER BY e.at_utc DESC, e.id DESC LIMIT ' . (int)$limit, $b);
 }
 /** Hours booked by the person for a day: timesheet (all, and overtime + holiday) and service reports (working time). */

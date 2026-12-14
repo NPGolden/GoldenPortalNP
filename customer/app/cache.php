@@ -83,7 +83,8 @@ function hk_tick(): void {
         try { if (function_exists('pp_daily')) $log[] = pp_daily(); } catch (Throwable $e) { $log[] = 'pipeline err'; }   // R75-001
         try { if (function_exists('proc_feed_all') && cp_setting('proc_feed_v1', '') !== '1') { cp_setting_set('proc_feed_v1', '1'); $log[] = 'procurement stage ' . proc_feed_all(); } } catch (Throwable $e) { $log[] = 'procurement stage err'; }   // R97-096: once
         try { if (function_exists('rs_weekly')) $log[] = rs_weekly(); } catch (Throwable $e) { $log[] = 'subscriptions err'; }   // R97-092
-        try { if (function_exists('hr_doc_daily')) $log[] = hr_doc_daily(); } catch (Throwable $e) { $log[] = 'hr-doc err'; }   // R77-007
+        try { if (function_exists('hr_doc_daily')) $log[] = hr_doc_daily(); } catch (Throwable $e) { $log[] = 'hr-doc err'; }
+        try { if (function_exists('io_remote_monthly')) $log[] = io_remote_monthly(); } catch (Throwable $e) { $log[] = 'io-remote err'; }   // R97-392   // R77-007
         try { if (function_exists('hr_log_weekly')) $log[] = hr_log_weekly(); } catch (Throwable $e) { $log[] = 'hr-log err'; }   // R97-246
         try { if (function_exists('wl_daily')) $log[] = wl_daily(); } catch (Throwable $e) { $log[] = 'wl err'; }   // R97-194
         try { if (function_exists('ft_daily')) $log[] = ft_daily(); } catch (Throwable $e) { $log[] = 'bin err'; }   // R97-190: files in the recycle bin longer than 30 days

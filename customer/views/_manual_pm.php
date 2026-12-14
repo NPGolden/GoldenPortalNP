@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Remote work (v1.326.0): requests by the hour (RWH) reach you for approval like every request. On a remote day by the hour, punches at a company site are ordinary and punches elsewhere are marked remote work. A remote punch far from the home position set by HR comes to the exceptions for a decision.',
       'Remote work (v1.325.0): a new kind Remote work on the planning board and a type RW in the approvals. On an approved remote day the In / Out punches of the person are marked remote work and are not held for the position; lateness and overtime come to you as usual.',
       'Payables (v1.324.2): the procurement team can correct the number, dates and note of a checked or paid supplier invoice and correct or remove a recorded payment, always with the reason; the Log shows old and new values and Accounting is notified. IT colleagues receive purchase order notices only for their own orders.',
       'Inventory (v1.324.1): page PPE and working clothes next to Company Tools; a new tool takes the next ET number by itself; the carrier of a delivery note is chosen from the vehicles of the company or typed for a courier.',

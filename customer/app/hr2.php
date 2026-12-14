@@ -219,6 +219,19 @@ function hr_doc_due_for(array $p, array $t, ?string $code, string $from, bool $b
     if (empty($t['needs_doc']) || $byHr) return null;
     return hr_doc_due($p, date('Y-m-d'));
 }
+/** R97-392: remote days of a person in a month (approved and waiting): whole days as working days inside the month, hours as hours ÷ the hours of a day. */
+function hr_remote_used(array $p, string $ym, int $exceptId = 0): float {
+    $a = $ym . '-01'; $b = date('Y-m-t', strtotime($a)); $n = 0.0;
+    foreach (all("SELECT r.id, r.date_from, r.date_to, r.hours, t.unit FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND t.kind = 'remote' AND r.status IN ('pending_pd','pending_mgr','pending_hr','approved') AND r.date_from <= ? AND r.date_to >= ? AND r.id <> ?", [(int)$p['id'], $b, $a, $exceptId]) as $r)
+        $n += $r['unit'] === 'hour' ? (float)$r['hours'] / HR_HOURS_PER_DAY : (float) hr_working_days($p, max((string)$r['date_from'], $a), min((string)$r['date_to'], $b));
+    return round($n, 2);
+}
+function hr_remote_limit_check(array $p, array $t, string $from, string $to, float $hours): void {
+    $max = function_exists('io_remote_max') ? io_remote_max() : 0; if ($max <= 0) return;
+    for ($m = strtotime(substr($from, 0, 7) . '-01'); $m <= strtotime($to); $m = strtotime('+1 month', $m)) { $ym = date('Y-m', $m); $a = max($from, $ym . '-01'); $b = min($to, date('Y-m-t', $m));
+        $ask = $t['unit'] === 'hour' ? $hours / HR_HOURS_PER_DAY : (float) hr_working_days($p, $a, $b); $used = hr_remote_used($p, $ym);
+        if ($used + $ask > $max + 0.001) throw new RuntimeException(t('hr.remote_max', ['m' => $max, 'u' => rtrim(rtrim(number_format($used, 2, '.', ''), '0'), '.'), 'mo' => fmt_month($ym)])); }
+}
 /** R97-390: the sentence shown after a request filed without the document its type needs ("" when nothing is due). */
 function hr_doc_later_note(int $id): string {
     if (!hr_req_has_reasons()) return '';
@@ -291,10 +304,15 @@ function hr_request_create_from_post(?array $forPerson = null): int {
     [$rcode, $reason] = hr_reason_from_post($t); if (!hr_req_has_reasons() && $t['needs_reason'] && $reason === null) throw new RuntimeException(t('hr.need_reason', ['t' => $t['name']]));   // R77-007
     $hours = null; $tf = null; $tt = null; $days = 0.0;
     if ($t['unit'] === 'hour') {
+        if (($t['kind'] ?? '') === 'remote' && trim((string)($_POST['hours'] ?? '')) === '' && preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_from'] ?? '')) && preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_to'] ?? ''))) $_POST['hours'] = (string) round((strtotime('1970-01-01 ' . $_POST['time_to']) - strtotime('1970-01-01 ' . $_POST['time_from'])) / 3600, 2);   /* R97-392: remote work by the hour — the hours follow from – to */
         $hours = round((float) str_replace(',', '.', (string)($_POST['hours'] ?? '0')), 2); if ($hours <= 0 || $hours > 12) throw new RuntimeException(t('hr.need_hours'));
         $tf = preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_from'] ?? '')) ? $_POST['time_from'] . ':00' : null; $tt = preg_match('/^\d{2}:\d{2}$/', (string)($_POST['time_to'] ?? '')) ? $_POST['time_to'] . ':00' : null;
         $to = $from; $days = $t['consumes_annual'] ? round($hours / HR_HOURS_PER_DAY, 2) : 0.0;
     } else { $days = (float) hr_working_days($p, $from, $to); if ($days <= 0) throw new RuntimeException(t('hr.no_workdays')); }
+    if (($t['kind'] ?? '') === 'remote') {   /* R97-392: remote work by the hour needs its from – to (declared to ERGANI); the monthly limit holds for the person's own requests */
+        if ($t['unit'] === 'hour' && (!$tf || !$tt || $tt <= $tf)) throw new RuntimeException(t('hr.remote_times'));
+        if (!$forPerson) hr_remote_limit_check($p, $t, $from, $to, (float)($hours ?? 0));
+    }
     // availability: counting types (and annual leave for annual-consuming hour types)
     $year = (int) substr($from, 0, 4); $chk = $t['unit'] === 'hour' && $t['consumes_annual'] ? hr_annual_type_id() : (int)$t['id'];
     if ($chk) { $b = hr_balance($p, $chk, $year); $need = $t['unit'] === 'hour' && $t['consumes_annual'] ? $days : ($t['unit'] === 'hour' ? $hours : $days); if ($b['available'] !== null && $need > $b['available'] + 0.001) { if ($over) $excess = round($need - max(0.0, (float)$b['available']), 2); else throw new RuntimeException(t('hr.not_enough', ['t' => hr_type($chk)['name'], 'a' => rtrim(rtrim(number_format($b['available'], 2, '.', ''), '0'), '.'), 'u' => $b['unit'] === 'hour' ? 'h' : t('hr.days')]) . ($forPerson ? '' : ' ' . t('hr.not_enough_hr'))); } }
@@ -454,6 +472,7 @@ function hr_request_to_board(int $id): void {
         $date = date('Y-m-d', $d); if ($t['unit'] === 'day' && function_exists('wc_day') && !wc_day($cal, $date)['workday']) continue;
         q('INSERT INTO plan_entries (user_id, plan_date, kind, note, created_by, leave_type_id, reason, hours, request_id) VALUES (?,?,?,?,?,?,?,?,?)', [$uid, $date, $t['kind'], $t['unit'] === 'hour' ? $t['code'] . ' ' . rtrim(rtrim(number_format((float)$r['hours'], 2, '.', ''), '0'), '.') . ' h' : null, $me ?: null, (int)$t['id'], $r['reason'], $t['unit'] === 'hour' ? (float)$r['hours'] : null, $id]);
     }
+    if (($t['kind'] ?? '') === 'remote' && $r['status'] === 'approved' && function_exists('erg_tw_notify')) { try { erg_tw_notify($r, $p ?: []); } catch (Throwable $e) {} }   /* R97-392: telework is declared to ERGANI before it starts */
 }
 function hr_notify(int $id, string $ev, ?string $body = null): void {
     if (!function_exists('nf_push')) return; $r = one('SELECT r.*, p.name_en, t.name AS type_name, t.code FROM hr_requests r JOIN hr_people p ON p.id = r.person_id JOIN hr_leave_types t ON t.id = r.type_id WHERE r.id = ?', [$id]); if (!$r) return;

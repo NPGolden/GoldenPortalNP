@@ -10,12 +10,14 @@ $tab = (string)($_GET['tab'] ?? 'card'); if (!isset(ERG_TABS[$tab])) $tab = 'car
 $on = erg_on(); $env = erg_env(); $miss = erg_ready(); $cnt = erg_counts();
 $dmy = fn($d) => $d ? date('d/m/Y', (int) strtotime((string)$d)) : '—'; $dt = fn($d) => $d ? date('d/m/Y H:i', (int) strtotime((string)$d)) : '—';
 $stPill = fn(string $s) => pill(['sent' => 'green', 'wait' => 'navy', 'error' => 'bad', 'hold' => 'gold', 'skip' => 'mute'][$s] ?? 'mute', t('erg.s_' . $s));
+$twOk = fn($v, $d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : $d; $twFrom = $twOk($_GET['from'] ?? '', date('Y-m-d')); $twTo = $twOk($_GET['to'] ?? '', date('Y-m-d', strtotime('+30 days'))); if ($twTo < $twFrom) $twTo = $twFrom; $twSt = in_array($_GET['st'] ?? '', ['open', 'done'], true) ? (string)$_GET['st'] : '';   /* R97-392 */
+if ($tab === 'tw' && ($_GET['export'] ?? '') === 'xlsx' && function_exists('erg_tw_rows')) { require_once __DIR__ . '/../app/xlsxw.php'; while (ob_get_level()) ob_end_clean(); xlsx_download('GAS-ERGANI-telework-' . $twFrom . '_' . $twTo . '.xlsx', erg_tw_sheets($twFrom, $twTo, erg_tw_rows($twFrom, $twTo, $twSt))); }
 layout_head(t('erg.title'), 'ergani');
 ?>
 <div class="page-head"><h1>🪪 <?= tt('erg.title') ?></h1>
   <div class="btn-row"><?= pill($env === 'prod' ? 'green' : 'gold', t('erg.env_' . $env)) ?> <?= pill($on ? 'green' : 'mute', t($on ? 'erg.is_on' : 'erg.is_off')) ?></div></div>
 <p class="hint" style="margin:0 0 6px;"><?= tt('erg.lede') ?></p>
-<nav class="tabs" style="margin:6px 0 12px;" aria-label="<?= tt('erg.title') ?>"><?php foreach (ERG_TABS as $k => $lk): ?><a href="<?= url('ergani', ['tab' => $k]) ?>"<?= $k === $tab ? ' class="is-on"' : '' ?>><?= tt($lk) ?><?php if ($k === 'card' && ($cnt['error'] + $cnt['hold'])): ?> <span class="count"><?= $cnt['error'] + $cnt['hold'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
+<nav class="tabs" style="margin:6px 0 12px;" aria-label="<?= tt('erg.title') ?>"><?php foreach (ERG_TABS as $k => $lk): ?><a href="<?= url('ergani', ['tab' => $k]) ?>"<?= $k === $tab ? ' class="is-on"' : '' ?>><?= tt($lk) ?><?php if ($k === 'card' && ($cnt['error'] + $cnt['hold'])): ?> <span class="count"><?= $cnt['error'] + $cnt['hold'] ?></span><?php endif; ?><?php if ($k === 'tw' && function_exists('erg_tw_open_count') && erg_tw_open_count()): ?> <span class="count"><?= erg_tw_open_count() ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if (!$on && $tab !== 'conn'): ?><div class="card" style="border-left:4px solid var(--gold, #C9A227);"><p style="margin:0;"><?= tt('erg.off_note') ?> <a href="<?= url('ergani', ['tab' => 'conn']) ?>"><?= tt('erg.t_conn') ?> →</a></p></div><?php endif; ?>
 
 <?php if ($tab === 'card'):
@@ -103,6 +105,29 @@ layout_head(t('erg.title'), 'ergani');
   <div class="btn-row" style="margin-top:10px;"><button class="btn" type="submit"><?= tt('erg.b_save') ?></button></div></form>
 </div>
 
+<?php elseif ($tab === 'tw'): /* R97-392 */ if (!function_exists('erg_tw_has') || !erg_tw_has()): ?><div class="card"><p class="hint"><?= tt('erg.tw_need') ?></p></div><?php else:
+  $twAll = erg_tw_rows($twFrom, $twTo, $twSt); $twKeep = array_filter(['tab' => 'tw', 'from' => $twFrom, 'to' => $twTo, 'st' => $twSt]); [$twRows, $twBar] = page_list($twAll, 'ergani', $twKeep);
+  $twOpen = count(array_filter($twAll, fn($x) => !$x['declared_at'])); $twLate = count(array_filter($twAll, fn($x) => $x['late'])); ?>
+<div class="card">
+  <p class="hint"><?= tt('erg.tw_lede') ?></p>
+  <form method="get" action="index.php" class="fltbar" style="grid-template-columns: auto auto 1fr auto auto; align-items:end;"><input type="hidden" name="p" value="ergani"><input type="hidden" name="tab" value="tw">
+    <div class="field"><label><?= tt('th.from') ?></label><input type="date" name="from" value="<?= e($twFrom) ?>"></div>
+    <div class="field"><label><?= tt('th.to') ?></label><input type="date" name="to" value="<?= e($twTo) ?>"></div>
+    <div class="field"><label><?= tt('th.status') ?></label><select name="st" data-nosearch><option value=""><?= tt('erg.tw_f_all') ?></option><option value="open"<?= $twSt === 'open' ? ' selected' : '' ?>><?= tt('erg.tw_f_open') ?></option><option value="done"<?= $twSt === 'done' ? ' selected' : '' ?>><?= tt('erg.tw_f_done') ?></option></select></div>
+    <div class="fltbar-actions"><button class="btn" type="submit"><?= tt('btn.apply') ?></button></div>
+    <div class="fltbar-actions"><a class="btn btn--gold" href="<?= url('ergani', $twKeep + ['export' => 'xlsx']) ?>">⤓ Excel</a></div></form>
+  <div class="kpi kpi--4" style="margin:12px 0;"><span class="stat"><b><?= count($twAll) ?></b><span class="s"><?= tt('erg.tw_k_lines') ?></span></span><span class="stat<?= $twOpen ? ' gold' : '' ?>"><b><?= $twOpen ?></b><span class="s"><?= tt('erg.tw_f_open') ?></span></span><span class="stat<?= $twLate ? ' red' : '' ?>"><b><?= $twLate ?></b><span class="s"><?= tt('erg.tw_k_late') ?></span></span><span class="stat green"><b><?= count($twAll) - $twOpen ?></b><span class="s"><?= tt('erg.tw_f_done') ?></span></span></div>
+  <h2>Table 1 — <?= tt('erg.t_tw') ?> <span class="count"><?= count($twAll) ?></span></h2>
+  <?php if (!$twAll): ?><p class="hint"><?= tt('erg.tw_none') ?></p><?php else: ?>
+  <form method="post" action="<?= url('ergani', ['tab' => 'tw']) ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="erg_tw_mark"><input type="hidden" name="from" value="<?= e($twFrom) ?>"><input type="hidden" name="to" value="<?= e($twTo) ?>"><input type="hidden" name="st" value="<?= e($twSt) ?>">
+  <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><th style="width:30px;"><input type="checkbox" data-check-all="k[]"></th><th><?= tt('io.th_person') ?></th><th><?= tt('th.date') ?></th><th><?= tt('erg.tw_type') ?></th><th><?= tt('th.from') ?></th><th><?= tt('th.to') ?></th><th><?= tt('erg.tw_kind') ?></th><th><?= tt('erg.tw_src') ?></th><th><?= tt('erg.tw_declared') ?></th></tr></thead><tbody>
+  <?php foreach ($twRows as $x): ?><tr><td><input type="checkbox" name="k[]" value="<?= (int)$x['uid'] ?>:<?= e($x['day']) ?>"></td><td><?= e($x['name']) ?><?= $x['afm'] === '' ? ' ' . pill('bad', t('erg.tw_no_afm')) : '' ?></td><td style="white-space:nowrap;"><?= e(date('D', strtotime($x['day'])) . ' ' . $dmy($x['day'])) ?></td><td>ΤΗΛΕΡΓΑΣΙΑ</td><td style="font-family:var(--mono);"><?= e($x['from'] ?: '—') ?></td><td style="font-family:var(--mono);"><?= e($x['to'] ?: '—') ?></td><td><?= $x['part'] ? e(t('erg.tw_part')) . ' · ' . e(rtrim(rtrim(number_format((float)$x['hours'], 2, '.', ''), '0'), '.')) . ' h' : tt('erg.tw_full') ?></td><td class="hint"><?= tt('erg.tw_src_' . $x['src']) ?></td>
+    <td><?= $x['declared_at'] ? pill('green', '✓ ' . fmt_datetime($x['declared_at'])) . ' <span class="hint" style="display:inline;">' . e($x['declared_name']) . '</span>' : pill($x['late'] ? 'bad' : 'gold', t($x['late'] ? 'erg.tw_late' : 'erg.tw_open')) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div><?= $twBar ?>
+  <div class="btn-row" style="margin-top:10px;"><button class="btn btn--gold btn--sm" type="submit">✓ <?= tt('erg.tw_mark') ?></button><button class="btn btn--ghost btn--sm" type="submit" name="undo" value="1"><?= tt('erg.tw_unmark') ?></button><span class="hint"><?= tt('erg.tw_mark_hint') ?></span></div></form>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 <?php elseif ($tab === 'conn' && !su_gate('erg')): /* locked: the card with the code field was printed */ ?>
 <?php elseif ($tab === 'conn'): $hasCred = erg_set('user_enc') !== '' && erg_set('pass_enc') !== ''; $lt = json_decode(erg_set('test'), true); ?>
 <?= su_bar('erg') ?>

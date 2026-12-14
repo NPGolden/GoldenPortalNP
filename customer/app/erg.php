@@ -9,7 +9,7 @@
  *          the access token is kept encrypted; the log holds no password, no token and no tax number.
  * Further services of the interface are added as tabs: see ERG_TABS and erg_services().
  */
-const ERG_TABS = ['card' => 'erg.t_card', 'people' => 'erg.t_people', 'sites' => 'erg.t_sites', 'conn' => 'erg.t_conn', 'log' => 'erg.t_log', 'services' => 'erg.t_services'];
+const ERG_TABS = ['card' => 'erg.t_card', 'people' => 'erg.t_people', 'sites' => 'erg.t_sites', 'tw' => 'erg.t_tw', 'conn' => 'erg.t_conn', 'log' => 'erg.t_log', 'services' => 'erg.t_services'];
 const ERG_TRIAL_URL = 'https://trialeservices.yeka.gr/WebServicesAPI/api';
 const ERG_REASONS = ['001', '002', '003'];      // late declaration: power or telecommunications · systems of the employer · connection with ERGANI
 const ERG_ON_TIME = 900;                         // seconds within which an event must reach ERGANI
@@ -233,6 +233,46 @@ function erg_conn_save_from_post(): void {
     if ($on !== erg_set('on', '0')) erg_log('switch', 0, 0, true, $on === '1' ? 'sending on (' . $env . ')' : 'sending off');
     cp_setting_set('erg_on', $on);
 }
+/* ---- R97-392: telework — the list ERGANI asks for (organisation of working time: type ΤΗΛΕΡΓΑΣΙΑ with from – to, declared before the work starts) ---- */
+function erg_tw_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'erg_telework'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** The remote days of a period, one line per person and day: from – to (of the request for hours, else the working hours of the person's calendar), source and whether it was declared. $state: '' | 'open' | 'done'. */
+function erg_tw_rows(string $from, string $to, string $state = '', int $uid = 0): array {
+    if (!erg_tw_has()) return []; $w = $uid ? ' AND e.user_id = ' . (int)$uid : ''; $pe = erg_people(); $o = [];
+    foreach (all("SELECT e.user_id, e.plan_date, MAX(e.hours) hours, MAX(e.request_id) request_id, cu.full_name, MAX(r.time_from) tf, MAX(r.time_to) tt, MAX(r.status) rstatus, d.declared_at, d.declared_name
+                  FROM plan_entries e JOIN customer_users cu ON cu.id = e.user_id LEFT JOIN hr_requests r ON r.id = e.request_id LEFT JOIN erg_telework d ON d.user_id = e.user_id AND d.day = e.plan_date
+                  WHERE e.kind = 'remote' AND e.plan_date BETWEEN ? AND ?$w GROUP BY e.user_id, e.plan_date, cu.full_name, d.declared_at, d.declared_name ORDER BY e.plan_date, cu.full_name LIMIT 5000", [$from, $to]) as $r) {
+        $u = (int)$r['user_id']; $day = (string)$r['plan_date']; $hrs = $r['hours'] !== null && (float)$r['hours'] > 0;
+        if ($state === 'open' && $r['declared_at']) continue; if ($state === 'done' && !$r['declared_at']) continue;
+        $tf = $hrs && $r['tf'] ? substr((string)$r['tf'], 0, 5) : ''; $tt = $hrs && $r['tt'] ? substr((string)$r['tt'], 0, 5) : '';
+        if (!$hrs) { $d = function_exists('wc_day') ? wc_day(function_exists('wc_user_calendar') ? wc_user_calendar($u) : 'GR', $day) : ['rule' => null]; $tf = !empty($d['rule']['start_time']) ? substr((string)$d['rule']['start_time'], 0, 5) : ''; $tt = !empty($d['rule']['end_time']) ? substr((string)$d['rule']['end_time'], 0, 5) : ''; }
+        $p = $pe[$u] ?? null;
+        $o[] = ['uid' => $u, 'day' => $day, 'name' => (string)$r['full_name'], 'last' => (string)($p['last_name'] ?? ''), 'first' => (string)($p['first_name'] ?? ''), 'afm' => (string)($p['afm'] ?? ''), 'part' => $hrs, 'hours' => $hrs ? (float)$r['hours'] : null, 'from' => $tf, 'to' => $tt,
+                'src' => $r['request_id'] ? 'request' : 'board', 'declared_at' => $r['declared_at'], 'declared_name' => (string)($r['declared_name'] ?? ''), 'late' => !$r['declared_at'] && $day <= date('Y-m-d')];
+    }
+    return $o;
+}
+function erg_tw_open_count(): int { static $n = null; if ($n !== null) return $n; if (!erg_tw_has()) return $n = 0; try { return $n = (int) scalar("SELECT COUNT(*) FROM (SELECT e.user_id, e.plan_date FROM plan_entries e LEFT JOIN erg_telework d ON d.user_id = e.user_id AND d.day = e.plan_date WHERE e.kind = 'remote' AND e.plan_date >= CURDATE() AND d.user_id IS NULL GROUP BY e.user_id, e.plan_date) x"); } catch (Throwable $e) { return $n = 0; } }
+/** Tick «declared in ERGANI» on or off for the chosen lines («user:day»). Returns the number changed. */
+function erg_tw_mark(array $keys, bool $on): int {
+    if (!erg_can() || !erg_tw_has()) throw new RuntimeException(t('err.noaccess')); $u = current_user(); $n = 0;
+    foreach (array_slice($keys, 0, 500) as $k) { if (!preg_match('/^(\d+):(\d{4}-\d{2}-\d{2})$/', (string)$k, $m)) continue; $uid = (int)$m[1]; $day = $m[2];
+        if (!scalar("SELECT 1 FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = 'remote' LIMIT 1", [$uid, $day])) continue;
+        if ($on) q('INSERT IGNORE INTO erg_telework (user_id, day, declared_at, declared_by, declared_name) VALUES (?,?,NOW(),?,?)', [$uid, $day, (int)$u['id'], (string)$u['full_name']]); else q('DELETE FROM erg_telework WHERE user_id = ? AND day = ?', [$uid, $day]);
+        $n++; }
+    if ($n) erg_log('telework', 0, 0, true, ($on ? 'declared' : 'undone') . ' ' . $n);
+    return $n;
+}
+/** Approved remote work: the people of the ERGANI console are told that it must be declared before it starts. */
+function erg_tw_notify(array $r, array $p): void {
+    if (!erg_tw_has() || !function_exists('nf_push')) return; $to = [];
+    try { $to = array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') AND is_accounting = 1"), 'id')); } catch (Throwable $e) {}
+    if (!$to) return; $d = fmt_date($r['date_from']) . ($r['date_to'] !== $r['date_from'] ? ' – ' . fmt_date($r['date_to']) : '');
+    foreach ($to as $id) nf_push([$id], 'erg:telework', 'erg:tw:' . (int)$r['id'], t('erg.tw_nf', ['n' => (string)($p['name_en'] ?? ''), 'd' => $d]), null, url('ergani', ['tab' => 'tw']), (int)(current_user()['id'] ?? 0) ?: null, (string)(current_user()['full_name'] ?? ''));
+}
+function erg_tw_sheets(string $from, string $to, array $rows): array {
+    $R = []; foreach ($rows as $x) $R[] = [$x['afm'], $x['last'], $x['first'], $x['name'], date('d/m/Y', strtotime($x['day'])), date('D', strtotime($x['day'])), 'ΤΗΛΕΡΓΑΣΙΑ', $x['from'], $x['to'], $x['part'] ? $x['hours'] : '', t($x['part'] ? 'erg.tw_part' : 'erg.tw_full'), t('erg.tw_src_' . $x['src']), $x['declared_at'] ? date('d/m/Y H:i', strtotime((string)$x['declared_at'])) : '', $x['declared_name']];
+    return [['name' => 'Telework ' . $from . ' ' . $to, 'header' => ['ΑΦΜ', t('erg.tw_last'), t('erg.tw_first'), t('io.th_person'), t('th.date'), t('hr.lvm_weekday'), t('erg.tw_type'), t('th.from'), t('th.to'), t('hr.hours'), t('erg.tw_kind'), t('erg.tw_src'), t('erg.tw_declared'), t('erg.tw_by')], 'rows' => $R]];
+}
 function erg_handle_action(string $action): bool {
     if (!str_starts_with($action, 'erg_')) return false;
     if (!erg_can()) throw new RuntimeException(t('err.noaccess'));
@@ -252,6 +292,7 @@ function erg_handle_action(string $action): bool {
         if ($do === 'skip' && in_array($ev['status'], ['wait', 'error', 'hold'], true)) { q("UPDATE erg_events SET status = 'skip', next_try = NULL, err = ? WHERE id = ?", [mb_substr(t('erg.skipped_by', ['n' => (string)(current_user()['full_name'] ?? '')]), 0, 300), $id]); erg_log('skip', 0, 0, true, null, $id); flash('good', t('erg.saved')); $back('card', $keep); }
         throw new RuntimeException(t('err.noaccess'));
     }
+    if ($action === 'erg_tw_mark') { $n = erg_tw_mark((array)($_POST['k'] ?? []), empty($_POST['undo'])); flash('good', t('erg.tw_marked', ['n' => $n])); $back('tw', array_filter(['from' => (string)($_POST['from'] ?? ''), 'to' => (string)($_POST['to'] ?? ''), 'st' => (string)($_POST['st'] ?? '')])); }   // R97-392
     if ($action === 'erg_log_clear') { q('DELETE FROM erg_log WHERE at < DATE_SUB(NOW(), INTERVAL 90 DAY)'); flash('good', t('erg.saved')); $back('log'); }
     throw new RuntimeException(t('err.noaccess'));
 }
