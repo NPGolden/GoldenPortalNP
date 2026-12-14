@@ -121,10 +121,13 @@ function itk_sla(): array {
     return $o;
 }
 function itk_stats_can(): bool { return is_staff() && (itk_agent() || (function_exists('mgmt_can') && mgmt_can())); }
+/** R97-397: the targets are set only by the CEO and the General Manager (the role of that name, or the Owner role of the CEO) — not by the IT department that is measured against them, nor by an administrator. */
+function itk_sla_can(): bool { if (!is_staff() || !function_exists('cp_role_name')) return false; $r = cp_role_name(); return in_array($r, ['ceo', 'general manager'], true) || ($r !== 'coo' && function_exists('hr_owner') && hr_owner()); }
 function itk_sla_save_from_post(): void {
-    if (!is_staff() || !(itk_agent() || is_cp_admin())) throw new RuntimeException(t('err.noaccess')); $o = [];
+    if (!itk_sla_can()) throw new RuntimeException(t('err.noaccess')); $o = []; $old = itk_sla();
     foreach (ITK_SLA_DEF as $k => $d) { $a = (float) str_replace(',', '.', (string)($_POST['resp_' . $k] ?? $d[0])); $b = (float) str_replace(',', '.', (string)($_POST['res_' . $k] ?? $d[1])); if ($a <= 0 || $b <= 0 || $b < $a) throw new RuntimeException(t('itk.sla_bad')); $o[$k] = [round(min(999, $a), 2), round(min(9999, $b), 2)]; }
     cp_setting_set('itk_sla', json_encode($o));
+    if ($o != $old && function_exists('nf_push')) { try { $u = current_user(); $ch = []; foreach ($o as $k => $v) if ($v != $old[$k]) $ch[] = (tk_priorities()[$k] ?? $k) . ': ' . $old[$k][0] . ' / ' . $old[$k][1] . ' → ' . $v[0] . ' / ' . $v[1] . ' h'; nf_push(itk_team_ids(), 'tk:sla', 'itk:sla:' . date('YmdHi'), t('itk.sla_nf'), implode("\n", $ch), url('it_help', ['view' => 'stats']), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {} }   /* the IT department is told the new targets */
 }
 /** Calendar whose working hours measure the response time: the head office (GR), else the first active one. */
 function itk_cal(): string { static $c = null; if ($c === null) { $c = 'GR'; try { if (function_exists('wc_has') && wc_has()) { $all = wc_calendars(true); if ($all && !isset($all['GR'])) $c = (string) array_key_first($all); } } catch (Throwable $e) {} } return $c; }

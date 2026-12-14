@@ -9,6 +9,7 @@ return [
       'Service app — photos per task (Service 0.8.8, v1.254.1): on a report already sent the photos are shown under each task, as they are entered in a draft. Each task has its own Camera and Album buttons, so a photo added later goes to the task it belongs to and is printed with that task in the report.',
       'Version 1.313.1: nothing changes for you — the Projects page reads faster and the installation of a new version no longer interrupts a page.',
       'Version 1.322.0: nothing changes for you. Reminders that the portal sends once a day now go out in the morning also on days when nobody has opened the portal. If your account is locked after five wrong passwords, wait 15 minutes or ask an administrator; the people responsible are told automatically.',
+      'IT support (v1.327.4): the response targets of the IT department are set by the CEO or the General Manager.',
       'Tools on projects (v1.327.3): if you supervise tools on a project you are reminded the day before they are expected back in the warehouse and told when the date has passed.',
       'Job descriptions (v1.327.2): no change in what you see; the counts of holders now leave out colleagues who have left.',
       'IT support (v1.327.1): the main dashboard shows how fast the IT department answers and resolves the tickets. Mark a ticket Urgent only when work is stopped: the IT department is reminded of it every 24 hours until it is resolved.',

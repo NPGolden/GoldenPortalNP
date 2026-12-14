@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.327.3';
+const CP_VERSION = '1.327.4';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-397', 'version' => '1.327.4', 'date' => '2026-12-14', 'title' => 'IT tickets: the response targets are set only by the CEO and the General Manager; the IT department sees them and is told of every change', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-396', 'version' => '1.327.3', 'date' => '2026-12-14', 'title' => 'Tools on projects: date given and expected return shown in the list; the expected return date is mandatory when the warehouse sends tools and can be set or changed later; alarm the day after it passes', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-395', 'version' => '1.327.2', 'date' => '2026-12-14', 'title' => 'Job descriptions: the holders are counted and listed among the active people only (active HR card, not left, portal account not switched off)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-394', 'version' => '1.327.1', 'date' => '2026-12-14', 'title' => 'IT tickets: response and resolution time of the IT department measured in working time against targets, card on the main dashboard and statistics page; urgent tickets notified again to the IT department by bell and phone every 24 hours until resolved', 'db' => null, 'check' => null],

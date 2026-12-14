@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'IT support (v1.327.4): the response targets of the IT department are set by the CEO or the General Manager.',
       'Tools on projects (v1.327.3): the list shows when the tools were given to each project and when they are expected back; a passed date is red with the days of delay, and you are notified the day after it passes and every Monday until the tools are back.',
       'Job descriptions (v1.327.2): the number of holders of a position counts active people only.',
       'IT support (v1.327.1): the main dashboard has a card with the open IT tickets, the average first response and the average resolution of the last 30 days against the targets.',

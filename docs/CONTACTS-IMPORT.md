@@ -6489,3 +6489,11 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented data) — 17 checks, all passed.** Sending without a date or with a past date refused; sent with the date; list shows date given and earliest return; passed date counted; first alarm to supervisor, project manager and warehouse with the tool named, once a day, not before 08:00, not repeated daily for older ones; heads-up the day before to the supervisor only; tool without a date counted; warehouse: past date and empty selection refused, tool of another project untouched, date saved once, supervisor told; an employee cannot change it. Pages in English and Greek without warnings.
 
 **Not tested.** Nothing was tried on the live tools; the tools already out keep the dates they have until the warehouse sets them.
+
+## §675 IT tickets: targets set only by the CEO and the General Manager (GAS-CP-R97-397, v1.327.4)
+
+**Asked.** The targets of the IT department can be set only by the CEO and the General Manager.
+
+**Code.** `app/itk.php`: `itk_sla_can()` (role CEO or General Manager, or the Owner role of the CEO) guards `itk_sla_save_from_post()`; a change notifies the IT department with old and new values. `views/it_help.php`: fields for those two, plain table for the others. No database change.
+
+**Tests (bench, invented people) — 9 checks, all passed.** CEO and General Manager save; IT department, IT colleague with a general role, employee, COO and administrator refused on the server; the IT department notified with old and new values; the page shows fields to the CEO and none to the IT department.
