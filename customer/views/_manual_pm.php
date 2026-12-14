@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'IT support (v1.329.3): the priority of an IT ticket is set by the IT department. The Golden PM app has IT support on the More screen: the IT tickets with their progress, a new ticket, your answer.',
       'Wishes to contacts (v1.329.2): when an assistant prepares a wish for one of your contacts, the draft is in the Drafts of your Outlook and you are notified; nothing is sent until you send it.',
       'Wishes to contacts (v1.329.1): the page now opens inside the portal like every other page, with its own line in the menu under Commercial for those who may send.',
       'Wishes to contacts (v1.329.0): a contact marked No greetings shows on its page who set it, when and why. Any colleague who hears such a request from a customer can record it with one press in the notes of the contact.',

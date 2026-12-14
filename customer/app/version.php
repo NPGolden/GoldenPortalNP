@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.329.2';
+const CP_VERSION = '1.329.3';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-402', 'version' => '1.329.3', 'date' => '2026-12-14', 'title' => 'IT tickets: the priority is set by the IT department, not by the person who asks; IT support in the Service (0.8.22), Golden PM (1.0.36), Employee (1.1.19) and Golden HR (1.2.8) apps with the progress of each ticket', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-401', 'version' => '1.329.2', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: the wish is placed as a draft in the Outlook of the sender, who reads it and sends it himself; nothing leaves from the portal; Prepare again', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-400', 'version' => '1.329.1', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: the page now opens inside the portal frame (menu, style, theme) like every other page; own line in the menu; assistants chosen with ticks', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-399', 'version' => '1.329.0', 'date' => '2026-12-14', 'title' => 'Wishes to contacts: limit of 50 wishes per sender in 24 hours; one-press No greetings in the notes of the contact; who set it, when and why recorded on the contact', 'db' => 'install/migrate_cp_r97_399_no_greetings_record.sql', 'check' => 'r9d1'],

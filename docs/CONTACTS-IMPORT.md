@@ -6545,3 +6545,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not tested.** A real draft in Microsoft 365. It needs the permission Mail.ReadWrite that Draft in my Outlook already uses; if that button works today on an offer, this works too.
 
 **Limit to know.** The portal does not learn whether a draft was sent; the mark means prepared.
+
+## §680 IT tickets: priority set by the IT department; IT support in the staff apps (GAS-CP-R97-402, v1.329.3)
+
+**Asked.** The priority of an IT ticket is set by the IT operator of the ticket. IT tickets in the mobile app of each user, who follows their progress there as well.
+
+**Code — portal.** `app/itk.php`: `itk_new_from_post()` keeps a posted priority only from the IT department, otherwise Normal; `itk_update_from_post()` lets the IT department change the priority (event `priority` with old and new, notice to the person through the usual ticket notices) and refuses anybody else. `views/it_help.php`: no priority field for the person who asks; priority field in the work form of IT.
+
+**Code — API.** `api/v1/lib/portal_itk.php` (`PortalItk`): `mine()`, `one()`, `create()`, `comment()`, `update()`, all through the functions of the portal. Routes `GET /it-tickets`, `POST /it-tickets`, `GET /it-tickets/{id}`, `POST /it-tickets/{id}/comment|update`, staff apps only, allowed in the Employee and Golden HR apps.
+
+**Code — apps.** `js/itk.js`, the same file in `mobile`, `mobile-pm`, `mobile-employee`, `mobile-hr`: list, one ticket with five steps, new ticket, answer, close or open again, work form for IT; six languages. Route `#/it`, card on More, service worker list, versions 0.8.22, 1.0.36, 1.1.19, 1.2.8. No database change.
+
+**Tests (bench, invented people) — 23 checks, all passed.** Person: ticket from the app and from the portal starts Normal whatever is sent; cannot change priority or set an IT status; sees only own tickets; empty ticket refused; answer never internal (9). IT: sees and works, sets priority with history, no double entry, unknown priority refused, internal note, resolved with solution, own ticket with priority (8). Person again: sees priority, progress and solution but no internal note and no history notes; closes; closed list (5). Another employee cannot open the ticket (1). Earlier IT checks still pass (targets 9, statistics, urgent reminders 10, IT visibility 22). App screens looked at in pictures at phone size, Greek and English.
+
+**Not tested.** The screens inside the installed apps on a phone and the routes over the network with a signed-in app; push arriving on a phone.

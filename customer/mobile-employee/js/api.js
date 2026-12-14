@@ -3,7 +3,7 @@
  * Mock mode: localStorage gas.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "1.1.18";
+  const VERSION = "1.1.19";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gem.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -85,6 +85,7 @@ window.API = (() => {
     wellness: () => call("GET", "/wellness"), wellnessPost: (what, b) => call("POST", "/wellness/" + what, b),   // R97-293
     runMine: (lg) => call("GET", "/my-run?lang=" + encodeURIComponent(lg || "en")), runMark: (id, what, b, lg) => call("POST", `/my-run/${+id}/${what}?lang=` + encodeURIComponent(lg || "en"), b), runPos: (b) => call("POST", "/my-run/pos", b),   // R97-358
     toolsMine: (lg) => call("GET", "/my-tools?lang=" + encodeURIComponent(lg || "en")), toolsReport: (b, lg) => call("POST", "/my-tools/report?lang=" + encodeURIComponent(lg || "en"), b), toolsPartsBack: (id, b, lg) => call("POST", `/my-tools/parts/${id}/back?lang=` + encodeURIComponent(lg || "en"), b), toolsAnswer: (id, b, lg) => call("POST", `/my-tools/lists/${id}/answer?lang=` + encodeURIComponent(lg || "en"), b), toolsGive: (id, b, lg) => call("POST", `/my-tools/site/${id}/give?lang=` + encodeURIComponent(lg || "en"), b), toolsAck: (id, b, lg) => call("POST", `/my-tools/handed/${id}/ack?lang=` + encodeURIComponent(lg || "en"), b), toolsBack: (id, b, lg) => call("POST", `/my-tools/site/${id}/back?lang=` + encodeURIComponent(lg || "en"), b),   // R97-291 my tools
+    itList: (v) => call("GET", "/it-tickets?view=" + encodeURIComponent(v || "open")), itOne: (id) => call("GET", `/it-tickets/${+id}`), itNew: (b) => call("POST", "/it-tickets", b), itComment: (id, b) => call("POST", `/it-tickets/${+id}/comment`, b), itUpdate: (id, b) => call("POST", `/it-tickets/${+id}/update`, b),   // R97-402 IT support
     inout: () => call("GET", "/inout"), inoutPunch: (p) => call("POST", "/inout/punch", p), inoutConsent: (p) => call("POST", "/inout/consent", p),   // R97-182 In / Out
     hrRequestDoc: (id, file) => { const fd = new FormData(); fd.append("request_id", String(id)); fd.append("doc", file, file.name); return call("POST", "/hr/request/doc", fd, true); },   // R77-007
     hrDocUrl: (id) => `${BASE}/hr/doc/${id}`,

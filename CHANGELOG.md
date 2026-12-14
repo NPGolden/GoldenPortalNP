@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.329.2** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.329.3** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.329.3 | GAS-CP-R97-402 | 2026-12-14 | IT tickets: the priority is set by the IT department, not by the person who asks; IT support in the Service (0.8.22), Golden PM (1.0.36), Employee (1.1.19) and Golden HR (1.2.8) apps with the progress of each ticket | — |
 | 1.329.2 | GAS-CP-R97-401 | 2026-12-14 | Wishes to contacts: the wish is placed as a draft in the Outlook of the sender, who reads it and sends it himself; nothing leaves from the portal; Prepare again | — |
 | 1.329.1 | GAS-CP-R97-400 | 2026-12-14 | Wishes to contacts: the page now opens inside the portal frame (menu, style, theme) like every other page; own line in the menu; assistants chosen with ticks | — |
 | 1.329.0 | GAS-CP-R97-399 | 2026-12-14 | Wishes to contacts: limit of 50 wishes per sender in 24 hours; one-press No greetings in the notes of the contact; who set it, when and why recorded on the contact | `install/migrate_cp_r97_399_no_greetings_record.sql` |

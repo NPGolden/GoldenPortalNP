@@ -64,7 +64,7 @@ function itk_open_count(): int { static $n = null; if ($n === null) { try { $n =
 function itk_new_from_post(): int {
     if (!itk_has() || !is_staff()) throw new RuntimeException(t('err.noaccess')); $u = current_user();
     $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 160); $desc = mb_substr(trim((string)($_POST['description'] ?? '')), 0, 7900); if ($title === '' || $desc === '') throw new RuntimeException(t('itk.e_new'));
-    $cat = isset(itk_categories()[$_POST['category'] ?? '']) ? (string)$_POST['category'] : 'other'; $pri = array_key_exists($_POST['priority'] ?? '', tk_priorities()) ? (string)$_POST['priority'] : 'normal';
+    $cat = isset(itk_categories()[$_POST['category'] ?? '']) ? (string)$_POST['category'] : 'other'; $pri = itk_agent() && array_key_exists($_POST['priority'] ?? '', tk_priorities()) ? (string)$_POST['priority'] : 'normal';   // R97-402: the priority is set by the IT department, not by the person who asks
     q("INSERT INTO tickets (ticket_no, dept, title, description, category, priority, created_side, created_by, created_name) VALUES (?, 'it', ?, ?, 'other', ?, 'golden', ?, ?)", [itk_number(), $title, '[' . $cat . '] ' . $desc, $pri, (int)$u['id'], (string)$u['full_name']]);
     $id = (int) db()->lastInsertId(); tk_event($id, 'created'); tk_store_uploads($id, null); return $id;
 }
@@ -90,6 +90,9 @@ function itk_update_from_post(): int {
         else q('UPDATE tickets SET status = ?, resolved_at = NULL, closed_at = NULL WHERE id = ?', [$st, $id]);
         tk_event($id, 'status_' . $st, $note !== '' ? $note : null);
     }
+    /* R97-402: the priority is set by the IT department (the operator of the ticket); the change is written in the history and the person who opened the ticket is told */
+    $np = (string)($_POST['priority'] ?? ''); if ($np !== '' && $np !== (string)$t['priority']) { if (!$agent) throw new RuntimeException(t('itk.e_priority')); $P = tk_priorities(); if (!isset($P[$np])) throw new RuntimeException(t('err.notfound'));
+        q('UPDATE tickets SET priority = ? WHERE id = ?', [$np, $id]); tk_event($id, 'priority', ($P[$t['priority']] ?? (string)$t['priority']) . ' → ' . $P[$np]); if (function_exists('cache_set')) cache_set('itk_dash', null, 1); }
     if ($agent && array_key_exists('assigned_to', $_POST)) { $to = (int)$_POST['assigned_to']; $ok = $to && (in_array($to, itk_team_ids(), true) || (bool) scalar("SELECT 1 FROM customer_users WHERE id = ? AND role = 'admin' AND is_active = 1", [$to]));
         if ($to !== (int)$t['assigned_to'] && ($ok || !$to)) { $nm = $to ? (string) scalar('SELECT full_name FROM customer_users WHERE id = ?', [$to]) : null; q("UPDATE tickets SET assigned_to = ?, assigned_name = ?, status = IF(status = 'open' AND ? IS NOT NULL, 'in_progress', status) WHERE id = ?", [$to ?: null, $nm, $to ?: null, $id]); tk_event($id, $to ? 'assigned' : 'unassigned', $nm); } }
     return $id;
