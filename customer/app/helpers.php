@@ -107,6 +107,7 @@ function csrf_check(): void {
     // Stale login page (cached tab, expired session): self-heal with a
     // fresh page + notice rather than a dead-end error.
     gate_debug(is_string($s) ? $s : '');
+    if (function_exists('sm_flag')) sm_flag('csrf');   // R97-388: counted per address — many of them from one address is a signal
     flash('warn', t('login.expired'));
     if (cp_is_gate()) redirect((string)$_GET['p']);
     $back = (string)($_SERVER['REQUEST_URI'] ?? '');

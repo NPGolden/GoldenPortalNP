@@ -74,6 +74,7 @@ function hk_tick(): void {
         $log = []; $storage = dirname(__DIR__) . '/storage';
         try { $log[] = 'notifications ' . q('DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < NOW() - INTERVAL 90 DAY LIMIT 5000')->rowCount(); } catch (Throwable $e) {}
         try { $log[] = 'login_log ' . q('DELETE FROM login_log WHERE created_at < NOW() - INTERVAL 365 DAY LIMIT 5000')->rowCount(); } catch (Throwable $e) {}
+        try { $log[] = 'sec_events ' . q('DELETE FROM sec_events WHERE last_at < NOW() - INTERVAL 180 DAY LIMIT 5000')->rowCount(); } catch (Throwable $e) {}   // R97-388
         try { $log[] = 'ai_log ' . q('DELETE FROM ai_log WHERE created_at < NOW() - INTERVAL 180 DAY LIMIT 5000')->rowCount(); } catch (Throwable $e) {}
         try { $log[] = 'push_queue ' . q('DELETE FROM mob_push_queue WHERE sent_at IS NOT NULL AND sent_at < NOW() - INTERVAL 30 DAY LIMIT 5000')->rowCount(); } catch (Throwable $e) {}
         $n = 0; $cut = time() - 7 * 86400; foreach ((array) @glob($storage . '/sessions/sess_*') as $f) if (@filemtime($f) < $cut && @unlink($f)) $n++; $log[] = 'sessions ' . $n;

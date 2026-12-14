@@ -179,6 +179,11 @@ function diag_run(): array {
         if ($size > 20 * 1048576) $R[] = diag_row('app', t('dg.errlog'), 'warn', diag_fmt_bytes($size), t('dg.fix_errlog_size'));
     }, 'app', t('dg.errlog'));
 
+    $try(function () use (&$R) {   // R97-388: signals of an attack in the last 24 hours — counts only, the page Settings › System health › Cyber attacks names them
+        if (!function_exists('sm_summary')) return; $m = sm_summary();
+        $R[] = diag_row('app', t('sm.title'), $m['level'] === 'high' ? 'fail' : ($m['level'] === 'med' ? 'warn' : 'ok'), $m['text'] . ($m['high'] || $m['med'] ? ' · ' . t('sm.sum_sig', ['h' => $m['high'], 'm' => $m['med']]) : ''), $m['level'] === 'ok' ? '' : t('sm.fix'));
+    }, 'app', t('sm.title'));
+
     return ['rows' => $R, 'ms' => (int) round((microtime(true) - $t0) * 1000), 'at' => date('Y-m-d H:i:s')];
 }
 /** Plain-text report for download / e-mail to the developer. */
@@ -246,6 +251,7 @@ function dh_build(): array {
             if ($top >= 15 || $topA >= 10) $rfMark = '  <-- CHECK: Settings › Login history'; }
         $L[] = '  Sign-ins in 24 h: ' . (int) scalar("SELECT COUNT(*) FROM login_log WHERE created_at >= NOW() - INTERVAL 1 DAY AND outcome IN ('success','passkey')") . ' · refused: ' . $rfN . $rfTxt . $rfMark;
     } catch (Throwable $e) {}
+    try { if (function_exists('sm_summary')) { $sm = sm_summary(); $c = $sm['counts']; $L[] = '  Cyber-attack signals in 24 h: serious ' . $sm['high'] . ' · to watch ' . $sm['med'] . ' · hostile requests ' . ($c['inject'] + $c['page'] + $c['csrf'] + $c['denied']) . ' (attack patterns ' . $c['inject'] . ' · unknown pages ' . $c['page'] . ' · failed request tokens ' . $c['csrf'] . ' · no access ' . $c['denied'] . ') from ' . $c['ev_addr'] . ' address(es) · addresses paused at sign-in ' . $c['paused'] . ($sm['high'] ? '  <-- CHECK: Settings › System health › Cyber attacks' : ''); } } catch (Throwable $e) {}   // R97-388: counts only — no address or account in the e-mail
     // R97-046: trend, new errors since the release, failing calls and jobs
     $newE = []; $outBad = []; $jobBad = [];
     try { $tr = perf_trend(8); $days = array_keys($tr); $y = date('Y-m-d', time() - 86400); if (isset($tr[$y]) && $tr[$y]['all']['n']) { $a = $tr[$y]['all']; $prev = array_filter(array_map(fn($d) => $tr[$d]['all']['p50'], array_filter($days, fn($d) => $d < $y))); $base = $prev ? (int) round(array_sum($prev) / count($prev)) : 0;

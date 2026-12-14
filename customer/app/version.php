@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.323.0';
+const CP_VERSION = '1.324.0';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-388', 'version' => '1.324.0', 'date' => '2026-12-14', 'title' => 'System health: cyber-attack monitoring — signals from the sign-in history and from hostile requests (attack patterns, unknown pages, failed request tokens, no access), page Cyber attacks with period and filters, line in Diagnostics and in the daily report, warning by bell, push notification and e-mail to chosen recipients', 'db' => 'install/migrate_cp_r97_388_sec_events.sql', 'check' => 'r9cc'],
         ['ref' => 'GAS-CP-R97-387', 'version' => '1.323.0', 'date' => '2026-12-14', 'title' => 'Purchase orders: supplier found by VAT number and retired records refused, «New similar», orders for services, unit of the inventory item on every line, amendment of an order that was sent with revisions R[n] — the approver of the payment is informed, and after approval the reason is mandatory and a second approval is asked', 'db' => 'install/migrate_cp_r97_387_po_amend_service_copy.sql', 'check' => 'r9cb'],
         ['ref' => 'GAS-CP-R97-386', 'version' => '1.322.0', 'date' => '2026-12-14', 'title' => 'Corrections after the health report of 14/12/2026: account lock notices to chosen recipients, by bell and e-mail, also when attempts go on against a locked account; daily house-keeping run by the clock job from 06:00; the error log check fails only for fatal errors of the last 7 days; Projects reads contacts, vessel look-up, finance totals and tickets once per page; the first dashboard after an update shows the kept KPI list; lots conversion tries each item once per round', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-385', 'version' => '1.321.0', 'date' => '2026-12-11', 'title' => 'Transport: payment at collection (paid, or the driver pays an amount), offer / order number at the supplier, vessel as collection point or destination, route with several stops created in one go; shown to the driver on My transport and in the apps', 'db' => 'install/migrate_cp_r97_385_transport_pay_ref_vessel_route.sql', 'check' => 'r9ca'],
@@ -894,6 +895,7 @@ function cp_migration_state(): array {
         'r9c9' => $has("SHOW COLUMNS FROM sb_budgets LIKE 'flat_all'"),   // R97-384
         'r9ca' => $has("SHOW COLUMNS FROM drv_jobs LIKE 'pay_mode'"),   // R97-385
         'r9cb' => $has("SHOW COLUMNS FROM po_orders LIKE 'rev_no'"),   // R97-387
+        'r9cc' => $has("SHOW TABLES LIKE 'sec_events'"),   // R97-388
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

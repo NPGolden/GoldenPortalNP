@@ -1,12 +1,12 @@
 <?php
 /**
  * Settings › System › System health — advanced diagnostics.        GAS-CP-R97-046
- *   ?p=admin_health[&tab=trend|pages|out|jobs|sql|errors][&pg=<page>][&x=<statement>]
+ *   ?p=admin_health[&tab=trend|pages|out|jobs|sql|errors|sec][&pg=<page>][&x=<statement>]
  * Trend of page times, where slow pages spent their time, calls to other servers, background jobs, slow statements, PHP errors grouped.
  */
 require __DIR__ . '/_layout.php';
 $u = require_cp_admin();
-$tabs = ['trend' => t('ph.t_trend'), 'pages' => t('ph.t_pages'), 'out' => t('ph.t_out'), 'jobs' => t('ph.t_jobs'), 'sql' => t('ph.t_sql'), 'errors' => t('ph.t_errors')];
+$tabs = ['trend' => t('ph.t_trend'), 'pages' => t('ph.t_pages'), 'out' => t('ph.t_out'), 'jobs' => t('ph.t_jobs'), 'sql' => t('ph.t_sql'), 'errors' => t('ph.t_errors')]; if (function_exists('sm_signals')) $tabs['sec'] = '🛡 ' . t('sm.title');   // R97-388
 $tab = (string)($_GET['tab'] ?? 'trend'); if (!isset($tabs[$tab])) $tab = 'trend';
 $self = url('admin_health', ['tab' => $tab]);
 $ms = fn($v) => number_format((int)$v, 0, ',', '.') . ' ms';
@@ -103,6 +103,50 @@ layout_head(t('ph.title'), 'admin_health');
   </tbody></table></div><?php endif; ?>
 </div>
 
+<?php elseif ($tab === 'sec'): /* R97-388: cyber-attack monitoring */
+  $smH = sm_hours((int)($_GET['h'] ?? 24)); $smK = in_array($_GET['kind'] ?? '', SM_KINDS, true) ? (string)$_GET['kind'] : ''; $smQ = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 60);
+  $SG = sm_signals($smH); $SC = sm_counts($smH); $lvl = sm_level($SG); $nH = count(array_filter($SG, fn($x) => $x['sev'] === 'high')); $hostile = $SC['inject'] + $SC['page'] + $SC['csrf'] + $SC['denied'];
+  $EV = sm_events($smH, $smK, $smQ); [$EV, $evPg] = page_list($EV, 'admin_health', array_filter(['tab' => 'sec', 'h' => $smH, 'kind' => $smK, 'q' => $smQ])); $DY = sm_days(14); $dMax = max(1, max(array_map(fn($d) => max($d['refused'], $d['events']), $DY))); ?>
+<?php if (!sm_has()): ?><div class="flash flash--warn"><?= tt('sm.no_table') ?></div><?php endif; ?>
+<form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1fr 1fr 1.6fr auto;"><input type="hidden" name="p" value="admin_health"><input type="hidden" name="tab" value="sec">
+  <div class="field"><label><?= tt('sm.f_period') ?></label><select name="h" data-nosearch><?php foreach ([24 => 'sm.p_24', 168 => 'sm.p_7', 720 => 'sm.p_30'] as $hv => $hl): ?><option value="<?= $hv ?>"<?= $smH === $hv ? ' selected' : '' ?>><?= tt($hl) ?></option><?php endforeach; ?></select></div>
+  <div class="field"><label><?= tt('sm.f_kind') ?></label><select name="kind" data-nosearch><option value=""><?= tt('flt.any') ?></option><?php foreach (SM_KINDS as $kk): ?><option value="<?= $kk ?>"<?= $smK === $kk ? ' selected' : '' ?>><?= tt('sm.k_' . $kk) ?></option><?php endforeach; ?></select></div>
+  <div class="field"><label><?= tt('pr.search') ?></label><input name="q" value="<?= e($smQ) ?>" maxlength="60" placeholder="<?= tt('sm.q_ph') ?>"></div>
+  <div class="field"><label>&nbsp;</label><div class="btn-row" style="flex-wrap:nowrap;"><button class="btn btn--sm" type="submit"><?= tt('btn.apply') ?></button><a class="btn btn--ghost btn--sm" href="<?= url('admin_health', ['tab' => 'sec']) ?>"><?= tt('btn.clear') ?></a></div></div>
+</form>
+<div class="kpi kpi--5" style="margin-bottom:10px;">
+  <div class="stat<?= $lvl === 'high' ? ' red' : ($lvl === 'med' ? ' gold' : ' green') ?>"><b><?= tt('sm.l_' . $lvl) ?></b><?= tt('sm.k_level') ?><span class="s"><?= e(t('sm.sum_sig', ['h' => $nH, 'm' => count($SG) - $nH])) ?></span></div>
+  <div class="stat"><b><?= (int)$SC['refused'] ?></b><?= tt('sm.k_refused') ?><span class="s"><?= e(t('sm.k_refused_s', ['a' => (int)$SC['addr'], 'ok' => (int)$SC['ok']])) ?></span></div>
+  <div class="stat<?= $SC['paused'] ? ' gold' : '' ?>"><b><?= (int)$SC['paused'] ?></b><?= tt('sm.k_paused') ?><span class="s"><?= e(t('sm.k_paused_s', ['l' => (int)$SC['locked']])) ?></span></div>
+  <div class="stat<?= $SC['codes'] ? ' gold' : '' ?>"><b><?= (int)$SC['codes'] ?></b><?= tt('sm.k_codes') ?><span class="s"><?= tt('sm.k_codes_s') ?></span></div>
+  <div class="stat<?= $SC['inject'] ? ' red' : '' ?>"><b><?= (int)$hostile ?></b><?= tt('sm.k_hostile') ?><span class="s"><?= e(t('sm.k_hostile_s', ['i' => (int)$SC['inject'], 'p' => (int)$SC['page'], 'c' => (int)$SC['csrf'], 'd' => (int)$SC['denied'], 'a' => (int)$SC['ev_addr']])) ?></span></div>
+</div>
+<div class="card"><div class="card-head"><h2>🚨 <?= tt('sm.sig_h') ?> <span class="count"><?= count($SG) ?></span></h2><a class="btn btn--ghost btn--sm" href="<?= url('admin_log') ?>"><?= tt('sm.to_log') ?></a></div><p class="hint" style="margin:0 0 8px;"><?= tt('sm.sig_hint') ?></p>
+  <?php if (!$SG): ?><p class="hint">✓ <?= tt('sm.sig_none') ?></p><?php else: ?><div class="table-scroll"><table class="tbl tbl--compact tbl--wrap"><thead><tr><th></th><th><?= tt('sm.c_what') ?></th><th><?= tt('sm.c_who') ?></th><th class="num"><?= tt('ph.c_times') ?></th><th><?= tt('sm.c_detail') ?></th><th><?= tt('ph.c_last') ?></th><th><?= tt('sm.c_do') ?></th></tr></thead><tbody>
+  <?php foreach (array_slice($SG, 0, 100) as $g): ?><tr><td><?= pill($g['sev'] === 'high' ? 'bad' : 'gold', t('sm.sev_' . $g['sev'])) ?></td><td><b><?= tt('sm.k_' . $g['kind']) ?></b></td><td class="mono" style="word-break:break-all;"><?= e($g['subject']) ?></td><td class="num"><?= (int)$g['n'] ?></td><td><?= e($g['detail']) ?></td><td style="white-space:nowrap;"><?= e(strip_tags((string) fmt_datetime($g['last']))) ?></td><td class="hint"><?= tt('sm.do_' . $g['kind']) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div><?php endif; ?>
+</div>
+<div class="card"><h2>🧱 <?= tt('sm.ev_h') ?> <span class="count"><?= count($EV) ?></span></h2><p class="hint" style="margin:0 0 8px;"><?= tt('sm.ev_hint') ?></p>
+  <?php if (!$EV): ?><p class="hint"><?= tt('sm.ev_none') ?></p><?php else: ?><div class="table-scroll"><table class="tbl tbl--compact tbl--wrap"><thead><tr><th><?= tt('sm.c_addr') ?></th><th><?= tt('sm.f_kind') ?></th><th class="num"><?= tt('ph.c_times') ?></th><th><?= tt('ph.c_first') ?></th><th><?= tt('ph.c_last') ?></th><th><?= tt('sm.c_page') ?></th><th><?= tt('sm.c_account') ?></th><th><?= tt('sm.c_sample') ?></th></tr></thead><tbody>
+  <?php foreach ($EV as $r): ?><tr><td class="mono"><?= e((string)$r['ip']) ?></td><td><?= pill($r['kind'] === 'inject' ? 'bad' : 'gold', t('sm.k_' . $r['kind'])) ?></td><td class="num"><?= (int)$r['n'] ?></td><td style="white-space:nowrap;"><?= e(strip_tags((string) fmt_datetime($r['first_at']))) ?></td><td style="white-space:nowrap;"><?= e(strip_tags((string) fmt_datetime($r['last_at']))) ?></td><td class="mono"><?= e((string)$r['page']) ?></td><td><?= e((string)($r['email'] ?? '')) ?></td><td class="hint" style="word-break:break-all;"><?= e(trim((string)($r['sample'] ?? '') . ((string)($r['ua'] ?? '') !== '' ? ' · ' . $r['ua'] : ''), ' ·')) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div><?= $evPg ?><?php endif; ?>
+</div>
+<div class="card" id="sm-to"><?php $smP = function_exists('sec_lock_people') ? sec_lock_people() : []; $smC = sm_own_chosen(); $smEff = sm_chosen(); ?>
+  <div class="card-head"><h2>🔔 <?= tt('sm.to_h') ?></h2></div><p class="hint" style="margin:0 0 8px;"><?= tt('sm.to_lede') ?></p>
+  <form method="post" action="<?= $self ?>#sm-to" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="sm_save">
+    <div class="field"><label><?= tt('sm.to_label') ?></label><div style="display:flex;flex-wrap:wrap;gap:4px 16px;"><?php foreach ($smP as $sid => $sr): ?><label class="chk" style="margin:0;"><input type="checkbox" name="sm_to[]" value="<?= (int)$sid ?>"<?= in_array($sid, $smC, true) ? ' checked' : '' ?>> <?= e((string)$sr['full_name']) ?><?= $sr['role'] === 'admin' ? ' ★' : '' ?></label><?php endforeach; ?></div>
+      <p class="hint"><?= !$smC && $smEff ? e(t('sm.to_fallback', ['n' => count($smEff)])) : (!$smEff ? tt('sm.to_nobody') : '') ?></p></div>
+    <div class="field"><label class="chk"><input type="checkbox" name="sm_mail" value="1"<?= sm_mail_on() ? ' checked' : '' ?>> <?= tt('sm.to_mail') ?></label></div>
+    <div class="btn-row"><button class="btn btn--gold btn--sm" type="submit">✓ <?= tt('btn.save') ?></button><button class="btn btn--ghost btn--sm" type="submit" form="sm-test">✉ <?= tt('sm.test_btn') ?></button></div>
+  </form>
+  <form method="post" action="<?= $self ?>#sm-to" id="sm-test" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="sm_test"></form>
+</div>
+<div class="card"><h2>📅 <?= tt('sm.days_h') ?></h2><p class="hint" style="margin:0 0 8px;"><?= tt('sm.days_hint') ?></p>
+  <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><th><?= tt('sm.c_day') ?></th><th class="num"><?= tt('sm.k_refused') ?></th><th style="width:30%;"></th><th class="num"><?= tt('sm.k_hostile') ?></th><th style="width:30%;"></th></tr></thead><tbody>
+  <?php foreach ($DY as $d => $v): ?><tr><td style="white-space:nowrap;"><?= e(date('d/m/Y', (int) strtotime($d))) ?></td><td class="num"><?= (int)$v['refused'] ?></td><td><div style="height:8px;border-radius:4px;background:#1F3A5F;width:<?= (int) round(100 * $v['refused'] / $dMax) ?>%;"></div></td><td class="num"><?= (int)$v['events'] ?></td><td><div style="height:8px;border-radius:4px;background:#C9A227;width:<?= (int) round(100 * $v['events'] / $dMax) ?>%;"></div></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <p class="hint" style="margin-top:8px;"><?= tt('sm.limits') ?></p>
+</div>
 <?php else: $E = perf_errors(); $rel = perf_release_at(); $onlyNew = !empty($_GET['new']); $nNew = count(array_filter($E, fn($g) => $g['new'])); if ($onlyNew) $E = array_values(array_filter($E, fn($g) => $g['new'])); ?>
 <div class="card"><div class="card-head"><h2>🧯 <?= tt('ph.err_h') ?> <span class="count"><?= count($E) ?></span></h2><div class="btn-row"><?php if ($onlyNew): ?><a class="btn btn--ghost btn--sm" href="<?= url('admin_health', ['tab' => 'errors']) ?>"><?= tt('ph.err_all') ?></a><?php elseif ($nNew): ?><a class="btn btn--gold btn--sm" href="<?= url('admin_health', ['tab' => 'errors', 'new' => 1]) ?>"><?= e(t('ph.err_only_new', ['n' => $nNew])) ?></a><?php endif; ?></div></div>
   <p class="hint" style="margin:0 0 8px;"><?= e(t('ph.err_hint', ['v' => CP_VERSION, 'at' => $rel ? $when($rel) : '—'])) ?></p>
