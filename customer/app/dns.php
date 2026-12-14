@@ -62,7 +62,7 @@ function dns_card(array $d): string {
     if ($s === 'ready' && $can) {
         $h .= '<p class="hint">' . tt('dns.ready_hint') . '</p><form method="post" action="' . e(url('delivery_note', ['id' => $id])) . '" data-lock>' . csrf_field() . '<input type="hidden" name="id" value="' . $id . '"><div class="form-grid">'
             . '<div class="field"><label>' . tt('dns.f_vehicle_plate') . '</label><input name="vehicle_plate" maxlength="40" value="' . $v('vehicle_plate') . '" placeholder="ABC-1234" style="text-transform:uppercase;"></div>'
-            . '<div class="field"><label>' . tt('dns.f_carrier') . '</label><input name="carrier" maxlength="120" value="' . $v('carrier') . '"></div>'
+            . '<div class="field"><label>' . tt('dns.f_carrier') . '</label>' . (function_exists('drv_carrier_field') ? drv_carrier_field((string)($d['carrier'] ?? '')) : '<input name="carrier" maxlength="120" value="' . $v('carrier') . '">') . '</div>'
             . '<div class="field"><label>' . tt('dns.f_ref_no') . '</label><input name="ref_no" maxlength="80" value="' . $v('ref_no') . '" placeholder="' . tt('dn.ref_ph') . '"></div>'
             . '<div class="field"><label>' . tt('dns.f_attention') . '</label><input name="attention" maxlength="120" value="' . $v('attention') . '"></div></div>'
             . '<div class="btn-row" style="margin-top:8px;"><button class="btn" type="submit" name="action" value="dns_save">' . tt('btn.save') . '</button> <button class="btn btn--gold" type="submit" name="action" value="dns_ship">🚚 ' . tt('dns.b_ship') . '</button></div></form>';

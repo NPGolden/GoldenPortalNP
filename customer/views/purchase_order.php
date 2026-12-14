@@ -409,7 +409,7 @@ layout_head(($o ? $o['po_no'] : ($isRfq ? t('po.new_rfq') : t('po.new_po'))) . '
   <div class="grid grid-3" style="margin-top:10px;">
     <div class="field"><label><?= tt('dn.issued_at') ?></label><input name="issued_at" type="date" value="<?= date('Y-m-d') ?>" required></div>
     <div class="field"><label><?= tt('dn.attention') ?></label><input name="attention" maxlength="120"></div>
-    <div class="field"><label><?= tt('po.carrier') ?></label><input name="carrier" maxlength="120"></div>
+    <div class="field"><label><?= tt('po.carrier') ?></label><?= function_exists('drv_carrier_field') ? drv_carrier_field() : '<input name="carrier" maxlength="120">' ?></div>
     <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80"></div>
     <div class="field" style="grid-column:span 2;"><label><?= tt('dn.address') ?></label><input name="address" maxlength="240"></div>
   </div>

@@ -43,7 +43,7 @@ layout_head(t('dn.title'), 'inventory');
       <div class="field"><label><?= tt('th.vessel') ?></label><select name="vessel_id"><option value="">—</option><?php foreach ($vessels as $vv): ?><option value="<?= (int)$vv['id'] ?>"><?= e($vv['name']) ?></option><?php endforeach; ?></select></div>
       <div class="field dn-not-xfer"><label><?= tt('dn.attention') ?></label><input name="attention" maxlength="120"></div>
       <div class="field field--full dn-not-xfer"><label><?= tt('dn.address') ?></label><input name="address" maxlength="240" placeholder="<?= tt('dn.address_ph') ?>"></div>
-      <div class="field"><label><?= tt('po.carrier') ?></label><input name="carrier" maxlength="120"></div>
+      <div class="field"><label><?= tt('po.carrier') ?></label><?= function_exists('drv_carrier_field') ? drv_carrier_field() : '<input name="carrier" maxlength="120">' ?></div>
       <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80" placeholder="<?= tt('dn.ref_ph') ?>"></div>
       <div class="field field--full"><label><?= tt('prq.note') ?></label><textarea name="note" rows="2" maxlength="600"></textarea></div>
     </div>

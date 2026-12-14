@@ -53,7 +53,7 @@ layout_head(t('whr.title'), 'inventory');
     <div class="field"><label><?= tt('dn.issued_at') ?></label><input name="issued_at" type="date" value="<?= date('Y-m-d') ?>" required></div>
     <div class="field"><label><?= tt('dn.attention') ?></label><input name="attention" maxlength="120"></div>
     <div class="field field--full"><label><?= tt('dn.address') ?></label><input name="address" maxlength="240" placeholder="<?= tt('dn.address_ph') ?>"></div>
-    <div class="field"><label><?= tt('po.carrier') ?></label><input name="carrier" maxlength="120"></div>
+    <div class="field"><label><?= tt('po.carrier') ?></label><?= function_exists('drv_carrier_field') ? drv_carrier_field() : '<input name="carrier" maxlength="120">' ?></div>
     <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80"></div>
     <div class="field field--full"><label><?= tt('prq.note') ?></label><textarea name="note" rows="2" maxlength="600"></textarea></div>
   </div>

@@ -32,7 +32,8 @@ function hre_prep_cats(): array {
     try {
         if (function_exists('ism_team') && (in_array(hre_me(), ism_team(), true) || (function_exists('ism_by_position') && ism_by_position()))) $c = array_merge($c, ['it', 'phone', 'access']);
         if (function_exists('qh_can') && qh_can()) $c = array_merge($c, ['instrument', 'ppe', 'clothes']);
-        if (function_exists('stk_flag') && stk_flag('can_warehouse')) $c = array_merge($c, ['tool', 'clothes', 'ppe', 'instrument']);   // R97-290: the warehouse hands out the instruments of the equipment register too
+        if (function_exists('stk_flag') && stk_flag('can_warehouse')) $c = array_merge($c, ['tool', 'clothes', 'ppe', 'instrument']);
+        if (function_exists('pr_wh') && pr_wh()) $c = array_merge($c, ['clothes', 'ppe']);   // R97-389: Procurement and Management charge safety equipment and working clothes from Inventory   // R97-290: the warehouse hands out the instruments of the equipment register too
     } catch (Throwable $e) {}
     return $c = array_values(array_unique($c));
 }
@@ -148,10 +149,10 @@ function hre_issue_from_post(bool $keepDates = false): array {
     return $d;
 }
 /** R97-292 — tools and instruments go to the person without HR: the giver (warehouse, QHSE) puts the lines he just prepared on an issue list of their own. */
-function hre_tools_only(array $items): bool { foreach ($items as $i) if (!in_array((string)$i['category'], ['tool', 'instrument'], true)) return false; return (bool)$items; }
-function hre_issue_direct(int $pid, array $itemIds): ?array {
+function hre_tools_only(array $items, ?array $cats = null): bool { foreach ($items as $i) if (!in_array((string)$i['category'], $cats ?? ['tool', 'instrument'], true)) return false; return (bool)$items; }
+function hre_issue_direct(int $pid, array $itemIds, ?array $cats = null): ?array {
     $p = hr_person($pid); if (!$p || !$itemIds) return null; $ids = array_map('intval', $itemIds);
-    $rows = array_values(array_filter(hre_items($pid, ['draft']), fn($i) => in_array((int)$i['id'], $ids, true) && (int)$i['created_by'] === hre_me())); if (!$rows || !hre_tools_only($rows)) return null;
+    $rows = array_values(array_filter(hre_items($pid, ['draft']), fn($i) => in_array((int)$i['id'], $ids, true) && (int)$i['created_by'] === hre_me())); if (!$rows || !hre_tools_only($rows, $cats)) return null;
     $u = current_user(); $pdo = db(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
     try { $no = hre_next_no('issue'); q('INSERT INTO hr_eq_docs (person_id, kind, doc_no, doc_date, status, note, created_by, created_name) VALUES (?,?,?,?,?,?,?,?)', [$pid, 'issue', $no, date('Y-m-d'), 'sent', null, hre_me(), (string)($u['full_name'] ?? '')]); $id = (int)$pdo->lastInsertId();
         foreach ($rows as $i) q("UPDATE hr_eq_items SET status = 'pending', issue_doc_id = ? WHERE id = ? AND status = 'draft'", [$id, (int)$i['id']]); if ($own) $pdo->commit();
@@ -539,6 +540,7 @@ function hre_handle_action(string $action): bool {
     switch ($action) {
         case 'hre_report_new':   { eqr_report($_POST); flash('good', t('eqr.sent')); redirect('my_equipment', ['_r' => uniqid()], '#eq-reports'); }
         case 'hre_report_close': { eqr_close_from_post(); flash('good', t('sys.saved')); redirect(($_POST['back'] ?? '') === 'hr' ? 'hr_equipment' : 'inv_equipment', ['_r' => uniqid()], '#eq-reports'); }
+        case 'hre_ppe_charge': { $r = ppe_charge_from_post(); flash('good', t($r['doc'] ? ($r['account'] ? 'ppe.sent' : 'ppe.sent_paper') : 'ppe.prepared', ['n' => $r['n'], 'p' => $r['name'], 'no' => (string)($r['doc']['doc_no'] ?? '')])); redirect('inv_ppe', ['person' => $r['pid'], '_r' => uniqid()], '#ppe-lines'); }   // R97-389
         case 'hre_add':      $pid = hre_add_from_post(); flash('good', t('hre.added')); if (!hre_can()) redirect('eq_prepare', ['person' => $pid, '_r' => uniqid()]); $back($pid, '#eq-add');
         case 'hre_del':      $pid = hre_del_from_post(); flash('good', t('hre.removed')); if (!hre_can()) redirect('eq_prepare', ['person' => $pid, '_r' => uniqid()]); $back($pid, '#eq-add');
         case 'hre_kit_save': hre_kit_save_from_post(); flash('good', t('hre.added')); redirect('hr_equipment', ['_r' => uniqid()], '#eq-kits');
@@ -557,4 +559,35 @@ function hre_handle_action(string $action): bool {
         case 'hre_dispute':  hre_dispute((int)($_POST['doc_id'] ?? 0), (string)($_POST['remark'] ?? '')); flash('good', t('hre.disputed_ok')); redirect('my_equipment', ['_r' => uniqid()]);
     }
     throw new RuntimeException(t('err.noaccess'));
+}
+
+/* ------------------------------------------------------------------ R97-389: safety equipment (PPE) and working clothes charged from Inventory › PPE & working clothes
+ * The same lines and lists as the equipment of the personnel, seen from the warehouse side: one page with what is with the people, and a form that charges
+ * several lines to one person and sends the issue list for acceptance at once (or leaves them prepared for HR). Handover and paper acceptance stay on the card of the person. */
+const PPE_CATS = ['ppe', 'clothes'];
+function ppe_my_cats(): array { return array_values(array_intersect(PPE_CATS, hre_prep_cats())); }
+function ppe_can(): bool { return hre_has() && is_staff() && (bool) ppe_my_cats(); }
+/** Descriptions used before for these categories — offered while typing. */
+function ppe_suggest(): array { try { return array_column(all("SELECT description, COUNT(*) AS n FROM hr_eq_items WHERE category IN ('ppe','clothes') GROUP BY description ORDER BY n DESC, description LIMIT 300"), 'description'); } catch (Throwable $e) { return []; } }
+/** What is with the people, added up per item and size. */
+function ppe_totals(array $rows): array {
+    $T = []; foreach ($rows as $i) { $k = (string)$i['category'] . '|' . mb_strtolower(trim((string)$i['description'])) . '|' . mb_strtolower(trim((string)$i['size'])); $T[$k] = $T[$k] ?? ['category' => (string)$i['category'], 'description' => (string)$i['description'], 'size' => (string)$i['size'], 'qty' => 0.0, 'people' => [], 'exp' => null];
+        $T[$k]['qty'] += (float)$i['qty']; $T[$k]['people'][(int)$i['person_id']] = 1; if (!empty($i['expires_on']) && ($T[$k]['exp'] === null || $i['expires_on'] < $T[$k]['exp'])) $T[$k]['exp'] = (string)$i['expires_on']; }
+    $T = array_values($T); usort($T, fn($a, $b) => [$a['category'], mb_strtolower($a['description']), $a['size']] <=> [$b['category'], mb_strtolower($b['description']), $b['size']]); return $T;
+}
+/** Several lines to one person; with «send» the lines go on an issue list at once and the person is asked to accept it. */
+function ppe_charge_from_post(): array {
+    if (!ppe_can()) throw new RuntimeException(t('err.noaccess')); $mine = ppe_my_cats();
+    $pid = (int)($_POST['person_id'] ?? 0); $p = hr_person($pid); if (!$p || !$p['is_active']) throw new RuntimeException(t('ppe.e_person'));
+    $in = $_POST; $rows = array_slice(array_values(array_filter((array)($in['row'] ?? []), fn($r) => is_array($r) && trim((string)($r['description'] ?? '')) !== '')), 0, 12); if (!$rows) throw new RuntimeException(t('ppe.e_rows'));
+    foreach ($rows as $r) if (!in_array((string)($r['category'] ?? ''), $mine, true)) throw new RuntimeException(t('hre.err_cat'));
+    $send = !empty($in['send']); $note = (string)($in['note'] ?? '');
+    $ids = stk_tx(function () use ($rows, $pid, $note) { $ids = []; $GLOBALS['hre_no_hr'] = 1;
+        try { foreach ($rows as $r) { $_POST = ['person_id' => $pid, 'category' => (string)$r['category'], 'description' => (string)$r['description'], 'size' => (string)($r['size'] ?? ''), 'qty' => (string)($r['qty'] ?? '1'), 'cond_out' => (string)($r['cond_out'] ?? 'new'), 'expires_on' => (string)($r['expires_on'] ?? ''), 'note' => $note]; hre_add_from_post(); $ids[] = (int) db()->lastInsertId(); } }
+        finally { unset($GLOBALS['hre_no_hr']); }
+        return $ids; });
+    $_POST = $in; $doc = $send ? hre_issue_direct($pid, $ids, PPE_CATS) : null; $u = current_user();
+    if ($doc) hre_audit($pid, t('hre.issue_list') . ' ' . $doc['doc_no'], count($ids) . ' ' . t('hre.lines'));
+    if (!hre_can() && function_exists('nf_push')) { try { nf_push(array_values(array_diff(hre_hr_uids(), [hre_me()])), 'hre', 'hre:ppe:' . $pid . ':' . date('Ymd'), t($doc ? 'ppe.nf_sent' : 'hre.nf_prepared', ['n' => (string)$p['name_en'], 'no' => (string)($doc['doc_no'] ?? '')]), null, url('hr_person', ['id' => $pid, 'tab' => 'eq']) . '#eq-docs', (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {} }   // HR knows what left the warehouse in the name of a person
+    return ['pid' => $pid, 'n' => count($ids), 'name' => (string)$p['name_en'], 'doc' => $doc, 'account' => !empty($p['user_id']) && !empty($p['account_active'])];
 }

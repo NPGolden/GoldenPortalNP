@@ -383,8 +383,14 @@ function eqp_holders_apply(array $pv, array $pick): array {
 }
 /** R97-303 / 304 — one new tool typed on Company Tools: the same rules and the same writing as a row of the list import (inventory item as company asset with one unit in the chosen warehouse).
  *  Every new tool gets a record of the QHSE measuring equipment register, marked «waiting for the QHSE check»; QHSE is told and confirms whether it needs calibration and that its certificate is in order. Returns the id of the unit. */
+/** R97-389 — the next company number of a tool: one above the highest ET number in the register (ET-7 and ET-007 are the same number), written with the digits in use. */
+function eqp_next_no(): string {
+    $max = 0; $w = 3; try { foreach (all("SELECT asset_tag FROM inv_serials WHERE asset_tag LIKE 'ET%' UNION SELECT code FROM inv_items WHERE code LIKE 'ET%'") as $r) if (preg_match('/^ET[\s\-_.]*(\d{1,7})$/i', trim((string)$r['asset_tag']), $m)) { $n = (int)$m[1]; if ($n > $max) $max = $n; if (strlen($m[1]) > $w && strlen($m[1]) <= 6) $w = strlen($m[1]); } } catch (Throwable $e) {}
+    return 'ET-' . str_pad((string)($max + 1), $w, '0', STR_PAD_LEFT);
+}
 function eqp_new_from_post(): int {
     if (!eqp_import_can()) throw new RuntimeException(t('err.noaccess')); $g = fn(string $k) => trim((string)($_POST[$k] ?? ''));
+    if ($g('code') === '' || ($g('code') === $g('code_auto') && scalar('SELECT 1 FROM inv_serials WHERE asset_tag = ? LIMIT 1', [$g('code')]))) $_POST['code'] = eqp_next_no();   // empty, or the proposed number was taken meanwhile by a colleague
     $catN = eqp_cat_post(); $meas = !empty($_POST['measuring']) || mb_strtolower($catN) === 'measuring instruments'; $last = $meas ? eqp_d($g('last_cal')) : null; $due = $meas ? eqp_d($g('cal_due')) : null; if ($last && $due && $due < $last) throw new RuntimeException(t('eqp.imp_w_calorder'));
     $hdr = ['Code', 'S/N', 'Category', 'Description', 'Maker', 'Model', 'Area', 'Supplier', 'Warranty Expiry', 'Purchase Date', 'Value', 'Notes'];
     $row = [$g('code'), $g('serial'), $catN, $g('description'), $g('maker'), $g('model'), $g('area'), $g('supplier'), eqp_d($g('warranty')) ?? '', eqp_d($g('purchased_on')) ?? '', $g('value'), $g('note')];

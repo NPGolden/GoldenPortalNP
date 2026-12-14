@@ -57,6 +57,19 @@ function drv_vehicles(): array { static $c = null; if ($c !== null) return $c; $
 /** The vehicle as posted: one of the cars of Planning (or the value the transport already had); free text only while no car is defined. */
 function drv_vehicle_in(string $posted, string $had = ''): string { $v = drv_clean($posted, 80); $L = drv_vehicles(); return (!$L || $v === '' || $v === $had || in_array($v, $L, true)) ? $v : $had; }
 /** The field: a drop-down of the cars of Planning; a text box only while none is defined. */
+/** R97-389 — carrier of a delivery note: the vehicles of the company in a drop-down, and a box for another carrier (courier, forwarder). What is typed wins. */
+function drv_carrier_field(string $cur = ''): string {
+    $L = drv_vehicles(); if (!$L) return '<input name="carrier" maxlength="120" value="' . e($cur) . '">';
+    $isV = $cur !== '' && in_array($cur, $L, true); $h = '<select name="carrier_v" title="' . tt('drv.carrier_pick') . '"><option value="">🚗 ' . tt('drv.carrier_pick') . ' —</option>';
+    foreach ($L as $v) $h .= '<option value="' . e($v) . '"' . ($isV && $v === $cur ? ' selected' : '') . '>' . e($v) . '</option>';
+    return $h . '</select><input name="carrier" maxlength="120" value="' . e($isV ? '' : $cur) . '" placeholder="' . tt('drv.carrier_other') . '" style="margin-top:6px;">';
+}
+/** The chosen vehicle becomes the carrier when nothing was typed; its plate fills an empty plate field of the same form. */
+function drv_carrier_post(): void {
+    $v = trim((string)($_POST['carrier_v'] ?? '')); if ($v === '' || !in_array($v, drv_vehicles(), true)) return;
+    if (trim((string)($_POST['carrier'] ?? '')) === '') $_POST['carrier'] = $v;
+    if (array_key_exists('vehicle_plate', $_POST) && trim((string)$_POST['vehicle_plate']) === '' && (string)$_POST['carrier'] === $v && preg_match('/\(([^()]+)\)\s*$/u', $v, $m)) $_POST['vehicle_plate'] = $m[1];
+}
 function drv_vehicle_field(string $cur = '', bool $label = true): string {
     $L = drv_vehicles(); if (!$L) return '<input name="vehicle" maxlength="80" value="' . e($cur) . '" placeholder="' . tt('drv.f_vehicle') . '" style="max-width:200px;">';
     $h = '<select name="vehicle" title="' . tt('drv.f_vehicle') . '"><option value="">' . ($label ? '🚗 ' . tt('drv.f_vehicle') . ' —' : '—') . '</option>'; if ($cur !== '' && !in_array($cur, $L, true)) $L[] = $cur;

@@ -73,7 +73,7 @@ layout_head(t('whs.title'), 'inventory');
     <div class="field"><label><?= tt('dn.issued_at') ?></label><input name="issued_at" type="date" value="<?= date('Y-m-d') ?>" required></div>
     <div class="field"><label><?= tt('prq.project') ?></label><select name="project_id"><option value="">—</option><?php foreach (all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') ORDER BY project_code DESC LIMIT 400") as $p): ?><option value="<?= (int)$p['id'] ?>"><?= e(($p['project_code'] ?: '') . ' · ' . $p['name']) ?></option><?php endforeach; ?></select></div>
     <?php if (dn_x2_has()): ?><div class="field"><label><?= tt('dn.to_user') ?></label><select name="to_user_id"><option value="">—</option><?php foreach (staff_users() as $su): ?><option value="<?= (int)$su['id'] ?>"><?= e((string)$su['full_name']) ?></option><?php endforeach; ?></select></div><?php endif; ?>
-    <div class="field"><label><?= tt('po.carrier') ?></label><input name="carrier" maxlength="120"></div>
+    <div class="field"><label><?= tt('po.carrier') ?></label><?= function_exists('drv_carrier_field') ? drv_carrier_field() : '<input name="carrier" maxlength="120">' ?></div>
     <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80"></div>
     <div class="field field--full"><label><?= tt('prq.note') ?></label><textarea name="note" rows="2" maxlength="600"></textarea></div>
   </div>

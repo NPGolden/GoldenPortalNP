@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Inventory (v1.324.1): page PPE and working clothes next to Company Tools; a new tool takes the next ET number by itself; the carrier of a delivery note is chosen from the vehicles of the company or typed for a courier.',
       'Security (v1.324.0): administrators have a page Cyber attacks under System health and can tick people who receive a warning by bell, push notification and e-mail when a serious signal appears. A person who is ticked and is not an administrator gets the warning without access to the page.',
       'Purchase orders (v1.323.0): New similar copies an order into a new draft; orders for services; amendment of a sent order with revisions. When an order with an approved payment request is amended, the request comes back to My approvals with what changed and the reason, and must be approved again. The project cost of the order follows the amended total.',
       'Projects (v1.322.0): the contacts of the vessels, the vessel proposed for a project without vessel, the finance pills and the open tickets of all projects of the page are read together; what you see is unchanged. If the finance pills of a project ever differ from the Finance tab of the project, tell IT.',
