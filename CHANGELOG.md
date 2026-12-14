@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.327.4** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.328.0** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.328.0 | GAS-CP-R97-398 | 2026-12-14 | Contacts: name day and birthday wishes by e-mail from the portal, from the mailbox of the relationship owner, with templates in three languages; relationship owner and no greetings on the contact; morning reminder | `install/migrate_cp_r97_398_contact_greetings.sql` |
 | 1.327.4 | GAS-CP-R97-397 | 2026-12-14 | IT tickets: the response targets are set only by the CEO and the General Manager; the IT department sees them and is told of every change | — |
 | 1.327.3 | GAS-CP-R97-396 | 2026-12-14 | Tools on projects: date given and expected return shown in the list; the expected return date is mandatory when the warehouse sends tools and can be set or changed later; alarm the day after it passes | — |
 | 1.327.2 | GAS-CP-R97-395 | 2026-12-14 | Job descriptions: the holders are counted and listed among the active people only (active HR card, not left, portal account not switched off) | — |

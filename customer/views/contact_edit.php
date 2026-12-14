@@ -61,6 +61,13 @@ layout_head($title, 'contacts');
         <?php if (function_exists('kym_has') && kym_has()): $curBr = isset($c) && $c ? kym_brands($c) : ['golden']; ?><div class="field"><label><?= tt('kym.brands') ?></label><p class="hint" style="margin:0 0 6px;"><?= tt('kym.brands_hint') ?></p><input type="hidden" name="brands_form" value="1"><div class="chips chips--wrap"><?php foreach (KYM_SITES as $bk => $bl): ?><label><input type="checkbox" name="brands[]" value="<?= $bk ?>"<?= in_array($bk, $curBr, true) ? ' checked' : '' ?>><span><?= e($bl) ?></span></label><?php endforeach; ?></div></div><?php endif; ?>
       </div>
       <?php endif; ?>
+      <?php if (function_exists('grt_has') && grt_has()): /* R97-398 */ $grtStaff = all("SELECT id, full_name FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') ORDER BY full_name"); ?>
+      <div class="form-grid">
+        <div class="field"><label for="owner_id"><?= tt('grt.th_owner') ?></label><select id="owner_id" name="owner_id"><option value="0">—</option><?php foreach ($grtStaff as $s_): ?><option value="<?= (int)$s_['id'] ?>"<?= $c && (int)($c['owner_id'] ?? 0) === (int)$s_['id'] ? ' selected' : '' ?>><?= e($s_['full_name']) ?></option><?php endforeach; ?></select><p class="hint"><?= tt('grt.owner_hint') ?></p></div>
+        <div class="field"><label for="greet_name"><?= tt('grt.address_as') ?></label><input id="greet_name" name="greet_name" maxlength="60" value="<?= $c ? e((string)($c['greet_name'] ?? '')) : '' ?>"><p class="hint"><?= tt('grt.address_hint') ?></p></div>
+        <div class="field"><label class="chk"><input type="hidden" name="grt_form" value="1"><input type="checkbox" name="no_greet" value="1"<?= $c && !empty($c['no_greet']) ? ' checked' : '' ?>> <?= tt('grt.no_greet') ?></label><p class="hint"><?= tt('grt.no_greet_hint') ?></p></div>
+      </div>
+      <?php endif; ?>
       <div class="field"><label for="interests"><?= tt('ct.interests') ?></label><textarea id="interests" name="interests" rows="3" placeholder="<?= tt('ct.interests_ph') ?>"><?= $v('interests') ?></textarea></div>
       <?php if ($c): ?><label class="chk"><input type="checkbox" name="is_active" value="1"<?= $c['is_active'] ? ' checked' : '' ?>> <?= tt('au.active') ?></label><?php else: ?><input type="hidden" name="is_active" value="1"><?php endif; ?>
     </div>

@@ -91,11 +91,12 @@ layout_head(t('ct.title'), 'contacts');
 </div>
 
 <div class="card card--flat ct-up">
-  <h3 class="ed-h"><?= tt('ct.upcoming') ?> <span><?= tt('ct.next_30') ?></span></h3>
+  <h3 class="ed-h"><?= tt('ct.upcoming') ?> <span><?= tt('ct.next_30') ?></span><?php if (function_exists('grt_can') && grt_can()): /* R97-398 */ ?> <a class="btn btn--gold btn--sm" style="float:right;" href="<?= url('greetings') ?>">✉ <?= tt('grt.send_btn') ?></a><?php endif; ?></h3>
+  <?php $grtOn = function_exists('grt_can') && grt_can(); $grtSent = $grtOn ? grt_sent_map(array_map(fn($x) => (int)$x['contact']['id'], array_slice($up, 0, 25))) : []; ?>
   <?php if (!$up): ?><div class="empty"><?= tt('ct.none_upcoming') ?></div><?php else: foreach (array_slice($up, 0, 25) as $x): $c = $x['contact']; ?>
     <a class="attrow <?= $x['days'] <= 3 ? 'att--gold' : 'att--mute' ?>" href="<?= url('contact', ['id' => $c['id']]) ?>">
       <span class="age"><?= $x['days'] === 0 ? tt('dash.today') : e(t('ct.in_days', ['n' => $x['days']])) ?></span>
-      <span><?= $x['kind'] === 'birthday' ? '🎂' : '🎉' ?> <b><?= e($c['full_name']) ?></b> — <?= $x['kind'] === 'birthday' ? tt('ct.birthday') . ($x['age'] && function_exists('hr_personal_can') && hr_personal_can() ? ' (' . $x['age'] . ')' : '') : tt('ct.nameday') ?> · <?= e(fmt_date($x['date'])) ?><?= ($c['customer_name'] ?: $c['company']) ? '<br><span class="hint">' . e($c['customer_name'] ?: $c['company']) . '</span>' : '' ?></span>
+      <span><?= $x['kind'] === 'birthday' ? '🎂' : '🎉' ?> <b><?= e($c['full_name']) ?></b> — <?= $x['kind'] === 'birthday' ? tt('ct.birthday') . ($x['age'] && function_exists('hr_personal_can') && hr_personal_can() ? ' (' . $x['age'] . ')' : '') : tt('ct.nameday') ?> · <?= e(fmt_date($x['date'])) ?><?= ($c['customer_name'] ?: $c['company']) ? '<br><span class="hint">' . e($c['customer_name'] ?: $c['company']) . '</span>' : '' ?><?php if ($grtOn && isset($grtSent[(int)$c['id'] . ':' . $x['kind'] . ':' . substr((string)$x['date'], 0, 4)])): ?><br><span class="hint" style="color:var(--green);">✓ <?= e(t('grt.sent_short', ['n' => (string)$grtSent[(int)$c['id'] . ':' . $x['kind'] . ':' . substr((string)$x['date'], 0, 4)]['from_name']])) ?></span><?php endif; ?></span>
     </a>
   <?php endforeach; endif; ?>
 </div>

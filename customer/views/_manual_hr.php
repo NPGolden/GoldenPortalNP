@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Wishes to contacts (v1.328.0): wishes by e-mail concern external contacts only (Contacts, card Celebrations). Celebrations of colleagues stay internal as before and nothing is sent outside the company for them. A colleague named as assistant by Management may open the page Wishes to contacts even with an employee account.',
       'IT support (v1.327.4): the response targets of the IT department are set by the CEO or the General Manager; the IT department is told of every change.',
       'Tools on projects (v1.327.3): no change for HR; the warehouse now always states an expected return date for tools sent to projects.',
       'Job descriptions (v1.327.2): holders are counted among active people only (active card, leaving date not passed, account not switched off; no account still counts). A colleague who left stays linked to the job description in his record but is not counted, not listed and not changed by the tick list. Reminder: one job description per person; ticking on another replaces the previous one.',

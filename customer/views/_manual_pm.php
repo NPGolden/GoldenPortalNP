@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Wishes to contacts (v1.328.0): name day and birthday wishes to customers and other contacts are sent from Contacts, card Celebrations, by Management, Sales and the named assistants. When you are the relationship owner of a contact and an assistant sends a wish from your mailbox, you receive a notification with the contact and the subject.',
       'IT support (v1.327.4): the response targets of the IT department are set by the CEO or the General Manager.',
       'Tools on projects (v1.327.3): the list shows when the tools were given to each project and when they are expected back; a passed date is red with the days of delay, and you are notified the day after it passes and every Monday until the tools are back.',
       'Job descriptions (v1.327.2): the number of holders of a position counts active people only.',
