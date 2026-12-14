@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.326.0** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.327.0** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.327.0 | GAS-CP-R97-393 | 2026-12-14 | Remote work: the employee acknowledges a notice before HR stores the home position; a remote request is made at the latest the day before; daily reminder to Accounting of telework not yet declared in ERGANI | `install/migrate_cp_r97_393_home_ack.sql` |
 | 1.326.0 | GAS-CP-R97-392 | 2026-12-14 | Remote work: by the hour as well, list of telework for ERGANI (type ΤΗΛΕΡΓΑΣΙΑ, from – to, declared or not), limit of remote days per person and month, home position of a person for In / Out, monthly note of remote punches without position | `install/migrate_cp_r97_392_remote_hours_ergani_home.sql` |
 | 1.325.0 | GAS-CP-R97-391 | 2026-12-14 | Remote work: a type in HR leaves and presence, requested and approved like leave; shown on the planning, the HR dashboard day table and the monthly status; In / Out accepts the punches of an approved remote day from anywhere and marks them | `install/migrate_cp_r97_391_remote_work.sql` |
 | 1.324.2 | GAS-CP-R97-390 | 2026-12-14 | IT department by position: every IT colleague sees the IT tickets and is notified of new ones, without the notices of other departments; leave that needs a document can be requested without it, the document follows within 5 working days; the procurement team corrects supplier invoices and recorded payments, with the reason | — |

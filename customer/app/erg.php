@@ -269,6 +269,16 @@ function erg_tw_notify(array $r, array $p): void {
     if (!$to) return; $d = fmt_date($r['date_from']) . ($r['date_to'] !== $r['date_from'] ? ' – ' . fmt_date($r['date_to']) : '');
     foreach ($to as $id) nf_push([$id], 'erg:telework', 'erg:tw:' . (int)$r['id'], t('erg.tw_nf', ['n' => (string)($p['name_en'] ?? ''), 'd' => $d]), null, url('ergani', ['tab' => 'tw']), (int)(current_user()['id'] ?? 0) ?: null, (string)(current_user()['full_name'] ?? ''));
 }
+/** R97-393, daily job: one reminder to Accounting for the telework of the next day (up to the next working day) that is not yet marked as declared. */
+function erg_tw_daily(): string {
+    if (!erg_tw_has() || !function_exists('nf_push')) return 'erg-tw off'; $today = date('Y-m-d'); if (cp_setting('erg_tw_day', '') === $today) return 'erg-tw —'; cp_setting_set('erg_tw_day', $today);
+    $from = date('Y-m-d', strtotime('+1 day')); $to = $from; while ((int) date('N', strtotime($to)) >= 6) $to = date('Y-m-d', strtotime($to . ' +1 day'));
+    $rows = all("SELECT e.user_id, e.plan_date FROM plan_entries e LEFT JOIN erg_telework d ON d.user_id = e.user_id AND d.day = e.plan_date WHERE e.kind = 'remote' AND e.plan_date BETWEEN ? AND ? AND d.user_id IS NULL GROUP BY e.user_id, e.plan_date", [$from, $to]); if (!$rows) return 'erg-tw 0';
+    $n = count($rows); $pp = count(array_unique(array_column($rows, 'user_id'))); $to_ = [];
+    try { $to_ = array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') AND is_accounting = 1"), 'id')); } catch (Throwable $e) {}
+    foreach ($to_ as $id) nf_push([$id], 'erg:tw_due', 'erg:twd:' . $from, t('erg.tw_nf_due', ['n' => $n, 'p' => $pp, 'd' => fmt_date($from) . ($to !== $from ? ' – ' . fmt_date($to) : '')]), null, url('ergani', ['tab' => 'tw', 'from' => $from, 'to' => $to, 'st' => 'open']), null, null);
+    return 'erg-tw ' . $n;
+}
 function erg_tw_sheets(string $from, string $to, array $rows): array {
     $R = []; foreach ($rows as $x) $R[] = [$x['afm'], $x['last'], $x['first'], $x['name'], date('d/m/Y', strtotime($x['day'])), date('D', strtotime($x['day'])), 'ΤΗΛΕΡΓΑΣΙΑ', $x['from'], $x['to'], $x['part'] ? $x['hours'] : '', t($x['part'] ? 'erg.tw_part' : 'erg.tw_full'), t('erg.tw_src_' . $x['src']), $x['declared_at'] ? date('d/m/Y H:i', strtotime((string)$x['declared_at'])) : '', $x['declared_name']];
     return [['name' => 'Telework ' . $from . ' ' . $to, 'header' => ['ΑΦΜ', t('erg.tw_last'), t('erg.tw_first'), t('io.th_person'), t('th.date'), t('hr.lvm_weekday'), t('erg.tw_type'), t('th.from'), t('th.to'), t('hr.hours'), t('erg.tw_kind'), t('erg.tw_src'), t('erg.tw_declared'), t('erg.tw_by')], 'rows' => $R]];

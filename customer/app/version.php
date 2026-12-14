@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.326.0';
+const CP_VERSION = '1.327.0';
 const CP_BUILD   = '2026-12-14';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-393', 'version' => '1.327.0', 'date' => '2026-12-14', 'title' => 'Remote work: the employee acknowledges a notice before HR stores the home position; a remote request is made at the latest the day before; daily reminder to Accounting of telework not yet declared in ERGANI', 'db' => 'install/migrate_cp_r97_393_home_ack.sql', 'check' => 'r9cf'],
         ['ref' => 'GAS-CP-R97-392', 'version' => '1.326.0', 'date' => '2026-12-14', 'title' => 'Remote work: by the hour as well, list of telework for ERGANI (type ΤΗΛΕΡΓΑΣΙΑ, from – to, declared or not), limit of remote days per person and month, home position of a person for In / Out, monthly note of remote punches without position', 'db' => 'install/migrate_cp_r97_392_remote_hours_ergani_home.sql', 'check' => 'r9ce'],
         ['ref' => 'GAS-CP-R97-391', 'version' => '1.325.0', 'date' => '2026-12-14', 'title' => 'Remote work: a type in HR leaves and presence, requested and approved like leave; shown on the planning, the HR dashboard day table and the monthly status; In / Out accepts the punches of an approved remote day from anywhere and marks them', 'db' => 'install/migrate_cp_r97_391_remote_work.sql', 'check' => 'r9cd'],
         ['ref' => 'GAS-CP-R97-390', 'version' => '1.324.2', 'date' => '2026-12-14', 'title' => 'IT department by position: every IT colleague sees the IT tickets and is notified of new ones, without the notices of other departments; leave that needs a document can be requested without it, the document follows within 5 working days; the procurement team corrects supplier invoices and recorded payments, with the reason', 'db' => null, 'check' => null],
@@ -902,6 +903,7 @@ function cp_migration_state(): array {
         'r9cc' => $has("SHOW TABLES LIKE 'sec_events'"),   // R97-388
         'r9cd' => $has("SHOW COLUMNS FROM plan_entries WHERE Field = 'kind' AND Type LIKE '%remote%'"),   // R97-391
         'r9ce' => $has("SHOW TABLES LIKE 'erg_telework'"),   // R97-392
+        'r9cf' => $has("SHOW TABLES LIKE 'io_home_ack'"),   // R97-393
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

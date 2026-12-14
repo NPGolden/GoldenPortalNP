@@ -146,13 +146,39 @@ function io_remote_max(): int { return io_set('io_remote_max', 0); }   // remote
 function io_home(int $uid): ?array { static $c = []; if (!array_key_exists($uid, $c)) $c[$uid] = io_home_has() ? (one('SELECT * FROM io_home WHERE user_id = ?', [$uid]) ?: null) : null; return $c[$uid]; }
 function io_homes(): array { $o = []; if (io_home_has()) foreach (all('SELECT * FROM io_home') as $r) $o[(int)$r['user_id']] = $r; return $o; }
 function io_home_can(): bool { return is_staff() && ((function_exists('hr_can') && hr_can()) || (function_exists('mgmt_can') && mgmt_can())); }
-function io_home_set(int $entryId): void {
+function io_home_set(int $entryId): string {   // 'asked' = waits for the acknowledgement of the employee, 'set' = stored
     if (!io_home_can() || !io_home_has()) throw new RuntimeException(t('err.noaccess')); $e = one('SELECT * FROM io_entries WHERE id = ?', [$entryId]); $u = current_user();
     if (!$e || $e['lat'] === null || !in_array('remote', explode(',', (string)$e['flags']), true)) throw new RuntimeException(t('io.home_need'));
-    q('REPLACE INTO io_home (user_id, lat, lng, entry_id, set_by, set_name, set_at) VALUES (?,?,?,?,?,?,NOW())', [(int)$e['user_id'], $e['lat'], $e['lng'], $entryId, (int)$u['id'], (string)$u['full_name']]);
-    if (function_exists('hr_audit')) { try { $pp = function_exists('hr_person_of_user') ? hr_person_of_user((int)$e['user_id']) : null; if ($pp) hr_audit((int)$pp['id'], 'inout', 'home_set', '#' . $entryId, null); } catch (Throwable $x) {} }
+    $uid = (int)$e['user_id'];
+    if (io_home_ack_has()) {   /* R97-393: personal data — nothing is stored before the employee has acknowledged the notice */
+        $a = io_home_ack($uid);
+        if (!$a || !$a['ack_at']) { q('REPLACE INTO io_home_ack (user_id, entry_id, asked_by, asked_name, asked_at, ack_at) VALUES (?,?,?,?,NOW(),NULL)', [$uid, $entryId, (int)$u['id'], (string)$u['full_name']]);
+            if (function_exists('nf_push')) { try { nf_push([$uid], 'io:home_ask', 'io:home:' . $uid, t('io.home_nf_ask'), t('io.home_nf_ask_b'), url('inout', ['tab' => 'my']), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $x) {} }
+            return 'asked'; }
+    }
+    io_home_store($uid, $e, (int)$u['id'], (string)$u['full_name']);
+    if (io_home_ack_has() && function_exists('nf_push')) { try { nf_push([$uid], 'io:home_set', 'io:homeset:' . $uid . ':' . $entryId, t('io.home_nf_set'), null, url('inout', ['tab' => 'my']), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $x) {} }
+    return 'set';
 }
-function io_home_clear(int $uid): void { if (!io_home_can() || !io_home_has()) throw new RuntimeException(t('err.noaccess')); q('DELETE FROM io_home WHERE user_id = ?', [$uid]); }
+function io_home_store(int $uid, array $e, int $by, string $byName): void {
+    q('REPLACE INTO io_home (user_id, lat, lng, entry_id, set_by, set_name, set_at) VALUES (?,?,?,?,?,?,NOW())', [$uid, $e['lat'], $e['lng'], (int)$e['id'], $by, $byName]);
+    if (function_exists('hr_audit')) { try { $pp = function_exists('hr_person_of_user') ? hr_person_of_user($uid) : null; if ($pp) hr_audit((int)$pp['id'], 'inout', 'home_set', null, '#' . (int)$e['id'], $byName); } catch (Throwable $x) {} }
+}
+function io_home_ack_has(): bool { static $v = null; if ($v === null) { try { $v = (bool) one("SHOW TABLES LIKE 'io_home_ack'"); } catch (Throwable $e) { $v = false; } } return $v; }
+function io_home_ack(int $uid): ?array { return io_home_ack_has() ? (one('SELECT * FROM io_home_ack WHERE user_id = ?', [$uid]) ?: null) : null; }
+function io_home_asks(): array { $o = []; if (io_home_ack_has()) foreach (all('SELECT * FROM io_home_ack') as $r) $o[(int)$r['user_id']] = $r; return $o; }
+/** The employee acknowledges the notice: written with time and address in the HR log; the position HR had chosen is stored now and HR is told. */
+function io_home_ack_accept(int $uid, string $source = 'portal'): bool {
+    $a = io_home_ack($uid); if (!$a) throw new RuntimeException(t('err.notfound')); if ($a['ack_at']) return false; $ip = io_client_ip();
+    q('UPDATE io_home_ack SET ack_at = NOW(), ack_ip = ?, ack_source = ? WHERE user_id = ? AND ack_at IS NULL', [$ip ?: null, mb_substr($source, 0, 12), $uid]);
+    $pp = function_exists('hr_person_of_user') ? hr_person_of_user($uid) : null;
+    if ($pp && function_exists('hr_audit')) { try { hr_audit((int)$pp['id'], 'consent', t('io.home_list'), null, t('io.home_ack_logged'), ($ip !== '' ? $ip . ' · ' : '') . gmdate('Y-m-d H:i') . ' UTC'); } catch (Throwable $x) {} }
+    $e = $a['entry_id'] ? one('SELECT * FROM io_entries WHERE id = ? AND user_id = ?', [(int)$a['entry_id'], $uid]) : null;
+    if ($e && $e['lat'] !== null) io_home_store($uid, $e, (int)$a['asked_by'], (string)$a['asked_name']);
+    if ($a['asked_by'] && function_exists('nf_push')) { try { $cu = current_user(); nf_push([(int)$a['asked_by']], 'io:home_ack', 'io:homeack:' . $uid, t('io.home_nf_ack', ['n' => (string)$cu['full_name']]), null, url('inout', ['tab' => 'sites']), $uid, (string)$cu['full_name']); } catch (Throwable $x) {} }
+    return true;
+}
+function io_home_clear(int $uid): void { if (!io_home_can() || !io_home_has()) throw new RuntimeException(t('err.noaccess')); q('DELETE FROM io_home WHERE user_id = ?', [$uid]); if (io_home_ack_has()) q('DELETE FROM io_home_ack WHERE user_id = ? AND ack_at IS NULL', [$uid]); }
 /** R97-392, once a month (daily job): HR is told how many remote punches of the previous month came without a position, with the list. */
 function io_remote_monthly(): string {
     if (!io_has() || !function_exists('nf_push') || !function_exists('hr_hr_user_ids')) return 'io-remote off'; $ym = date('Y-m'); if (cp_setting('io_rm_month', '') === $ym) return 'io-remote —'; cp_setting_set('io_rm_month', $ym);
@@ -458,7 +484,7 @@ function io_api_me(int $uid): array {
     $cal = function_exists('wc_user_calendar') ? wc_user_calendar($uid) : 'GR'; $d = function_exists('wc_day') ? wc_day($cal, $today) : ['workday' => true, 'rule' => null];
     $rows = io_entries(['user' => $uid, 'from' => date('Y-m-d', strtotime('-14 days'))], 120);
     $c = io_consent($uid);
-    return ['enabled' => io_has(), 'consent' => ['accepted' => io_consent_ok($uid), 'version' => IO_CONSENT_VER, 'at' => $c ? gmdate('c', strtotime($c['accepted_at'] . ' UTC')) : null, 'title' => t('io.c_title'), 'text' => t('io.c_text'), 'accept' => t('io.c_accept')], 'state' => $st['state'], 'remote_today' => io_remote_day($uid, $today), 'since' => $st['last'] ? gmdate('c', strtotime($st['last']['at_utc'] . ' UTC')) : null,
+    return ['enabled' => io_has(), 'consent' => ['accepted' => io_consent_ok($uid), 'version' => IO_CONSENT_VER, 'at' => $c ? gmdate('c', strtotime($c['accepted_at'] . ' UTC')) : null, 'title' => t('io.c_title'), 'text' => t('io.c_text'), 'accept' => t('io.c_accept')], 'state' => $st['state'], 'remote_today' => io_remote_day($uid, $today), 'home_ack_pending' => (bool)(($ha_ = io_home_ack($uid)) && !$ha_['ack_at']), 'since' => $st['last'] ? gmdate('c', strtotime($st['last']['at_utc'] . ' UTC')) : null,
         'schedule' => ['workday' => (bool)$d['workday'], 'start' => !empty($d['rule']['start_time']) ? substr((string)$d['rule']['start_time'], 0, 5) : null, 'end' => !empty($d['rule']['end_time']) ? substr((string)$d['rule']['end_time'], 0, 5) : null, 'tolerance_min' => io_tol()],
         'sites' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name'], 'lat' => (float)$s['lat'], 'lng' => (float)$s['lng'], 'radius_m' => (int)$s['radius_m']], io_sites()),
         'overtime' => (function () use ($uid) { $b = io_ot_balance($uid); return ['accepted_min' => $b['total'], 'settled_min' => $b['settled'], 'open_min' => $b['open'], 'open_pay_min' => $b['open_pay'], 'open_toil_min' => $b['open_toil']]; })(),   // R97-319
