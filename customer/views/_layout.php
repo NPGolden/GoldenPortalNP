@@ -32,6 +32,7 @@ function nav_groups_build(): array {
     if ($staff && function_exists('drv_can') && drv_can() && !(function_exists('pr_can') && (pr_can() || (function_exists('prq_can') && prq_can())))) $g[2]['items'][] = ['drivers', t('drv.title'), '🚚'];   // a project manager without the Procurement group   // R97-182
     if ($staff && function_exists('wp_has') && wp_has()) { $g[2]['items'][] = ['myworks', t('wp.my'), '🔧']; if (wp_can_manage(0) || (function_exists('bg_can') && bg_can())) $g[2]['items'][] = ['workload', t('wp.workload'), '📊']; }
     if ($staff && function_exists('ct_has') && ct_has()) $g[3]['items'][] = ['contacts', t('nav.contacts'), '☎'];
+    if ($staff && function_exists('grt_can') && grt_has() && grt_can()) $g[3]['items'][] = ['greetings', t('grt.title'), '🎉'];   // R97-400
     if ($staff && function_exists('kpi_can') && kpi_can()) $g[2]['items'][] = ['kpis', t('kpi.title'), '🎯'];
     if ($staff && function_exists('pp_can') && pp_can()) $g[3]['items'][] = ['pipeline', t('pp.title'), '🎯'];   // R75-001
     if ($staff && function_exists('sl_can') && sl_can()) $g[3]['items'][] = ['sales', t('sl.title'), '📈'];

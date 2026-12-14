@@ -1,19 +1,20 @@
 <?php /* GAS-CP-R97-398 — Wishes to contacts: the celebrations with who sends what, the message to read and send, and the templates. */
-if (!function_exists('grt_can') || !grt_has() || !(grt_can() || grt_admin())) { http_response_code(403); echo '<div class="card"><p class="hint">' . tt(function_exists('grt_has') && !grt_has() ? 'erg.tw_need' : 'err.noaccess') . '</p></div>'; return; }
+require __DIR__ . '/_layout.php'; require_staff();
+if (!function_exists('grt_can') || !grt_has() || !(grt_can() || grt_admin())) { http_response_code(403); layout_head(t('grt.title'), 'contacts'); echo '<h1>' . tt(function_exists('grt_has') && !grt_has() ? 'erg.tw_need' : 'err.noaccess') . '</h1>'; layout_foot(); return; }
 $tab = ($_GET['tab'] ?? '') === 'tpl' && grt_admin() ? 'tpl' : 'list'; $cid = (int)($_GET['id'] ?? 0); $kind = in_array($_GET['kind'] ?? '', GRT_KINDS, true) ? (string)$_GET['kind'] : 'nameday'; $self = url('greetings');
-$me = (int)current_user()['id']; ?>
+$me = (int)current_user()['id']; layout_head(t('grt.title'), 'greetings'); ?>
 <div class="page-head"><div><div class="eyebrow"><a href="<?= url('contacts') ?>"><?= tt('nav.contacts') ?></a></div><h1>🎉 <?= tt('grt.title') ?></h1><p class="lede"><?= tt('grt.lede') ?></p></div>
   <div class="btn-row"><?php if (grt_admin()): ?><a class="btn btn--ghost" href="<?= url('greetings', $tab === 'tpl' ? [] : ['tab' => 'tpl']) ?>"><?= $tab === 'tpl' ? '‹ ' . tt('grt.title') : '⚙ ' . tt('grt.tpl_title') ?></a><?php endif; ?></div></div>
 <?php if ($tab === 'tpl'): $T = grt_templates(); $staffAll = all("SELECT id, full_name FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') ORDER BY full_name"); $as = grt_assistants(); $def = grt_default_owner(); ?>
 <form method="post" action="<?= $self ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="grt_tpl_save">
 <div class="card"><h2>👥 <?= tt('grt.who_title') ?></h2><p class="hint"><?= tt('grt.who_lede') ?></p>
   <div class="form-grid">
-    <div class="field"><label><?= tt('grt.assistants') ?></label><select name="assistants[]" multiple size="6"><?php foreach ($staffAll as $s_): ?><option value="<?= (int)$s_['id'] ?>"<?= in_array((int)$s_['id'], $as, true) ? ' selected' : '' ?>><?= e($s_['full_name']) ?></option><?php endforeach; ?></select><span class="hint"><?= tt('grt.assistants_hint') ?></span></div>
+    <div class="field"><label><?= tt('grt.assistants') ?></label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 14px;"><?php foreach ($staffAll as $s_): ?><label class="chk" style="display:flex;align-items:center;gap:8px;margin:0;font-weight:500;"><input type="checkbox" style="width:auto;margin:0;" name="assistants[]" value="<?= (int)$s_['id'] ?>"<?= in_array((int)$s_['id'], $as, true) ? ' checked' : '' ?>> <?= e($s_['full_name']) ?></label><?php endforeach; ?></div></div>
     <div class="field"><label><?= tt('grt.default_owner') ?></label><select name="default_owner"><option value="0">—</option><?php foreach ($staffAll as $s_): ?><option value="<?= (int)$s_['id'] ?>"<?= $def === (int)$s_['id'] ? ' selected' : '' ?>><?= e($s_['full_name']) ?></option><?php endforeach; ?></select><span class="hint"><?= tt('grt.default_owner_hint') ?></span></div>
   </div></div>
 <div class="card"><h2>✉ <?= tt('grt.tpl_title') ?></h2><p class="hint"><?= tt('grt.tpl_lede') ?></p>
   <?php $tn = 0; foreach (GRT_LANGS as $l => $ln): ?><h3 style="margin-top:16px;"><?= e($ln) ?></h3><div class="form-grid"><?php foreach (GRT_KINDS as $k): foreach (GRT_TONES as $tone): $tn++; ?>
-    <div class="field"><label>Template <?= $tn ?> — <?= tt('ct.' . $k) ?> · <?= tt('grt.tone_' . $tone) ?></label><input name="s[<?= $l ?>][<?= $k ?>][<?= $tone ?>]" maxlength="150" value="<?= e($T[$l][$k][$tone][0]) ?>"><textarea name="b[<?= $l ?>][<?= $k ?>][<?= $tone ?>]" rows="7" maxlength="2000" style="margin-top:6px;"><?= e($T[$l][$k][$tone][1]) ?></textarea></div>
+    <div class="field"><label>Template <?= $tn ?> — <?= tt('ct.' . $k) ?> · <?= tt('grt.tone_' . $tone) ?></label><input name="s[<?= $l ?>][<?= $k ?>][<?= $tone ?>]" maxlength="150" value="<?= e($T[$l][$k][$tone][0]) ?>"><textarea name="b[<?= $l ?>][<?= $k ?>][<?= $tone ?>]" rows="7" maxlength="2000" data-plain style="margin-top:6px;"><?= e($T[$l][$k][$tone][1]) ?></textarea></div>
   <?php endforeach; endforeach; ?></div><?php endforeach; ?>
   <div class="btn-row" style="margin-top:12px;"><button class="btn" type="submit"><?= tt('btn.save') ?></button><span class="hint"><?= tt('grt.tpl_reset') ?></span></div></div>
 </form>
@@ -36,7 +37,7 @@ $me = (int)current_user()['id']; ?>
   <form method="post" action="<?= $self ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="grt_send"><input type="hidden" name="id" value="<?= $cid ?>"><input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="lang" value="<?= e($lang) ?>"><input type="hidden" name="tone" value="<?= e($tone) ?>"><input type="hidden" name="address_as" value="<?= e($as) ?>"><?php if ($queue): ?><input type="hidden" name="queue" value="1"><?php endif; ?>
     <p style="margin:0 0 8px;"><span class="hint" style="display:inline;"><?= tt('grt.from') ?></span> <b><?= e((string)$r['from']['full_name']) ?></b> <span class="hint" style="display:inline;">&lt;<?= e((string)$r['from']['email']) ?>&gt;</span><?= $r['behalf'] ? ' ' . pill('navy', t('grt.behalf')) : '' ?> &nbsp; <span class="hint" style="display:inline;"><?= tt('grt.to') ?></span> <b><?= e((string)$c['email']) ?></b></p>
     <div class="field"><label><?= tt('em.subject') ?></label><input name="subject" maxlength="200" value="<?= e($subj) ?>" required></div>
-    <div class="field"><label><?= tt('grt.message') ?></label><textarea name="body" rows="11" maxlength="4000" required><?= e($body) ?></textarea><span class="hint"><?= tt('grt.message_hint') ?></span></div>
+    <div class="field"><label><?= tt('grt.message') ?></label><textarea name="body" rows="11" maxlength="4000" data-plain required><?= e($body) ?></textarea><span class="hint"><?= tt('grt.message_hint') ?></span></div>
     <div class="btn-row" style="margin-top:10px;"><button class="btn btn--gold" type="submit">✉ <?= tt('grt.send') ?></button><?php if ($queue): $nx = array_values(array_filter(grt_queue(), fn($x) => !((int)$x['c']['id'] === $cid && $x['kind'] === $kind))); if ($nx): ?><a class="btn btn--ghost" href="<?= url('greetings', ['id' => (int)$nx[0]['c']['id'], 'kind' => $nx[0]['kind'], 'queue' => 1]) ?>"><?= tt('grt.skip') ?> ›</a><?php endif; endif; ?><a class="btn btn--ghost" href="<?= $self ?>"><?= tt('btn.cancel') ?></a></div>
   </form>
   <?php endif; ?>
@@ -73,4 +74,4 @@ $me = (int)current_user()['id']; ?>
   <?php endif; ?>
   <p class="hint" style="margin-top:10px;"><?= tt('grt.foot') ?></p>
 </div>
-<?php endif; ?>
+<?php endif; layout_foot(); ?>

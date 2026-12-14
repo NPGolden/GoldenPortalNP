@@ -6521,3 +6521,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented contacts) — 14 checks, all passed.** One press sets the mark with who, when and why; note written; contact no longer proposed and a wish to it refused by the server; second press changes nothing; removal recorded too; unknown contact refused (9). The 50th wish of 24 hours leaves, the 51st is refused with nothing sent or recorded, the count frees up after 24 hours (3). Tick on the form records who and when; saving again keeps the first record (2). The 26 checks of release 398 run again still pass. Contact page in English and Greek without warnings.
 
 **Not tested.** A real e-mail through Microsoft 365 (as in § 676).
+
+## §678 Wishes to contacts: page inside the portal frame (GAS-CP-R97-400, v1.329.1)
+
+**Reported.** The page for sending wishes and its settings looked unlike the rest of the portal.
+
+**Cause.** `views/greetings.php` did not load `views/_layout.php` and did not call `layout_head()` / `layout_foot()`, so it was sent as bare HTML without menu and style. The bench check renders the view alone and counted warnings only; the two pictures taken of it showed the fault and were wrongly put down to the bench.
+
+**Code.** `views/greetings.php`: frame loaded and opened and closed like every page; assistants as ticks; message and template fields marked plain (no formatting buttons). `views/_layout.php`: menu line Wishes to contacts under Commercial for those who may send. No database change.
+
+**Tests.** The three screens (list, message, Templates and senders) rendered with the full frame and looked at in pictures, English and Greek, no warnings; an employee who is not an assistant gets the no-access page inside the frame; the 17 Management checks of release 398 pass.
+
+**Rule from now on.** A new page is accepted only after a picture of it inside the full frame has been looked at.
