@@ -10,7 +10,7 @@
  */
 declare(strict_types=1);
 
-const HR_KINDS = ['leave', 'sick', 'parental', 'strike', 'other'];
+const HR_KINDS = ['leave', 'sick', 'parental', 'strike', 'other', 'remote'];   // R97-391: remote work — a presence, requested like leave
 
 function hr_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'hr_leave_types'") && (bool) scalar("SHOW COLUMNS FROM plan_entries LIKE 'leave_type_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** Administrators and HR-scoped accounts manage leave types, entitlements and see the report. */

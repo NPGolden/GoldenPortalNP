@@ -201,7 +201,7 @@ layout_head($title, 'planning');
     var kind = document.getElementById('pl_kind'), sub = document.getElementById('pl_sub'), proj = document.getElementById('pl_project');
     var lt = document.getElementById('pl_ltype'), rr = document.getElementById('pl_reason_req');
     function kindUi() { var w = kind.value === 'work'; form.querySelectorAll('.pl-work').forEach(function (f) { f.style.display = w ? '' : 'none'; });
-      var abs = !w && ['leave', 'sick', 'parental', 'strike', 'other'].indexOf(kind.value) >= 0; form.querySelectorAll('.pl-abs').forEach(function (f) { f.style.display = abs ? '' : 'none'; });
+      var abs = !w && ['leave', 'sick', 'parental', 'strike', 'other', 'remote'].indexOf(kind.value) >= 0; form.querySelectorAll('.pl-abs').forEach(function (f) { f.style.display = abs ? '' : 'none'; });
       if (lt) { var first = null; Array.prototype.forEach.call(lt.options, function (o) { var ok = o.dataset.kind === kind.value; o.hidden = !ok; o.disabled = !ok; if (ok && first === null) first = o.value; }); if (first !== null && (lt.selectedIndex < 0 || lt.options[lt.selectedIndex].hidden)) lt.value = first; typeUi(); } }
     function typeUi() { if (!lt || !rr) return; var o = lt.options[lt.selectedIndex]; rr.style.display = o && o.dataset.reason === '1' ? '' : 'none'; }
     if (lt) lt.addEventListener('change', typeUi);

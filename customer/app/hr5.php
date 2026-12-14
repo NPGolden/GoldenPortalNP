@@ -153,7 +153,7 @@ function hr_lvm_report(string $ym, int $disc = 0, bool $pending = false, string 
     }
     $byUser = []; foreach ($people as $p) if ($p['user_id']) $byUser[(int)$p['user_id']] = (int)$p['id'];
     if ($byUser) { $run = null; $flush = function () use (&$run, &$E) { if ($run) $E[] = $run; $run = null; };
-        foreach (all('SELECT e.user_id, e.plan_date, e.kind, e.hours, t.code, t.name FROM plan_entries e LEFT JOIN hr_leave_types t ON t.id = e.leave_type_id WHERE e.user_id IN (' . implode(',', array_keys($byUser)) . ") AND e.kind IN ('leave','sick','parental','strike') AND e.request_id IS NULL AND e.plan_date BETWEEN ? AND ? ORDER BY e.user_id, e.plan_date", [$from, $to]) as $e) {
+        foreach (all('SELECT e.user_id, e.plan_date, e.kind, e.hours, t.code, t.name FROM plan_entries e LEFT JOIN hr_leave_types t ON t.id = e.leave_type_id WHERE e.user_id IN (' . implode(',', array_keys($byUser)) . ") AND e.kind IN ('leave','sick','parental','strike','remote') AND e.request_id IS NULL AND e.plan_date BETWEEN ? AND ? ORDER BY e.user_id, e.plan_date", [$from, $to]) as $e) {
             $pid = $byUser[(int)$e['user_id']]; if (isset($covered[$pid][$e['plan_date']])) continue; $code = (string)($e['code'] ?: t('pl.k_' . $e['kind'])); $h = (float)($e['hours'] ?? 0);
             if ($run && $run['pid'] === $pid && $run['code'] === $code && !$h && $run['unit'] === 'day' && (strtotime($e['plan_date']) - strtotime($run['to'])) <= 3 * 86400) { $run['to'] = $e['plan_date']; $run['days'] += 1; $run['dates'][] = $e['plan_date']; $run['cal'] = (int) round((strtotime($run['to']) - strtotime($run['from'])) / 86400) + 1; continue; }
             $flush(); $run = ['pid' => $pid, 'req' => 0, 'code' => $code, 'type' => (string)($e['name'] ?: t('pl.k_' . $e['kind'])), 'unit' => $h ? 'hour' : 'day', 'from' => $e['plan_date'], 'to' => $e['plan_date'], 'days' => $h ? 0.0 : 1.0, 'hours' => $h, 'status' => 'board', 'reason' => '', 'doc' => 'none', 'doc_name' => '', 'doc_due' => '', 'kind' => (string)$e['kind'], 'tf' => '', 'tt' => '', 'dates' => [$e['plan_date']], 'cal' => $h ? 0 : 1];
@@ -165,8 +165,9 @@ function hr_lvm_report(string $ym, int $disc = 0, bool $pending = false, string 
         if (!isset($P[$pid])) $P[$pid] = ['pid' => $pid, 'emp' => (string)($p['emp_code'] ?? ''), 'name_el' => (string)($p['name_el'] ?? ''), 'name' => (string)$p['name_en'], 'disc' => (string)($p['department'] ?: ($p['discipline'] ?? '')), 'by' => [], 'days' => 0.0, 'hours' => 0.0, 'n' => 0, 'yes' => 0, 'none' => 0, 'missing' => 0];
         $E[$i]['name'] = $P[$pid]['name']; $E[$i]['disc'] = $P[$pid]['disc']; $E[$i]['emp'] = (string)($p['emp_code'] ?? ''); $E[$i]['name_el'] = (string)($p['name_el'] ?? ''); $E[$i]['jur'] = function_exists('hr_jurisdiction') ? hr_jurisdiction($p) : 'GR'; $v = $x['unit'] === 'hour' ? $x['hours'] : $x['days'];
         $codes[$x['code']] = ['name' => $x['type'], 'unit' => $x['unit']]; $P[$pid]['by'][$x['code']] = ($P[$pid]['by'][$x['code']] ?? 0) + $v;
-        $P[$pid]['days'] += $x['days']; $P[$pid]['hours'] += $x['hours']; $P[$pid]['n']++; $P[$pid][$x['doc']]++;
-        $tot['n']++; $tot[$x['doc']]++; $tot['days'] += $x['days']; $tot['hours'] += $x['hours']; }
+        $rw_ = ($x['kind'] ?? '') === 'remote';   /* R97-391: remote work is listed with its own code and days, and is not added to the days of leave */
+        if (!$rw_) { $P[$pid]['days'] += $x['days']; $P[$pid]['hours'] += $x['hours']; $P[$pid][$x['doc']]++; $tot[$x['doc']]++; } $P[$pid]['n']++;
+        $tot['n']++; if ($rw_) $tot['remote'] = ($tot['remote'] ?? 0) + $x['days']; else { $tot['days'] += $x['days']; $tot['hours'] += $x['hours']; } }
     usort($E, fn($a, $b) => [$a['name'], $a['from']] <=> [$b['name'], $b['from']]); uasort($P, fn($a, $b) => strcmp($a['name'], $b['name'])); ksort($codes);
     return ['entries' => $E, 'people' => array_values($P), 'codes' => $codes, 'tot' => $tot, 'from' => $from, 'to' => $to];
 }

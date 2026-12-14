@@ -138,6 +138,7 @@ function erg_sites_save_from_post(): void {
 function erg_enqueue(array $e, bool $sendNow = true): ?int {
     try {
         if (!erg_on() || empty($e['id'])) return null;
+        if (in_array('remote', explode(',', (string)($e['flags'] ?? '')), true)) return null;   // R97-391: a day of remote work is declared in the organisation of working time, not on the digital work card
         $uid = (int)$e['user_id']; $pp = one('SELECT send FROM erg_people WHERE user_id = ?', [$uid]); if (!$pp || !(int)$pp['send']) return null;
         if (scalar('SELECT id FROM erg_events WHERE entry_id = ?', [(int)$e['id']])) return null;
         $kind = $e['kind'] === 'out' ? 1 : 0; $day = (string)$e['local_day']; $at = $day . ' ' . (string)$e['local_time'];

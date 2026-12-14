@@ -52,7 +52,7 @@ function wl_today(int $uid): array {
         $o['workday'] = (bool)$d['workday']; if (!empty($d['rule']['start_time'])) { $o['start'] = substr((string)$d['rule']['start_time'], 0, 5); $o['end'] = substr((string)$d['rule']['end_time'], 0, 5); }
         if ($o['workday'] && !$o['start']) { $o['start'] = '09:00'; $o['end'] = '17:00'; }
         $p = function_exists('hr_person_of_user') ? hr_person_of_user($uid) : null;      // approved leave, sick leave or absence of whole days: no reminders at all
-        if ($p) $o['leave'] = (bool) scalar('SELECT COUNT(*) FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.status = "approved" AND t.unit = "day" AND ? BETWEEN r.date_from AND r.date_to', [(int)$p['id'], $day]);
+        if ($p) $o['leave'] = (bool) scalar('SELECT COUNT(*) FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.status = "approved" AND t.unit = "day" AND t.kind <> "remote" AND ? BETWEEN r.date_from AND r.date_to', [(int)$p['id'], $day]);
     } catch (Throwable $e) {}
     try {
         if (function_exists('io_has') && io_has() && function_exists('io_consent') && io_consent($uid)) {

@@ -33,7 +33,7 @@ layout_head(t('hr.lvm_title'), 'hr_leaves');
 
 <div class="kpi kpi--4" style="margin-bottom:14px;">
   <span class="stat"><b><?= count(array_filter($rep['people'], fn($p) => $p['n'])) ?></b><span class="s"><?= tt('hr.lvm_k_people') ?></span></span>
-  <span class="stat gold"><b><?= e($fh($T['days']) ?: '0') ?></b><span class="s"><?= tt('hr.lvm_k_days') ?><?= $T['hours'] ? ' · ' . e($fh($T['hours'])) . ' h' : '' ?></span></span>
+  <span class="stat gold"><b><?= e($fh($T['days']) ?: '0') ?></b><span class="s"><?= tt('hr.lvm_k_days') ?><?= $T['hours'] ? ' · ' . e($fh($T['hours'])) . ' h' : '' ?><?= !empty($T['remote']) ? ' · 🏠 ' . e(t('hr.lvm_k_remote', ['n' => $fh($T['remote'])])) : '' ?></span></span>
   <span class="stat green"><b><?= (int)$T['yes'] ?></b><span class="s"><?= tt('hr.lvm_k_yes') ?></span></span>
   <span class="stat<?= $T['missing'] ? ' red' : '' ?>"><b><?= (int)$T['none'] + (int)$T['missing'] ?></b><span class="s"><?= tt('hr.lvm_k_no') ?><?= $T['missing'] ? ' · ' . e(t('hr.lvm_k_missing', ['n' => (int)$T['missing']])) : '' ?></span></span>
 </div>

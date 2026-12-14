@@ -202,6 +202,7 @@ const HR_REASONS = [
     'parental' => ['birth', 'child_care', 'child_illness', 'school', 'prenatal', 'other'],
     'strike'   => ['strike'],
     'other'    => ['personal', 'family', 'illness', 'legal', 'force_majeure', 'other'],
+    'remote'   => ['remote'],   // R97-391: one reason — not asked
 ];
 const HR_MEDICAL_REASONS = ['illness', 'accident', 'medical_appointment', 'surgery', 'hospitalisation', 'child_illness', 'prenatal'];
 const HR_DOC_WORKDAYS = 5;

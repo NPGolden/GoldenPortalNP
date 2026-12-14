@@ -11,10 +11,10 @@
  */
 declare(strict_types=1);
 
-const PL_KINDS = ['work', 'leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel', 'other'];
-const PL_TONES = ['leave' => 'l', 'sick' => 's', 'parental' => 'l', 'strike' => 's', 'office' => 'o', 'warehouse' => 'o', 'training' => 'o', 'travel' => 'o', 'other' => 'o'];
+const PL_KINDS = ['work', 'leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel', 'other', 'remote'];
+const PL_TONES = ['leave' => 'l', 'sick' => 's', 'parental' => 'l', 'strike' => 's', 'office' => 'o', 'warehouse' => 'o', 'training' => 'o', 'travel' => 'o', 'other' => 'o', 'remote' => 'o'];
 /** Status codes understood by the Excel import (upper-cased, Greek and English). */
-const PL_CODES = ['ADEIA' => 'leave', 'ΑΔΕΙΑ' => 'leave', 'LEAVE' => 'leave', 'HOLIDAY' => 'leave', 'VACATION' => 'leave', 'SICK' => 'sick', 'ΑΣΘΕΝΕΙΑ' => 'sick', 'PARENTAL' => 'parental', 'APERGIA' => 'strike', 'ΑΠΕΡΓΙΑ' => 'strike', 'STRIKE' => 'strike',
+const PL_CODES = ['REMOTE' => 'remote', 'REMOTE WORK' => 'remote', 'TELEWORK' => 'remote', 'ΤΗΛΕΡΓΑΣΙΑ' => 'remote', 'ADEIA' => 'leave', 'ΑΔΕΙΑ' => 'leave', 'LEAVE' => 'leave', 'HOLIDAY' => 'leave', 'VACATION' => 'leave', 'SICK' => 'sick', 'ΑΣΘΕΝΕΙΑ' => 'sick', 'PARENTAL' => 'parental', 'APERGIA' => 'strike', 'ΑΠΕΡΓΙΑ' => 'strike', 'STRIKE' => 'strike',
                   'OFFICE' => 'office', 'GOLDEN' => 'office', 'ΓΡΑΦΕΙΟ' => 'office', 'WAREHOUSE' => 'warehouse', 'ΑΠΟΘΗΚΗ' => 'warehouse', 'TRAINING' => 'training', 'TRAVEL' => 'travel', 'TAXIDI' => 'travel'];
 
 function pl_has(): bool {
@@ -280,7 +280,7 @@ function pl_import(string $path, bool $dry, bool $replace): array {
     $vessels = []; foreach (all('SELECT id, name FROM vessels') as $v) $vessels[pl_norm($v['name'])] = (int)$v['id'];
     if (function_exists('vm_has') && vm_has()) foreach (all('SELECT vessel_id, alias FROM vessel_aliases') as $a) $vessels[pl_norm($a['alias'])] = $vessels[pl_norm($a['alias'])] ?? (int)$a['vessel_id'];
     $projects = []; foreach (all("SELECT id, project_code, vessel_id FROM projects WHERE project_code <> ''") as $p) $projects[pl_norm($p['project_code'])] = ['id' => (int)$p['id'], 'vessel_id' => (int)$p['vessel_id'] ?: null];   // R30-008: project codes from the template
-    $codes = PL_CODES; foreach (['leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel'] as $k) $codes[mb_strtoupper(t('pl.k_' . $k))] = $k;   // the labels the template offers, in the user's language
+    $codes = PL_CODES; foreach (['leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel', 'remote'] as $k) $codes[mb_strtoupper(t('pl.k_' . $k))] = $k;   // the labels the template offers, in the user's language
     $cars = []; foreach (pl_cars(false) as $c) { $cars[pl_norm($c['name'])] = (int)$c['id']; if ($c['plate']) $cars[pl_norm($c['plate'])] = (int)$c['id']; $cars[pl_norm($c['name'] . ' ' . $c['plate'])] = (int)$c['id']; }
     $projOf = function (int $vid): ?array { static $c = []; if (!isset($c[$vid])) $c[$vid] = one("SELECT id FROM projects WHERE vessel_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1", [$vid]) ?: one('SELECT id FROM projects WHERE vessel_id = ? ORDER BY updated_at DESC LIMIT 1', [$vid]); return $c[$vid]; };
     $me = current_user();
@@ -364,7 +364,7 @@ function pl_export(int $year): void {
     }
     $w = [4, 26, 16]; foreach ($dates as $x) $w[] = 11; array_push($w, 9, 7, 6, 30);
     // R30-008: the Lists sheet carries today's choices — statuses, active vessels, active project codes, cars — and every day cell gets the drop-down
-    $choices = []; foreach (['leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel'] as $k) $choices[] = mb_strtoupper(t('pl.k_' . $k));
+    $choices = []; foreach (['leave', 'sick', 'parental', 'strike', 'office', 'warehouse', 'training', 'travel', 'remote'] as $k) $choices[] = mb_strtoupper(t('pl.k_' . $k));
     foreach (all("SELECT DISTINCT v.name FROM vessels v WHERE v.is_active = 1 AND v.merged_into IS NULL AND EXISTS (SELECT 1 FROM projects p WHERE p.vessel_id = v.id AND p.status = 'active') ORDER BY v.name") as $v) $choices[] = $v['name'];
     foreach (all("SELECT project_code, name FROM projects WHERE status = 'active' AND project_code <> '' ORDER BY project_code") as $p) $choices[] = $p['project_code'];
     $cars = array_map(fn($c) => trim($c['name'] . ($c['plate'] ? ' (' . $c['plate'] . ')' : '')), pl_cars());

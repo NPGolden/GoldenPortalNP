@@ -7,7 +7,7 @@
  *  The portal itself registers In / Out only from the network addresses of a site. Statistics: HR, CEO, General Manager. */
 declare(strict_types=1);
 
-const IO_FLAGS = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double', 'offday'];
+const IO_FLAGS = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double', 'offday', 'remote'];   // remote (R97-391): the day is approved remote work — a mark, never an exception
 const IO_EXC   = ['outside', 'late', 'early', 'weakgps', 'nogps', 'noin', 'double'];   // flags that make a punch wait for a decision (offday is overtime, decided there)
 
 function io_has(): bool { static $v = null; if ($v === null) { try { $v = (bool) one("SHOW TABLES LIKE 'io_entries'"); } catch (Throwable $e) { $v = false; } } return $v; }
@@ -98,8 +98,9 @@ function io_punch(int $uid, array $in): array {
     $lng = isset($in['lng']) && is_numeric($in['lng']) && abs((float)$in['lng']) <= 180 ? round((float)$in['lng'], 6) : null;
     if ($lat === null || $lng === null) { $lat = $lng = null; }
     $acc = isset($in['acc']) && is_numeric($in['acc']) ? max(0, min(100000, (int) round((float)$in['acc']))) : null;
-    $flags = []; $siteId = null; $dist = null;
-    if ($lat === null) $flags[] = 'nogps';
+    $flags = []; $siteId = null; $dist = null; $remote = io_remote_day($uid, $day);
+    if ($remote) { $flags[] = 'remote'; if ($lat !== null) { $n = io_nearest($lat, $lng); if ($n && $n['dist'] <= (int)$n['site']['radius_m'] + min((int)($acc ?? 0), 100)) { $siteId = (int)$n['site']['id']; $dist = $n['dist']; } } }   /* R97-391: approved remote work — the place is not checked against the sites; the working time is */
+    elseif ($lat === null) $flags[] = 'nogps';
     else { $n = io_nearest($lat, $lng); if ($n) { $siteId = (int)$n['site']['id']; $dist = $n['dist']; if ($dist > (int)$n['site']['radius_m'] + min((int)($acc ?? 0), 100)) $flags[] = 'outside'; }
            if ($acc !== null && $acc > io_weak()) $flags[] = 'weakgps'; }
     // working time of the person (work calendar)
@@ -122,10 +123,18 @@ function io_punch(int $uid, array $in): array {
     if ($row && function_exists('erg_enqueue')) erg_enqueue($row);   // R97-379: digital work card of ERGANI — only when sending is switched on; never stops a punch
     return $row;
 }
+/** R97-391: today in the time of the portal. */
+function io_today(): string { return (new DateTime('now', new DateTimeZone(tz_app())))->format('Y-m-d'); }
+/** R97-391: is the day approved remote work of the person? Read from the planning (an approved request of a type of kind «remote», or an entry of the planner). */
+function io_remote_day(int $uid, string $day): bool {
+    static $c = []; $k = $uid . ':' . $day; if (isset($c[$k])) return $c[$k];
+    try { return $c[$k] = (bool) scalar("SELECT 1 FROM plan_entries WHERE user_id = ? AND plan_date = ? AND kind = 'remote' LIMIT 1", [$uid, $day]); } catch (Throwable $e) { return $c[$k] = false; }
+}
+function io_remote_ids(string $day): array { try { return array_fill_keys(array_map('intval', array_column(all("SELECT DISTINCT user_id FROM plan_entries WHERE plan_date = ? AND kind = 'remote'", [$day]), 'user_id')), true); } catch (Throwable $e) { return []; } }
 /** In / Out from the portal: only from a network address registered on a site; the position is the site's. */
 function io_punch_portal(string $kind): array {
     $u = require_staff(); $ip = io_client_ip(); $s = io_site_of_ip($ip);
-    if (!$s) throw new RuntimeException(t('io.ip_refused'));
+    if (!$s) { if (!io_remote_day((int)$u['id'], io_today())) throw new RuntimeException(t('io.ip_refused')); return io_punch((int)$u['id'], ['kind' => $kind, 'source' => 'portal', 'ip' => $ip]); }   /* R97-391: on a day of approved remote work the portal accepts In / Out from any network */
     return io_punch((int)$u['id'], ['kind' => $kind, 'lat' => $s['lat'], 'lng' => $s['lng'], 'acc' => 0, 'source' => 'portal', 'ip' => $ip]);
 }
 function io_decide(int $id, string $status, string $note): void {
@@ -307,9 +316,9 @@ function io_absent_ids(string $day): array {
 /** Today's board: every member of staff with the first In, the last Out and the state (in · out · absent by the planning · none). */
 function io_board(string $day): array {
     $by = []; foreach (all("SELECT e.*, s.name AS site_name FROM io_entries e LEFT JOIN io_sites s ON s.id = e.site_id WHERE e.local_day = ? AND e.status <> 'rejected' ORDER BY e.at_utc, e.id", [$day]) as $r) $by[(int)$r['user_id']][] = $r;
-    $abs = io_absent_ids($day);
+    $abs = io_absent_ids($day); $rem = io_remote_ids($day);
     $out = []; foreach (io_staff() as $uid => $name) { $rows = $by[$uid] ?? []; $in = null; $o = null; foreach ($rows as $r) { if ($r['kind'] === 'in' && !$in) $in = $r; if ($r['kind'] === 'out') $o = $r; }
-        $lastK = $rows ? $rows[count($rows) - 1]['kind'] : null; $out[] = ['uid' => $uid, 'name' => $name, 'in' => $in, 'out' => $lastK === 'out' ? $o : null, 'state' => $lastK === 'in' ? 'in' : ($rows ? 'out' : (isset($abs[$uid]) ? 'absent' : 'none')), 'n' => count($rows)]; }
+        $lastK = $rows ? $rows[count($rows) - 1]['kind'] : null; $out[] = ['uid' => $uid, 'name' => $name, 'in' => $in, 'out' => $lastK === 'out' ? $o : null, 'state' => $lastK === 'in' ? 'in' : ($rows ? 'out' : (isset($abs[$uid]) ? 'absent' : 'none')), 'n' => count($rows), 'remote' => isset($rem[$uid])]; }
     return $out;
 }
 /** The In / Out figures of one person for a period (shared by the statistics and the yearly evaluation). $days: [day => punches]. */
@@ -333,7 +342,7 @@ function io_ev_ok(): int { return max(50, min(100, io_set('io_ev_ok', 90))); }  
 /** Working days of $uid between two dates that are covered by an approved day-type HR request (leave, sick, absence …) and have no In / Out — they are not expected days. */
 function io_excused_days(int $uid, int $pid, string $from, string $to, array $days): int {
     if ($pid <= 0 || !function_exists('hr2_has') || !hr2_has()) return 0; $cal = function_exists('wc_user_calendar') ? wc_user_calendar($uid) : 'GR'; $seen = [];
-    try { $rq = all('SELECT r.date_from, r.date_to FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.status = "approved" AND t.unit = "day" AND r.date_to >= ? AND r.date_from <= ?', [$pid, $from, $to]); } catch (Throwable $e) { return 0; }
+    try { $rq = all('SELECT r.date_from, r.date_to FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.person_id = ? AND r.status = "approved" AND t.unit = "day" AND t.kind <> "remote" AND r.date_to >= ? AND r.date_from <= ?', [$pid, $from, $to]); } catch (Throwable $e) { return 0; }
     foreach ($rq as $r) for ($t = strtotime(max((string)$r['date_from'], $from)); $t <= strtotime(min((string)$r['date_to'], $to)); $t += 86400) { $d = date('Y-m-d', $t); if (isset($seen[$d]) || isset($days[$d])) continue;
         if (function_exists('wc_day') ? wc_day($cal, $d)['workday'] : (date('N', $t) < 6)) $seen[$d] = 1; }
     return count($seen);
@@ -417,7 +426,7 @@ function io_api_me(int $uid): array {
     $cal = function_exists('wc_user_calendar') ? wc_user_calendar($uid) : 'GR'; $d = function_exists('wc_day') ? wc_day($cal, $today) : ['workday' => true, 'rule' => null];
     $rows = io_entries(['user' => $uid, 'from' => date('Y-m-d', strtotime('-14 days'))], 120);
     $c = io_consent($uid);
-    return ['enabled' => io_has(), 'consent' => ['accepted' => io_consent_ok($uid), 'version' => IO_CONSENT_VER, 'at' => $c ? gmdate('c', strtotime($c['accepted_at'] . ' UTC')) : null, 'title' => t('io.c_title'), 'text' => t('io.c_text'), 'accept' => t('io.c_accept')], 'state' => $st['state'], 'since' => $st['last'] ? gmdate('c', strtotime($st['last']['at_utc'] . ' UTC')) : null,
+    return ['enabled' => io_has(), 'consent' => ['accepted' => io_consent_ok($uid), 'version' => IO_CONSENT_VER, 'at' => $c ? gmdate('c', strtotime($c['accepted_at'] . ' UTC')) : null, 'title' => t('io.c_title'), 'text' => t('io.c_text'), 'accept' => t('io.c_accept')], 'state' => $st['state'], 'remote_today' => io_remote_day($uid, $today), 'since' => $st['last'] ? gmdate('c', strtotime($st['last']['at_utc'] . ' UTC')) : null,
         'schedule' => ['workday' => (bool)$d['workday'], 'start' => !empty($d['rule']['start_time']) ? substr((string)$d['rule']['start_time'], 0, 5) : null, 'end' => !empty($d['rule']['end_time']) ? substr((string)$d['rule']['end_time'], 0, 5) : null, 'tolerance_min' => io_tol()],
         'sites' => array_map(fn($s) => ['id' => (int)$s['id'], 'name' => $s['name'], 'lat' => (float)$s['lat'], 'lng' => (float)$s['lng'], 'radius_m' => (int)$s['radius_m']], io_sites()),
         'overtime' => (function () use ($uid) { $b = io_ot_balance($uid); return ['accepted_min' => $b['total'], 'settled_min' => $b['settled'], 'open_min' => $b['open'], 'open_pay_min' => $b['open_pay'], 'open_toil_min' => $b['open_toil']]; })(),   // R97-319
