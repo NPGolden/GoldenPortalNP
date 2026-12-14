@@ -11,8 +11,17 @@
 
 function itk_has(): bool { static $h = null; if ($h === null) { try { $h = function_exists('tk_has') && tk_has() && (bool) scalar("SHOW COLUMNS FROM tickets LIKE 'dept'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function itk_me(): int { return (int)(current_user()['id'] ?? 0); }
-/** Active accounts of the IT department: staff role with scope "it". */
-function itk_team_ids(): array { static $c = null; if ($c === null) { try { $c = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role = 'staff' AND r.scope = 'it'"), 'id')); } catch (Throwable $e) { $c = []; } } return $c; }
+/** R97-390 — the people of the IT department: a staff role with scope "it", or an IT position — a staff role or a discipline ticked in Settings › Procurement for the
+ *  purchases of the IT department (by name, e.g. the discipline «IT», until that list is saved). A colleague of IT who keeps a general role is found by his discipline. */
+function it_dept_ids(): array {
+    static $c = null; if ($c !== null) return $c; $c = [];
+    try { $c = array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role = 'staff' AND r.scope = 'it'"), 'id')); } catch (Throwable $e) {}
+    try { if (function_exists('it_buy_positions')) { $A = it_buy_positions(); $w = []; if ($A['roles']) $w[] = 'staff_role_id IN (' . implode(',', array_map('intval', $A['roles'])) . ')'; if ($A['disc']) $w[] = 'discipline_id IN (' . implode(',', array_map('intval', $A['disc'])) . ')';
+            if ($w) $c = array_merge($c, array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role = 'staff' AND (" . implode(' OR ', $w) . ')'), 'id'))); } } catch (Throwable $e) {}
+    return $c = array_values(array_unique($c));
+}
+/** Active accounts that work on the IT tickets: the people of the IT department. */
+function itk_team_ids(): array { return it_dept_ids(); }
 function itk_team(): array { $ids = itk_team_ids(); return $ids ? all('SELECT id, full_name FROM customer_users WHERE id IN (' . implode(',', $ids) . ') ORDER BY full_name') : []; }
 /** May work on IT tickets: the IT department and the administrators. */
 function itk_agent(): bool { return is_staff() && (is_cp_admin() || in_array(itk_me(), itk_team_ids(), true)); }

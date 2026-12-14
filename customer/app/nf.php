@@ -227,6 +227,19 @@ function nf_own_doc(int $uid, string $refKey): bool {
         return (bool) scalar('SELECT COUNT(*) FROM production_orders WHERE id = ? AND (created_by = ? OR manager_user_id = ?)', [$id, $uid, $uid]);
     } catch (Throwable $e) { return true; }   // when it cannot be read, the notice is delivered
 }
+/** R97-390 — a person of the IT department who keeps a general staff role. Of the notices sent to several people he receives those of his own pages and of IT;
+ *  a requisition or a purchase order only when it is his own or belongs to a sub-project open for IT purchases. Administrators and the management are not limited;
+ *  a notice addressed to him alone always arrives. (An account whose role has the scope "it" is already limited by nf_may_open.) */
+function nf_it_member(int $uid): bool { static $c = []; if (!isset($c[$uid])) $c[$uid] = function_exists('it_dept_ids') && in_array($uid, it_dept_ids(), true) && !nf_user_mods($uid)['all']; return $c[$uid]; }
+function nf_it_ok(int $uid, string $url): bool {
+    $page = nf_page_of($url); if ($page === '' || $page === 'dashboard' || in_array($page, EMP_PAGES, true) || in_array($page, IT_PAGES, true)) return true;
+    $id = preg_match('/[?&]id=(\d+)/', $url, $m) ? (int)$m[1] : 0; if (!$id) return false;
+    try {
+        if ($page === 'requisition') return (bool) scalar('SELECT 1 FROM pr_requests r LEFT JOIN subprojects s ON s.id = r.subproject_id WHERE r.id = ? AND (r.requester_id = ? OR s.it_purchase = 1)', [$id, $uid]);
+        if ($page === 'purchase_order') return (bool) scalar('SELECT 1 FROM po_orders o LEFT JOIN subprojects s ON s.id = o.subproject_id WHERE o.id = ? AND (o.created_by = ? OR s.it_purchase = 1)', [$id, $uid]);
+    } catch (Throwable $e) {}
+    return false;
+}
 /** May this notice, sent to several people, reach this account? */
 function nf_module_ok(int $uid, string $kind, string $refKey = ''): bool {
     $need = NF_NEED[$kind] ?? NF_NEED[explode(':', $kind, 2)[0]] ?? null; if ($need === null) return true;
@@ -263,6 +276,7 @@ function nf_push(array $userIds, string $kind, string $refKey, string $title, ?s
         if (!$uid || ($actorId && $uid === (int)$actorId)) continue;
         if (!nf_may_open($uid, $kind, $url)) continue;   // R97-328
         if ($many && !nf_module_ok($uid, $kind, $refKey)) continue;   // R97-354
+        if ($many && nf_it_member($uid) && !nf_it_ok($uid, $url)) continue;   // R97-390: the IT department is not told the news of other departments
         $ex = one('SELECT id, created_at, title, body FROM notifications WHERE user_id = ? AND read_at IS NULL AND ref_key = ? LIMIT 1', [$uid, $refKey]);
         if ($ex && !$actorId && $atNow && (string)$ex['title'] === $title && (string)($ex['body'] ?? '') === (string)($body ?? '')) continue;   // R97-294: a reminder of the portal itself, repeated word for word while the first is still unread, is not news — no new date, no second push to the phone
         if ($ex) { if (strtotime((string)$ex['created_at']) <= strtotime($at)) q('UPDATE notifications SET grp = ?, kind = ?, title = ?, body = ?, url = ?, actor_id = ?, actor_name = ?, created_at = ? WHERE id = ?', [$grp, $kind, $title, $body, $url, $actorId ?: null, $actorName, $at, $ex['id']]); }   // the newest event wins, whichever source is swept first

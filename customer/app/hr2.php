@@ -211,6 +211,19 @@ function hr_reason_medical(array $t, ?string $code): bool { return (string)($t['
 function hr_req_has_reasons(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM hr_requests LIKE 'reason_code'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** The last day to hand in the certificate: HR_DOC_WORKDAYS working days after the first day of absence. */
 function hr_doc_due(array $p, string $from): string { $d = $from; $n = 0; for ($i = 0; $i < 40 && $n < HR_DOC_WORKDAYS; $i++) { $d = date('Y-m-d', strtotime($d . ' +1 day')); if (hr_working_days($p, $d, $d) > 0) $n++; } return $d; }
+/** R97-390: the day by which the supporting document is expected — medical reason: 5 working days after the first day of absence; any other type that needs a document: 5 working days after the request. HR registering for a colleague sets no due date. */
+function hr_doc_due_for(array $p, array $t, ?string $code, string $from, bool $byHr = false): ?string {
+    if (!hr_req_has_reasons()) return null;
+    if (hr_reason_medical($t, $code)) return hr_doc_due($p, $from);
+    if (empty($t['needs_doc']) || $byHr) return null;
+    return hr_doc_due($p, date('Y-m-d'));
+}
+/** R97-390: the sentence shown after a request filed without the document its type needs ("" when nothing is due). */
+function hr_doc_later_note(int $id): string {
+    if (!hr_req_has_reasons()) return '';
+    $r = one('SELECT r.doc_path, r.doc_due, t.name, t.needs_doc FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.id = ?', [$id]);
+    return $r && !$r['doc_path'] && $r['doc_due'] && !empty($r['needs_doc']) ? t('hr.doc_later', ['t' => $r['name'], 'd' => fmt_date($r['doc_due'])]) : '';
+}
 /** Validate the reason selection (+ text) from a POST for a type; returns [code, text]. */
 function hr_reason_from_post(array $t, bool $required = true): array {
     $code = trim((string)($_POST['reason_code'] ?? '')); $text = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 300) ?: null;
@@ -230,7 +243,7 @@ function hr_request_reason_set(int $id, string $code, ?string $text, bool $bySel
     if (!in_array($code, hr_reasons_for($t), true)) throw new RuntimeException(t('hr.need_reason_code'));
     $text = mb_substr(trim((string)$text), 0, 300) ?: null; if ($code === 'other' && $text === null) throw new RuntimeException(t('hr.need_reason', ['t' => $r['name']]));
     if ($code === (string)$r['reason_code'] && $text === $r['reason']) return;
-    $due = $r['doc_path'] ? null : (hr_reason_medical($t, $code) ? ($r['doc_due'] ?: hr_doc_due(hr_person((int)$r['person_id']) ?: [], (string)$r['date_from'])) : null);
+    $due = $r['doc_path'] ? null : (hr_reason_medical($t, $code) ? ($r['doc_due'] ?: hr_doc_due(hr_person((int)$r['person_id']) ?: [], (string)$r['date_from'])) : (!empty(hr_type((int)$r['type_id'])['needs_doc']) ? $r['doc_due'] : null));   /* R97-390: the due date of a type that needs a document stays */
     q('UPDATE hr_requests SET reason_code = ?, reason = ?, reason_by = ?, reason_at = NOW(), doc_due = ? WHERE id = ?', [$code, $text, (int)$u['id'], $due, $id]);
 }
 /** The employee (or HR) hands in the certificate later. */
@@ -259,7 +272,9 @@ function hr_doc_daily(): string {
     foreach (hr_doc_due_rows() as $r) {
         $left = (int)$r['days_left']; $title = $r['name_en'] . ' · ' . $r['code'] . ' ' . fmt_date($r['date_from']);
         if ($left <= 1 && $left >= 0 && (int)$r['doc_reminded'] < 1 && $r['user_id']) { nf_push([(int)$r['user_id']], 'hrq:doc_due', 'hrq:doc:' . $r['id'], t('hr.nf_doc_due', ['d' => fmt_date($r['doc_due'])]) . ' — ' . $title, null, url('my_leave'), null, null); q('UPDATE hr_requests SET doc_reminded = 1 WHERE id = ?', [(int)$r['id']]); $n++; }
-        elseif ($left < 0 && (int)$r['doc_reminded'] < 2) { $to = hr_hr_user_ids(); if ($r['user_id']) $to[] = (int)$r['user_id']; nf_push(array_values(array_unique(array_filter($to))), 'hrq:doc_late', 'hrq:doc:' . $r['id'], t('hr.nf_doc_late', ['d' => fmt_date($r['doc_due'])]) . ' — ' . $title, null, url('hr_requests'), null, null); q('UPDATE hr_requests SET doc_reminded = 2 WHERE id = ?', [(int)$r['id']]); $n++; }
+        elseif ($left < 0 && (int)$r['doc_reminded'] < 2) { $to = array_values(array_diff(array_unique(array_filter(array_map('intval', hr_hr_user_ids()))), [(int)$r['user_id']])); $lt_ = t('hr.nf_doc_late', ['d' => fmt_date($r['doc_due'])]) . ' — ' . $title;
+            if ($to) nf_push($to, 'hrq:doc_late', 'hrq:doc:' . $r['id'], $lt_, null, url('hr_requests'), null, null);
+            if ($r['user_id']) nf_push([(int)$r['user_id']], 'hrq:doc_late', 'hrq:doc:' . $r['id'], $lt_, null, url('my_leave'), null, null);   /* R97-390: the employee gets his own notice, opening My leave (the HR page is not his to open) */ q('UPDATE hr_requests SET doc_reminded = 2 WHERE id = ?', [(int)$r['id']]); $n++; }
     }
     return 'hr-doc ' . $n;
 }
@@ -286,8 +301,8 @@ function hr_request_create_from_post(?array $forPerson = null): int {
     if (scalar("SELECT COUNT(*) FROM hr_requests WHERE person_id = ? AND status IN ('pending_pd','pending_mgr','pending_hr','approved') AND date_from <= ? AND date_to >= ? AND type_id = ?", [(int)$p['id'], $to, $from, (int)$t['id']])) throw new RuntimeException(t('hr.overlap'));
     // document
     $doc = hr_store_doc($_FILES['doc'] ?? null); $medical = hr_req_has_reasons() && hr_reason_medical($t, $rcode);
-    if ($t['needs_doc'] && !$doc && !hr_can() && !$medical) throw new RuntimeException(t('hr.need_doc', ['t' => $t['name']]));   // R77-007: a medical certificate may follow within 5 working days
-    $docDue = $medical && !$doc ? hr_doc_due($p, $from) : null;
+    if ($t['needs_doc'] && !$doc && !hr_can() && !$medical && !hr_req_has_reasons()) throw new RuntimeException(t('hr.need_doc', ['t' => $t['name']]));   // R77-007: a medical certificate may follow within 5 working days
+    $docDue = $doc ? null : hr_doc_due_for($p, $t, $rcode, $from, (bool)$forPerson);   /* R97-390: every type that needs a document may be requested without it — the document follows within 5 working days */
     [$status, $mgr] = hr_req_route($p, $t);   /* R97-337: Project Director, then the manager, then HR */
     $auto = !empty($t['no_approval']); if ($auto) { $status = 'approved'; $mgr = hr_manager_of($p) ?: null; }   // R97-235: a type registered without approval (strike) — final at once; the manager is kept only to be informed
     $byHr = $forPerson && hr_can() && (int)($p['user_id'] ?? 0) !== (int)$u['id'];   // R97-245: what HR enters for an employee (illness, strike … not entered by the person) is final at once and the employee is told
@@ -420,7 +435,7 @@ function hr_request_correct_from_post(int $id): string {
     }
     q('UPDATE hr_requests SET type_id = ?, date_from = ?, date_to = ?, time_from = ?, time_to = ?, hours = ?, days = ?, reason = ?, status = ?, manager_user_id = ? WHERE id = ?', [(int)$t['id'], $from, $to, $tf, $tt, $hours, $days, $reason, $status, $mgr, $id]);
     if ($reset) q('UPDATE hr_requests SET manager_at = NULL, manager_note = NULL, hr_user_id = NULL, hr_at = NULL, hr_note = NULL WHERE id = ?', [$id]);
-    if (hr_req_has_reasons()) { $med = hr_reason_medical($t, $rcode); q('UPDATE hr_requests SET reason_code = ?, doc_due = ? WHERE id = ?', [$rcode, $med && empty($r['doc_path']) ? hr_doc_due($p, $from) : null, $id]); }
+    if (hr_req_has_reasons()) { $med = hr_reason_medical($t, $rcode); q('UPDATE hr_requests SET reason_code = ?, doc_due = ? WHERE id = ?', [$rcode, !empty($r['doc_path']) ? null : ($med ? hr_doc_due($p, $from) : (!empty($t['needs_doc']) ? ((int)$t['id'] === (int)$r['type_id'] && !empty($r['doc_due']) ? $r['doc_due'] : (hr_can() && (int)$r['user_id'] !== (int)$u['id'] ? null : hr_doc_due($p, date('Y-m-d')))) : null)), $id]); }
     $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 200) ?: null;
     if (hr_corr_has()) q('UPDATE hr_requests SET corrected_at = NOW(), corrected_by = ?, corrected_was = ? WHERE id = ?', [(int)$u['id'], mb_substr($was . ($note ? ' — ' . $note : ''), 0, 300), $id]);
     if ($status === 'approved') hr_request_to_board($id); else q('DELETE FROM plan_entries WHERE request_id = ?', [$id]);

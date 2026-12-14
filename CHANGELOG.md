@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.324.1** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.324.2** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.324.2 | GAS-CP-R97-390 | 2026-12-14 | IT department by position: every IT colleague sees the IT tickets and is notified of new ones, without the notices of other departments; leave that needs a document can be requested without it, the document follows within 5 working days; the procurement team corrects supplier invoices and recorded payments, with the reason | — |
 | 1.324.1 | GAS-CP-R97-389 | 2026-12-14 | Inventory: page PPE and working clothes next to Company Tools, with charging to a person; a new tool takes the next ET number by itself; carrier of a delivery note chosen from the vehicles of the company | — |
 | 1.324.0 | GAS-CP-R97-388 | 2026-12-14 | System health: cyber-attack monitoring — signals from the sign-in history and from hostile requests (attack patterns, unknown pages, failed request tokens, no access), page Cyber attacks with period and filters, line in Diagnostics and in the daily report, warning by bell, push notification and e-mail to chosen recipients | `install/migrate_cp_r97_388_sec_events.sql` |
 | 1.323.0 | GAS-CP-R97-387 | 2026-12-14 | Purchase orders: supplier found by VAT number and retired records refused, «New similar», orders for services, unit of the inventory item on every line, amendment of an order that was sent with revisions R[n] — the approver of the payment is informed, and after approval the reason is mandatory and a second approval is asked | `install/migrate_cp_r97_387_po_amend_service_copy.sql` |

@@ -418,7 +418,61 @@ function si_pay_from_post(): int {
     if ($done && function_exists('nf_push')) { try { $to = array_values(array_unique(array_filter([(int)$i['created_by']]))); if ($to) nf_push($to, 'work:si_paid', 'si:' . $iid . ':paid', t('si.nf_paid', ['n' => $i['inv_no']]), $i['supplier'] . ' · ' . si_money((float)$i['gross'], $i['currency']), url('payable', ['id' => $iid]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {} }
     cache_bump_later('eng'); return $pid;
 }
-function si_payment_delete(int $iid, int $pid): void { require_si_pay(); $p = one('SELECT * FROM si_payments WHERE id = ? AND invoice_id = ?', [$pid, $iid]); if (!$p) throw new RuntimeException(t('err.notfound')); $i = si_load($iid); q('DELETE FROM si_payments WHERE id = ?', [$pid]); $paid = max(0.0, (float)$i['paid'] - (float)$p['amount']); q('UPDATE si_invoices SET paid = ?, status = IF(status = ?, ?, status) WHERE id = ?', [round($paid, 2), 'paid', $p['request_id'] ? 'approved' : 'checked', $iid]); if ($p['request_id']) q("UPDATE si_requests SET status = 'approved' WHERE id = ? AND status = 'paid'", [(int)$p['request_id']]); si_event($iid, $p['request_id'] ? (int)$p['request_id'] : null, 'unpay', si_money((float)$p['amount'], $p['currency'])); cache_bump_later('eng'); }
+function si_payment_delete(int $iid, int $pid, string $why = ''): void { require_staff(); if (!si_pay_fix_can()) throw new RuntimeException(t('err.noaccess')); $why = mb_substr(trim($why), 0, 200); if (!si_pay_can() && $why === '') throw new RuntimeException(t('si.fix_need'));   /* R97-390: also the procurement team — with the reason, and Accounting is told */
+    $p = one('SELECT * FROM si_payments WHERE id = ? AND invoice_id = ?', [$pid, $iid]); if (!$p) throw new RuntimeException(t('err.notfound')); $i = si_load($iid); q('DELETE FROM si_payments WHERE id = ?', [$pid]); $paid = max(0.0, (float)$i['paid'] - (float)$p['amount']); q('UPDATE si_invoices SET paid = ?, status = IF(status = ?, ?, status) WHERE id = ?', [round($paid, 2), 'paid', $p['request_id'] ? 'approved' : 'checked', $iid]); if ($p['request_id']) q("UPDATE si_requests SET status = 'approved' WHERE id = ? AND status = 'paid'", [(int)$p['request_id']]); si_event($iid, $p['request_id'] ? (int)$p['request_id'] : null, 'unpay', si_money((float)$p['amount'], $p['currency']) . ($why !== '' ? ' — ' . $why : '')); si_fix_notify($i, 'si.nf_unpay', si_money((float)$p['amount'], $p['currency']) . ' · ' . fmt_date($p['pay_date']) . ($why !== '' ? ' — ' . $why : '')); cache_bump_later('eng'); }
+
+/* ------------------------------------------------------------------ R97-390: corrections after the check — also by the procurement team */
+const SI_FIX_STATES = ['checked', 'requested', 'approved', 'paid'];
+/** May correct a recorded payment: Management, Accounting and the procurement team. Recording a new payment stays with Management / Accounting. */
+function si_pay_fix_can(): bool { static $v = null; if ($v === null) $v = si_pay_can() || (is_staff() && si_has() && function_exists('pr_admin') && pr_admin()); return $v; }
+/** Accounting is told of a correction made by somebody outside Accounting / Management. */
+function si_fix_notify(array $i, string $key, string $what): void {
+    if (si_pay_can() || !function_exists('nf_push')) return; $u = current_user();
+    try { $to = si_accounting_ids(); if ($to) nf_push($to, 'work:si_fix', 'si:' . (int)$i['id'] . ':fix', t($key, ['n' => $i['inv_no']]), $i['supplier'] . ' · ' . $what, url('payable', ['id' => (int)$i['id']]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {}
+}
+/** Number, dates and note of an invoice that is no longer a draft (checked … paid). Amounts and lines are not touched. The reason is mandatory and written in the history with old → new. */
+function si_fix_from_post(): int {
+    require_si(); $iid = (int)($_POST['id'] ?? 0); $i = si_load($iid); if (!$i || !in_array($i['status'], SI_FIX_STATES, true)) throw new RuntimeException(t('err.noaccess'));
+    $why = mb_substr(trim((string)($_POST['fix_reason'] ?? '')), 0, 200); if ($why === '') throw new RuntimeException(t('si.fix_need'));
+    $d = fn(string $k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) && checkdate((int)substr($_POST[$k], 5, 2), (int)substr($_POST[$k], 8, 2), (int)substr($_POST[$k], 0, 4)) ? (string)$_POST[$k] : null;
+    $invNo = mb_substr(trim((string)($_POST['inv_no'] ?? '')), 0, 80); if ($invNo === '') throw new RuntimeException(t('si.need_inv_no'));
+    $v = ['inv_no' => $invNo, 'issue_date' => $d('issue_date') ?: (string)$i['issue_date'], 'due_date' => $d('due_date') ?: (string)$i['due_date'], 'received_at' => $d('received_at') ?: ($i['received_at'] ?: null), 'note' => trim((string)($_POST['note'] ?? '')) ?: null];
+    if ($invNo !== (string)$i['inv_no'] && scalar('SELECT 1 FROM si_invoices WHERE supplier_id = ? AND inv_no = ? AND id <> ?', [(int)$i['supplier_id'], $invNo, $iid])) throw new RuntimeException(t('si.dup_inv_no'));
+    $lab = ['inv_no' => t('si.inv_no'), 'issue_date' => t('si.issue'), 'due_date' => t('si.due'), 'received_at' => t('si.received_at'), 'note' => t('prq.note')]; $ch = [];
+    foreach ($v as $k => $new) { $old = $i[$k] ?? null; if ((string)$old === (string)$new) { unset($v[$k]); continue; } $ch[] = $lab[$k] . ': ' . ($k === 'note' ? '…' : (((string)$old !== '' ? (string)$old : '—') . ' → ' . ((string)$new !== '' ? (string)$new : '—'))); }
+    if (!$v) throw new RuntimeException(t('si.fix_none'));
+    q('UPDATE si_invoices SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($v))) . ' WHERE id = ?', array_merge(array_values($v), [$iid]));
+    $txt = mb_substr($why . ' — ' . implode('; ', $ch), 0, 590); si_event($iid, null, 'fix', $txt); si_fix_notify($i, 'si.nf_fix', $txt); cache_bump_later('eng'); return $iid;
+}
+/** After a payment was corrected or removed: the paid amount and the status of the invoice, and the status of its payment request, follow the payments that remain. */
+function si_pay_resync(array $i, ?int $rid): void {
+    $iid = (int)$i['id']; $paid = round((float) scalar('SELECT COALESCE(SUM(amount), 0) FROM si_payments WHERE invoice_id = ?', [$iid]), 2); $done = $paid >= (float)$i['gross'] - 0.005 && $paid > 0;
+    $inReq = (bool) scalar("SELECT 1 FROM si_request_items ri JOIN si_requests r ON r.id = ri.request_id WHERE ri.invoice_id = ? AND r.status IN ('approved','paid') LIMIT 1", [$iid]);
+    $st = $done ? 'paid' : ($i['status'] === 'paid' ? ($inReq ? 'approved' : 'checked') : $i['status']);
+    q('UPDATE si_invoices SET paid = ?, status = ? WHERE id = ?', [$paid, $st, $iid]);
+    foreach (array_map('intval', array_column(all("SELECT r.id FROM si_requests r JOIN si_request_items ri ON ri.request_id = r.id WHERE ri.invoice_id = ? AND r.status IN ('approved','paid')", [$iid]), 'id')) as $r) {
+        $left = (int) scalar("SELECT COUNT(*) FROM si_request_items ri JOIN si_invoices x ON x.id = ri.invoice_id WHERE ri.request_id = ? AND x.status <> 'paid'", [$r]);
+        if (!$left) { if (scalar("SELECT 1 FROM si_requests WHERE id = ? AND status = 'approved'", [$r])) { q("UPDATE si_requests SET status = 'paid' WHERE id = ?", [$r]); si_event(null, $r, 'paid'); } }
+        else q("UPDATE si_requests SET status = 'approved' WHERE id = ? AND status = 'paid'", [$r]);
+    }
+}
+/** Date, amount, method, reference and note of a recorded payment. The reason is mandatory. */
+function si_pay_fix_from_post(): int {
+    require_staff(); if (!si_pay_fix_can()) throw new RuntimeException(t('err.noaccess'));
+    $iid = (int)($_POST['id'] ?? 0); $i = si_load($iid); $p = $i ? one('SELECT * FROM si_payments WHERE id = ? AND invoice_id = ?', [(int)($_POST['pay_id'] ?? 0), $iid]) : null; if (!$p || $i['status'] === 'cancelled') throw new RuntimeException(t('err.notfound'));
+    $why = mb_substr(trim((string)($_POST['fix_reason'] ?? '')), 0, 200); if ($why === '') throw new RuntimeException(t('si.fix_need'));
+    $amt = round((float) str_replace(',', '.', (string)($_POST['amount'] ?? '0')), 2); $others = round((float) scalar('SELECT COALESCE(SUM(amount), 0) FROM si_payments WHERE invoice_id = ? AND id <> ?', [$iid, (int)$p['id']]), 2); $max = round((float)$i['gross'] - $others, 2);
+    if ($amt <= 0 || $amt > $max + 0.005) throw new RuntimeException(t('si.pay_max', ['v' => si_money($max, $i['currency'])]));
+    $date = (string)($_POST['pay_date'] ?? ''); if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1]) || $date > date('Y-m-d', strtotime('+1 day'))) throw new RuntimeException(t('pl.bad_dates'));
+    $v = ['pay_date' => $date, 'amount' => number_format($amt, 2, '.', ''), 'method' => in_array($_POST['method'] ?? '', SI_METHODS, true) ? (string)$_POST['method'] : (string)$p['method'], 'ref' => mb_substr(trim((string)($_POST['ref'] ?? '')), 0, 80) ?: null, 'note' => mb_substr(trim((string)($_POST['note'] ?? '')), 0, 255) ?: null];
+    $lab = ['pay_date' => t('si.date'), 'amount' => t('po.amount'), 'method' => t('si.method'), 'ref' => t('si.ref'), 'note' => t('prq.note')]; $ch = [];
+    foreach ($v as $k => $new) { $old = $k === 'amount' ? number_format((float)$p[$k], 2, '.', '') : ($p[$k] ?? null); if ((string)$old === (string)$new) { unset($v[$k]); continue; } $ch[] = $lab[$k] . ': ' . ($k === 'note' ? '…' : (((string)$old !== '' ? (string)$old : '—') . ' → ' . ((string)$new !== '' ? (string)$new : '—'))); }
+    if (!$v) throw new RuntimeException(t('si.fix_none'));
+    $txt = mb_substr($why . ' — ' . implode('; ', $ch), 0, 590);
+    $run = function () use ($v, $p, $i, $iid, $txt) { q('UPDATE si_payments SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($v))) . ' WHERE id = ?', array_merge(array_values($v), [(int)$p['id']])); si_pay_resync($i, $p['request_id'] ? (int)$p['request_id'] : null); si_event($iid, $p['request_id'] ? (int)$p['request_id'] : null, 'pay_fix', $txt); };
+    if (function_exists('stk_tx')) stk_tx($run); else $run();
+    si_fix_notify($i, 'si.nf_pfix', $txt); cache_bump_later('eng'); return $iid;
+}
 
 /* ------------------------------------------------------------------ statement · aging */
 /** Supplier statement: invoices (+), credit notes (−), payments (−) in date order with the running balance. */

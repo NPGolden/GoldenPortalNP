@@ -67,7 +67,7 @@ layout_head(t('hr.my_leave'), 'my_leave');
       <div class="field hr-hour"><label><?= tt('hr.hours') ?></label><input name="hours" inputmode="decimal" placeholder="2"></div>
       <div class="field hr-hour"><label><?= tt('hr.time') ?></label><div style="display:flex;gap:6px;"><input type="time" name="time_from"><input type="time" name="time_to"></div></div>
       <?php if (function_exists('hr_req_has_reasons') && hr_req_has_reasons()): require_once __DIR__ . '/_hr_reason.php'; hr_reason_fields('hr_type'); else: ?><div class="field" style="grid-column:1 / -1;"><label><?= tt('hr.reason') ?> <span class="hint" id="hr_reason_req" style="display:none;">*</span></label><input name="reason" maxlength="300" placeholder="<?= tt('hr.reason_ph') ?>"></div><?php endif; ?>
-      <div class="field" style="grid-column:1 / -1;"><label><?= tt('hr.document') ?> <span class="hint" id="hr_doc_req" style="display:none;">*</span></label><input type="file" name="doc" accept=".pdf,image/*"><p class="hint"><?= tt('hr.doc_hint') ?> <?= tt('hr.doc_medical_hint') ?></p></div>
+      <div class="field" style="grid-column:1 / -1;"><label><?= tt('hr.document') ?> <span class="hint" id="hr_doc_req" style="display:none;">* <?= tt('hr.doc_req_later') ?></span></label><input type="file" name="doc" accept=".pdf,image/*"><p class="hint"><?= tt('hr.doc_hint') ?> <?= tt('hr.doc_medical_hint') ?></p></div>
     </div>
     <div class="btn-row"><button class="btn btn--gold" type="submit"><?= tt('hr.send_request') ?></button><span class="hint"><?= tt('hr.request_flow') ?></span></div>
   </form>

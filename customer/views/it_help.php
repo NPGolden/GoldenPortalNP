@@ -69,7 +69,7 @@ if ($t): $self = url('it_help', ['id' => $id]); $mine = (int)$t['created_by'] ==
 <?php else:
 $f = ['view' => in_array($_GET['view'] ?? '', ['open', 'closed', 'all'], true) ? (string)$_GET['view'] : 'open', 'mine' => $all && !empty($_GET['mine']) ? 1 : 0, 'assigned' => $all ? (($_GET['assigned'] ?? '') === 'none' ? 'none' : (int)($_GET['assigned'] ?? 0)) : 0, 'cat' => isset($cats[$_GET['cat'] ?? '']) ? (string)$_GET['cat'] : '', 'q' => mb_substr(trim((string)($_GET['q'] ?? '')), 0, 80)];
 $rows = itk_list($f); $n = count($rows); [$rows, $pager] = page_list($rows, 'it_help', $f); ?>
-<div class="page-head"><div><h1>🖥 <?= tt('itk.nav') ?></h1><p class="lede"><?= tt($all ? 'itk.lede_all' : 'itk.lede') ?></p></div>
+<div class="page-head"><div><h1>🖥 <?= tt('itk.nav') ?></h1><p class="lede"><?= tt($all ? 'itk.lede_all' : 'itk.lede') ?></p><?php if ($agent || is_cp_admin()): $itT = itk_team(); /* R97-390 */ ?><p class="hint" style="margin:0;">👥 <?= e(t('itk.team', ['l' => $itT ? implode(', ', array_column($itT, 'full_name')) : '—'])) ?> <?= tt('itk.team_how') ?></p><?php endif; ?></div>
   <div class="btn-row"><a class="btn" href="#new">＋ <?= tt('itk.new_btn') ?></a></div></div>
 <div class="card">
   <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 1.4fr 1fr 1fr <?= $all ? '1fr 1fr ' : '' ?>auto; margin-bottom:10px;"><input type="hidden" name="p" value="it_help">
