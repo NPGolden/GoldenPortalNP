@@ -6533,3 +6533,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests.** The three screens (list, message, Templates and senders) rendered with the full frame and looked at in pictures, English and Greek, no warnings; an employee who is not an assistant gets the no-access page inside the frame; the 17 Management checks of release 398 pass.
 
 **Rule from now on.** A new page is accepted only after a picture of it inside the full frame has been looked at.
+
+## §679 Wishes to contacts: draft in Outlook, sent by the person (GAS-CP-R97-401, v1.329.2)
+
+**Asked.** The e-mails go to the outbox and the user chooses to send, as for the other e-mail communications, to avoid e-mails sent by mistake.
+
+**Code.** `app/grt.php`: `grt_send_from_post()` calls `cp_graph_create_draft()` instead of sending; the record, the note and the log say draft; for an assistant the draft goes to the mailbox of the owner, who is notified. `grt_redo_from_post()` and action `grt_redo` (Prepare again). `views/greetings.php`: button Prepare again, link to open the draft in Outlook on the web after placing it in the own mailbox. 24 texts reworded and 3 added in six languages. No database change.
+
+**Tests (bench, invented contacts, test transport) — 11 new checks, all passed.** Draft placed in the own mailbox with the link returned; log says draft; note on the contact; second draft refused; Prepare again removes the mark, writes a note and allows a new draft; refusal of Microsoft explained with nothing marked; Prepare again refused for a contact with no greetings (8). Assistant: draft in the mailbox of the owner, owner notified, log says on behalf (3). The 31 checks of release 398 still pass. List and message pages looked at in pictures inside the full frame, English light and Greek dark.
+
+**Not tested.** A real draft in Microsoft 365. It needs the permission Mail.ReadWrite that Draft in my Outlook already uses; if that button works today on an offer, this works too.
+
+**Limit to know.** The portal does not learn whether a draft was sent; the mark means prepared.

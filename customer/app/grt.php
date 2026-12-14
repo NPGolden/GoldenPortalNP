@@ -148,15 +148,28 @@ function grt_send_from_post(): array {
     /* the record first: its unique key is what stops two people sending the same wish at the same moment */
     try { q('INSERT INTO ct_greetings (contact_id, kind, yr, lang, tone, subject, mailbox, from_user_id, from_name, user_id, user_name, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())', [$cid, $kind, $oc['yr'], $lang, $tone, $subject, $mailbox, (int)$r['from']['id'], (string)$r['from']['full_name'], $uid, (string)$u['full_name']]); $gid = (int) db()->lastInsertId(); }
     catch (Throwable $e) { throw new RuntimeException(t('grt.e_sent')); }
-    $snd = ($tt_ = grt_test()) ? $tt_[0] : 'cp_graph_send_message';
-    [$ok, $code, $err] = $snd($mailbox, (string)$r['from']['full_name'], [strtolower(trim((string)$c['email']))], [], $subject, em_html($body), []);
-    if (function_exists('em_sent_has') && em_sent_has()) { try { q('INSERT INTO em_sent (user_id, mailbox, to_list, cc_list, subject, n_atts, bytes, ok, note, ip) VALUES (?,?,?,?,?,?,?,?,?,?)', [$uid, $mailbox, (string)$c['email'], null, $subject, 0, 0, $ok ? 1 : 0, $ok ? ($r['behalf'] ? 'wishes on behalf' : 'wishes') : mb_substr($code . ' ' . $err, 0, 200), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]); } catch (Throwable $e) {} }
-    if (!$ok) { q('DELETE FROM ct_greetings WHERE id = ?', [$gid]); throw new RuntimeException(t($code === 403 || $code === 404 ? 'em.send_denied' : 'em.send_fail', ['m' => $mailbox])); }
+    /* R97-401: nothing leaves from here. The wish is placed in the Drafts of the Outlook of the sender, who reads it there and presses Send himself. */
+    if ($tt_ = grt_test()) { $res = ($tt_[0])($mailbox, (string)$r['from']['full_name'], [strtolower(trim((string)$c['email']))], [], $subject, em_html($body), []); }
+    else $res = cp_graph_create_draft($mailbox, [strtolower(trim((string)$c['email']))], [], $subject, em_html($body), []);
+    [$ok, $code, $err] = $res; $link = (string)($res[3] ?? '');
+    if (function_exists('em_sent_has') && em_sent_has()) { try { q('INSERT INTO em_sent (user_id, mailbox, to_list, cc_list, subject, n_atts, bytes, ok, note, ip) VALUES (?,?,?,?,?,?,?,?,?,?)', [$uid, $mailbox, (string)$c['email'], null, $subject, 0, 0, $ok ? 1 : 0, $ok ? ($r['behalf'] ? 'wishes draft on behalf' : 'wishes draft') : mb_substr('draft ' . $code . ' ' . $err, 0, 200), mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]); } catch (Throwable $e) {} }
+    if (!$ok) { q('DELETE FROM ct_greetings WHERE id = ?', [$gid]); throw new RuntimeException(t($code === 403 ? 'em.odraft_denied' : ($code === 404 ? 'em.send_denied' : 'em.odraft_fail'), ['m' => $mailbox])); }
     q('UPDATE contacts SET greet_name = ?, greet_lang = ?, greet_tone = ? WHERE id = ?', [$as !== '' ? $as : null, $lang, $tone, $cid]);
     try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$cid, $uid, t('grt.note_' . $kind, ['y' => $oc['yr'], 'f' => (string)$r['from']['full_name']]) . ($r['behalf'] ? ' ' . t('grt.note_by', ['n' => (string)$u['full_name']]) : '')]); } catch (Throwable $e) {}
     if ($r['behalf'] && function_exists('nf_push')) { try { nf_push([(int)$r['from']['id']], 'ct:greet', 'grt:' . $gid, t('grt.nf_behalf', ['n' => (string)$u['full_name'], 'c' => (string)$c['full_name']]), $subject, url('contact', ['id' => $cid]), $uid, (string)$u['full_name']); } catch (Throwable $e) {} }
     if (function_exists('cache_bump_later')) cache_bump_later('eng');
-    return ['contact' => $c, 'from' => $r['from'], 'behalf' => $r['behalf']];
+    return ['contact' => $c, 'from' => $r['from'], 'behalf' => $r['behalf'], 'link' => $link];
+}
+/** R97-401: the draft was deleted in Outlook by mistake — the record is removed so that the wish can be prepared again. Written in the notes of the contact. */
+function grt_redo_from_post(): array {
+    require_staff(); $u = current_user(); $cid = (int)($_POST['id'] ?? 0); $kind = in_array($_POST['kind'] ?? '', GRT_KINDS, true) ? (string)$_POST['kind'] : 'nameday';
+    $c = ct_load($cid); if (!$c) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+    $r = grt_route($c); if (!$r['ok']) throw new RuntimeException(t('grt.why_' . $r['why'], ['n' => (string)($r['from']['full_name'] ?? '')]));
+    $oc = grt_occasion($c, $kind); if (!$oc) throw new RuntimeException(t('grt.e_no_occasion'));
+    $g = one('SELECT id FROM ct_greetings WHERE contact_id = ? AND kind = ? AND yr = ?', [$cid, $kind, $oc['yr']]); if (!$g) return [$cid, $kind];
+    q('DELETE FROM ct_greetings WHERE id = ?', [(int)$g['id']]);
+    try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$cid, (int)$u['id'], t('grt.note_redo', ['y' => $oc['yr']])]); } catch (Throwable $e) {}
+    return [$cid, $kind];
 }
 /** Daily job, once a day after 08:00: every relationship owner (the default owner for contacts without one) and every assistant is told how many contacts celebrate today. */
 function grt_daily(): string {
@@ -170,11 +183,12 @@ function grt_daily(): string {
     return 'grt ' . $n;
 }
 function grt_handle_action(string $action): bool {
-    if (!in_array($action, ['grt_send', 'grt_tpl_save', 'grt_no_greet'], true)) return false;
+    if (!in_array($action, ['grt_send', 'grt_tpl_save', 'grt_no_greet', 'grt_redo'], true)) return false;
+    if ($action === 'grt_redo') { try { [$cid, $kind] = grt_redo_from_post(); redirect('greetings', ['id' => $cid, 'kind' => $kind, '_r' => uniqid()]); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('greetings', ['_r' => uniqid()]); } return true; }
     if ($action === 'grt_no_greet') { try { $cid = grt_no_greet_from_post(); flash('good', t('grt.ng_done')); redirect('contact', ['id' => $cid, '_r' => uniqid()]); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('contacts'); } return true; }
     try {
         if ($action === 'grt_tpl_save') { grt_tpl_save_from_post(); flash('good', t('ism.saved')); redirect('greetings', ['tab' => 'tpl', '_r' => uniqid()]); }
-        $r = grt_send_from_post(); flash('good', t('grt.sent_ok', ['n' => (string)$r['contact']['full_name'], 'f' => (string)$r['from']['full_name']]));
+        $r = grt_send_from_post(); flash('good', t('grt.sent_ok', ['n' => (string)$r['contact']['full_name'], 'f' => (string)$r['from']['full_name']])); if ($r['link'] !== '' && !$r['behalf'] && preg_match('~^https://outlook\.(office|office365|live)\.com/~', $r['link'])) $_SESSION['grt_link'] = $r['link'];
         if (!empty($_POST['queue'])) { $q = grt_queue(); if ($q) redirect('greetings', ['id' => (int)$q[0]['c']['id'], 'kind' => $q[0]['kind'], 'queue' => 1, '_r' => uniqid()]); }
         redirect('greetings', ['_r' => uniqid()]);
     } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('greetings', array_filter(['id' => (int)($_POST['id'] ?? 0), 'kind' => (string)($_POST['kind'] ?? ''), 'tab' => $action === 'grt_tpl_save' ? 'tpl' : '', '_r' => uniqid()])); }

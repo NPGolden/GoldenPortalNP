@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.329.1** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.329.2** (build 2026-12-14). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.329.2 | GAS-CP-R97-401 | 2026-12-14 | Wishes to contacts: the wish is placed as a draft in the Outlook of the sender, who reads it and sends it himself; nothing leaves from the portal; Prepare again | — |
 | 1.329.1 | GAS-CP-R97-400 | 2026-12-14 | Wishes to contacts: the page now opens inside the portal frame (menu, style, theme) like every other page; own line in the menu; assistants chosen with ticks | — |
 | 1.329.0 | GAS-CP-R97-399 | 2026-12-14 | Wishes to contacts: limit of 50 wishes per sender in 24 hours; one-press No greetings in the notes of the contact; who set it, when and why recorded on the contact | `install/migrate_cp_r97_399_no_greetings_record.sql` |
 | 1.328.0 | GAS-CP-R97-398 | 2026-12-14 | Contacts: name day and birthday wishes by e-mail from the portal, from the mailbox of the relationship owner, with templates in three languages; relationship owner and no greetings on the contact; morning reminder | `install/migrate_cp_r97_398_contact_greetings.sql` |

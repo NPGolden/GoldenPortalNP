@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Wishes to contacts (v1.329.2): wishes are no longer sent by the portal; they are placed as drafts in Outlook and each colleague sends his own.',
       'Wishes to contacts (v1.329.1): the page now opens inside the portal like every other page; nothing changes in who may send.',
       'Wishes to contacts (v1.329.0): the limit is 50 wishes per sender in 24 hours, and the request of a contact not to be written to is recorded on the contact with the name of the colleague and the time. Nothing changes for the celebrations of colleagues.',
       'Wishes to contacts (v1.328.0): wishes by e-mail concern external contacts only (Contacts, card Celebrations). Celebrations of colleagues stay internal as before and nothing is sent outside the company for them. A colleague named as assistant by Management may open the page Wishes to contacts even with an employee account.',

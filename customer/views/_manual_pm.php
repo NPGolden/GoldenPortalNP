@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Wishes to contacts (v1.329.2): when an assistant prepares a wish for one of your contacts, the draft is in the Drafts of your Outlook and you are notified; nothing is sent until you send it.',
       'Wishes to contacts (v1.329.1): the page now opens inside the portal like every other page, with its own line in the menu under Commercial for those who may send.',
       'Wishes to contacts (v1.329.0): a contact marked No greetings shows on its page who set it, when and why. Any colleague who hears such a request from a customer can record it with one press in the notes of the contact.',
       'Wishes to contacts (v1.328.0): name day and birthday wishes to customers and other contacts are sent from Contacts, card Celebrations, by Management, Sales and the named assistants. When you are the relationship owner of a contact and an assistant sends a wish from your mailbox, you receive a notification with the contact and the subject.',
