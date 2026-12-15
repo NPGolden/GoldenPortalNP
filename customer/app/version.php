@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.335.0';
+const CP_VERSION = '1.335.1';
 const CP_BUILD   = '2026-12-15';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-410', 'version' => '1.335.1', 'date' => '2026-12-15', 'title' => 'Private contacts: opened only with the authenticator code; the CEO is told when a lock is removed; hidden also from newsletter subscribers, recipients of issues and the counters of people', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-409', 'version' => '1.335.0', 'date' => '2026-12-15', 'title' => 'Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM', 'db' => 'install/migrate_cp_r97_409_contact_lock.sql', 'check' => 'r9d7'],
         ['ref' => 'GAS-CP-R97-408', 'version' => '1.334.1', 'date' => '2026-12-15', 'title' => 'Season decoration from 15 December to 6 January: gold and white snowfall with a greeting on the sign-in page, and a string of gold and green lights under the top bar inside the portal; style only, no script, movement stops under the reduce-motion setting of the device; it switches itself on and off by the date', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-407', 'version' => '1.334.0', 'date' => '2026-12-14', 'title' => 'CRM, part 5: personal data of contacts — list of people without contact for the retention period, copy of the data of one person, erasure with a register (CEO, COO, General Manager, Developer); the Monday list of Sales by e-mail and notice; reminder to the customer on an offer sent and not answered, prepared in the e-mail card and sent by the person', 'db' => 'install/migrate_cp_r97_407_crm_personal_data.sql', 'check' => 'r9d6'],

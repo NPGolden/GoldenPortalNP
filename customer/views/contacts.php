@@ -72,7 +72,7 @@ layout_head(t('ct.title'), 'contacts');
         <td><?= e($c['company_name'] ?: ($c['customer_name'] ?: '—')) ?><?= $c['customer_name'] && $c['company_name'] && $c['company_name'] !== $c['customer_name'] ? '<br><span class="hint">' . e($c['customer_name']) . '</span>' : '' ?><?= $c['company_kind'] ? '<br>' . co_kind_pill($c['company_kind']) : '' ?></td>
         <td><?= ct_cat_pill($c['category']) ?></td>
         <td class="ct-vs"><?= $c['vessel_list'] ? e($c['vessel_list']) : '<span class="hint">—</span>' ?></td>
-        <td class="ct-reach"><?= $c['email'] ? '<a href="mailto:' . e($c['email']) . '">' . e($c['email']) . '</a><br>' : '' ?><?= e(implode(' · ', array_filter([$c['mobile'], $c['phone']]))) ?></td>
+        <td class="ct-reach"><?php if (!empty($c['is_locked']) && function_exists('su_open') && !su_open('ctp')): /* R97-410 */ ?><span class="hint">🔒 <?= tt('ct.lock_masked') ?></span><?php else: ?><?= $c['email'] ? '<a href="mailto:' . e($c['email']) . '">' . e($c['email']) . '</a><br>' : '' ?><?= e(implode(' · ', array_filter([$c['mobile'], $c['phone']]))) ?><?php endif; ?></td>
         <?php if ($co): ?><td class="ct-sets"><?= ct_set_pills($c['channels'] ?? null, ct_channels(), 'mute') ?></td><td class="ct-sets"><?= ct_set_pills($c['subscriptions'] ?? null, ct_subscriptions(), 'green') ?></td><?php endif; ?>
         <td><?= e(ct_fmt_birthday($c['birthday'])) ?></td>
         <td><?= e(ct_fmt_md($c['nameday_md'])) ?></td>

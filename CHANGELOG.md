@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.335.0** (build 2026-12-15). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.335.1** (build 2026-12-15). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.335.1 | GAS-CP-R97-410 | 2026-12-15 | Private contacts: opened only with the authenticator code; the CEO is told when a lock is removed; hidden also from newsletter subscribers, recipients of issues and the counters of people | — |
 | 1.335.0 | GAS-CP-R97-409 | 2026-12-15 | Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM | `install/migrate_cp_r97_409_contact_lock.sql` |
 | 1.334.1 | GAS-CP-R97-408 | 2026-12-15 | Season decoration from 15 December to 6 January: gold and white snowfall with a greeting on the sign-in page, and a string of gold and green lights under the top bar inside the portal; style only, no script, movement stops under the reduce-motion setting of the device; it switches itself on and off by the date | — |
 | 1.334.0 | GAS-CP-R97-407 | 2026-12-14 | CRM, part 5: personal data of contacts — list of people without contact for the retention period, copy of the data of one person, erasure with a register (CEO, COO, General Manager, Developer); the Monday list of Sales by e-mail and notice; reminder to the customer on an offer sent and not answered, prepared in the e-mail card and sent by the person | `install/migrate_cp_r97_407_crm_personal_data.sql` |

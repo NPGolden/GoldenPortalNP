@@ -65,7 +65,7 @@ function yd_can(): bool { return function_exists('ct_manage') && ct_manage() && 
 /** Organisations that are not yet a yard and whose name matches. Read-only. */
 function yd_scan(): array {
     $out = [];
-    foreach (all("SELECT co.id, co.name, co.kind, co.roles, co.country, co.city, co.is_active, co.is_supplier, co.customer_id, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id) n_contacts FROM companies co WHERE co.kind <> 'yard' AND NOT FIND_IN_SET('yard', co.roles) ORDER BY co.name") as $r) {
+    foreach (all("SELECT co.id, co.name, co.kind, co.roles, co.country, co.city, co.is_active, co.is_supplier, co.customer_id, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id" . ct_lock_sql('ct') . ") n_contacts FROM companies co WHERE co.kind <> 'yard' AND NOT FIND_IN_SET('yard', co.roles) ORDER BY co.name") as $r) {
         $m = yd_match((string)$r['name']); if ($m) $out[] = $r + $m;
     }
     return $out;

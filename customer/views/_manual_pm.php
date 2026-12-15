@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Private contacts (v1.335.1): the number of people of an organisation or a yard counts only the contacts you may see; a private contact is opened by the management with the authenticator code.',
       'Private contacts (v1.335.0): a contact marked private by the management is not listed among the people of a vessel, an organisation or a sub-project and is not offered as a recipient. In the CRM an opportunity linked to one does not name the person.',
       'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Your customers see the same.',
       'CRM (v1.334.0): on Monday you receive by e-mail what waits for you in the CRM. On an offer sent more than 7 days ago and not answered, press Prepare a reminder: the message is ready in the e-mail card and you send it.',

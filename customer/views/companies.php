@@ -11,7 +11,7 @@ $w = []; $b = [];
 if ($q !== '') { $l = '%' . $q . '%'; $w[] = '(co.name LIKE ? OR co.country LIKE ? OR co.city LIKE ? OR c.name LIKE ?)'; array_push($b, $l, $l, $l, $l); }
 if ($fk === 'is_supplier' && function_exists('sup_flag_has') && sup_flag_has()) $w[] = 'co.is_supplier = 1'; elseif ($fk === 'customer' && co_roles_has()) $w[] = "FIND_IN_SET('customer', co.roles)"; elseif ($fk !== '' && isset(co_kinds()[$fk])) { if (co_roles_has()) { $w[] = '(co.kind = ? OR FIND_IN_SET(?, co.roles))'; $b[] = $fk; $b[] = $fk; } else { $w[] = 'co.kind = ?'; $b[] = $fk; } }   // R84-003 / R85-002 roles
 if ($fb !== '') { $w[] = 'FIND_IN_SET(?, co.brands)'; $b[] = $fb; }
-$rows = all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id) AS n_contacts FROM companies co LEFT JOIN customers c ON c.id = co.customer_id ' . ($w ? 'WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY co.is_active DESC, co.name', $b);
+$rows = all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id' . ct_lock_sql('ct') . ') AS n_contacts FROM companies co LEFT JOIN customers c ON c.id = co.customer_id ' . ($w ? 'WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY co.is_active DESC, co.name', $b);
 $customers = all('SELECT id, name FROM customers WHERE is_active = 1 ORDER BY name');
 $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 $v = fn(string $k, $d = '') => e((string)($edit[$k] ?? $d));

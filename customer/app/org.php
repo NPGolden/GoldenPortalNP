@@ -103,7 +103,7 @@ function org_erp_move(): int {
     return $n;
 }
 function org_dupes(): array {
-    $cos = all('SELECT co.id, co.name, co.kind, co.is_supplier, co.customer_id, ' . (co_roles_has() ? 'co.roles, COALESCE(NULLIF(co.vat_no, \'\'), sd.vat_no) AS vat_no, co.erp_code AS erp_code' : 'sd.vat_no, NULL AS erp_code') . ', (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id) AS n_people FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE co.is_active = 1 ORDER BY co.id');
+    $cos = all('SELECT co.id, co.name, co.kind, co.is_supplier, co.customer_id, ' . (co_roles_has() ? 'co.roles, COALESCE(NULLIF(co.vat_no, \'\'), sd.vat_no) AS vat_no, co.erp_code AS erp_code' : 'sd.vat_no, NULL AS erp_code') . ', (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id' . ct_lock_sql('ct') . ') AS n_people FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE co.is_active = 1 ORDER BY co.id');
     $groups = []; $seen = [];
     $add = function (string $p, string $k, array $c) use (&$groups) { if ($k === '' || ($p === 'v' && strlen($k) < 6) || ($p === 'n' && mb_strlen($k) < 4)) return; $groups[$p . ':' . $k][$c['id']] = $c; };
     foreach ($cos as $c) $add('v', org_vat($c['vat_no']), $c);   // R85-003: duplicates by VAT only

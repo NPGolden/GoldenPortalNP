@@ -8,7 +8,9 @@ if (!$c) { http_response_code(404); layout_head(t('err.notfound'), 'contacts'); 
 $vessels = all('SELECT v.id, v.name, cu.name AS customer FROM vessels v LEFT JOIN customers cu ON cu.id = v.customer_id ORDER BY cu.name, v.name');
 $linked = array_column($c['vessels'], 'vessel_id');
 $nb = $c['birthday'] ? ct_next(substr($c['birthday'], 5)) : null; $nn = ct_next($c['nameday_md']); $age = ct_age($c['birthday']);
-layout_head($c['full_name'], 'contacts');
+$ctClosed = !empty($c['is_locked']) && function_exists('su_gate');   // R97-410: a private contact opens with the authenticator code
+layout_head($ctClosed && !su_open('ctp') ? t('ct.lock_label') : $c['full_name'], 'contacts');
+if ($ctClosed) { if (!su_gate('ctp', 'contact:' . $id)) { layout_foot(); return; } echo su_bar('ctp'); }
 ?>
 <p class="eyebrow"><a href="<?= url('contacts') ?>"><?= tt('ct.title') ?></a><?= $c['customer_name'] ? ' › ' . e($c['customer_name']) : '' ?></p>
 <div class="page-head">

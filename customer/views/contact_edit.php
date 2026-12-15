@@ -21,7 +21,9 @@ if (!$c && $curCustomer === 0 && $links) foreach ($vessels as $v) if (isset($lin
 $v = fn(string $k, $d = '') => e((string)($c[$k] ?? $d));
 $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 $title = $c ? t('ct.edit') . ' — ' . $c['full_name'] : t('ct.new');
-layout_head($title, 'contacts');
+$ctClosed = $c && !empty($c['is_locked']) && function_exists('su_gate');   // R97-410
+layout_head($ctClosed && !su_open('ctp') ? t('ct.lock_label') : $title, 'contacts');
+if ($ctClosed) { if (!su_gate('ctp', 'contact_edit:' . $id)) { layout_foot(); return; } echo su_bar('ctp'); }
 ?>
 <p class="eyebrow"><a href="<?= url('contacts') ?>"><?= tt('ct.title') ?></a></p>
 <h1><?= e($title) ?></h1>

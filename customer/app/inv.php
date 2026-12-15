@@ -327,7 +327,7 @@ function sup_list(array $f = []): array {
     if (($f['status'] ?? 'active') !== 'all') { $w[] = 'co.is_active = ?'; $a[] = ($f['status'] ?? 'active') === 'active' ? 1 : 0; }
     if (!empty($f['q'])) { $l = '%' . $f['q'] . '%'; $w[] = '(co.name LIKE ? OR co.city LIKE ? OR co.country LIKE ? OR co.email LIKE ? OR sd.vat_no LIKE ? OR co.vat_no LIKE ?)'; $lv = preg_replace('/[\s.\-]+/', '', (string)$f['q']); $lv = $lv !== '' ? '%' . $lv . '%' : $l; array_push($a, $l, $l, $l, $l, $lv, $lv); }   // R97-387: also by VAT number
     return all("SELECT co.*, COALESCE(NULLIF(sd.vat_no, ''), co.vat_no) AS vat_no, sd.terms_days, sd.advance_pct, sd.currency AS sup_currency, sd.lead_days, sd.incoterms, sd.rating, sd.remarks AS sup_remarks,
-                       (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id) AS n_contacts,
+                       (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id" . ct_lock_sql('ct') . ") AS n_contacts,
                        (SELECT COUNT(DISTINCT p.item_id) FROM inv_prices p WHERE p.supplier_id = co.id) AS n_items,
                        (SELECT MAX(p.priced_at) FROM inv_prices p WHERE p.supplier_id = co.id) AS last_priced
                 FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE " . implode(' AND ', $w) . ' ORDER BY co.is_active DESC, co.name', $a);

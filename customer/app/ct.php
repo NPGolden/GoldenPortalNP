@@ -153,13 +153,22 @@ function ct_lock_sees(): bool {
 function ct_lock_sql(string $alias = 'ct'): string { return (ct_lock_has() && !ct_lock_sees()) ? ' AND ' . $alias . '.is_locked = 0' : ''; }
 /** True when this contact is locked and the person signed in may not see it. */
 function ct_lock_hidden(int $id): bool { return $id > 0 && ct_lock_has() && !ct_lock_sees() && (bool) scalar('SELECT is_locked FROM contacts WHERE id = ?', [$id]); }
-function ct_lock_guard(int $id): void { if (ct_lock_hidden($id)) throw new RuntimeException(t('err.notfound')); }
+/** R97-410: those who see private contacts open one only with the authenticator code (area «ctp» of app/stepup.php). True = this private contact is closed for now. */
+function ct_lock_closed(int $id): bool { if ($id <= 0 || !ct_lock_has() || !scalar('SELECT is_locked FROM contacts WHERE id = ?', [$id])) return false; return !ct_lock_sees() || !function_exists('su_touch') || !su_touch('ctp'); }
+function ct_lock_guard(int $id): void { if (ct_lock_hidden($id)) throw new RuntimeException(t('err.notfound')); if (ct_lock_closed($id)) throw new RuntimeException(t('stp.first')); }
+/** The CEO is told when a lock is removed (R97-410). */
+function ct_lock_tell(int $id): void {
+    try { $u = current_user(); $ids = array_map('intval', array_column(all("SELECT u.id FROM customer_users u JOIN staff_roles r ON r.id = u.staff_role_id WHERE u.is_active = 1 AND LOWER(TRIM(r.name)) = 'ceo' AND u.id <> ?", [(int)$u['id']]), 'id'));
+        if ($ids && function_exists('nf_push')) nf_push($ids, 'ct:unlock', 'ct:unlock:' . $id . ':' . time(), t('ct.lock_nf_off', ['n' => (string)$u['full_name'], 'c' => (string) scalar('SELECT full_name FROM contacts WHERE id = ?', [$id])]), null, url('contact', ['id' => $id]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {}
+}
 /** Lock or unlock: only those who see locked contacts. Who and when stay on the contact and a line is written in its notes. */
 function ct_lock_set(int $id, bool $on): bool {
     require_staff(); if (!ct_lock_has() || !ct_lock_sees()) throw new RuntimeException(t('err.noaccess'));
     $c = one('SELECT id, is_locked FROM contacts WHERE id = ?', [$id]); if (!$c) throw new RuntimeException(t('err.notfound')); if ((bool)$c['is_locked'] === $on) return false;
+    if (!$on && ct_lock_closed($id)) throw new RuntimeException(t('stp.first'));   // R97-410: the lock is removed only with the page open by the code
     $u = current_user(); q('UPDATE contacts SET is_locked = ?, locked_at = NOW(), locked_by = ?, locked_by_name = ? WHERE id = ?', [$on ? 1 : 0, (int)$u['id'], (string)$u['full_name'], $id]);
     try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$id, (int)$u['id'], t($on ? 'ct.lock_note_on' : 'ct.lock_note_off')]); } catch (Throwable $e) {}
+    if (!$on) ct_lock_tell($id);
     return true;
 }
 function co_people(int $coId, bool $activeOnly = true): array {
@@ -190,7 +199,7 @@ function co_find(string $name, ?string $kind = null, bool $create = false, ?arra
 }
 function co_load(int $id): ?array {
     $c = one('SELECT co.*, c.name AS customer_name FROM companies co LEFT JOIN customers c ON c.id = co.customer_id WHERE co.id = ?', [$id]);
-    if ($c) $c['n_contacts'] = (int)scalar('SELECT COUNT(*) FROM contacts WHERE company_id = ?', [$id]);
+    if ($c) $c['n_contacts'] = (int)scalar('SELECT COUNT(*) FROM contacts WHERE company_id = ?' . ct_lock_sql('contacts'), [$id]);
     return $c ?: null;
 }
 function co_save_from_post(int $id): int {
@@ -425,8 +434,8 @@ function ct_export_csv(array $f): void {
 }
 function ct_summary(): array {
     if (!ct_has()) return ['n' => 0, 'companies' => 0, 'vessels' => 0, 'birthdays' => 0, 'namedays' => 0];
-    $s = one('SELECT COUNT(*) n, COUNT(DISTINCT COALESCE(customer_id, company)) companies FROM contacts WHERE is_active = 1') ?: [];
-    $s['vessels'] = (int)scalar('SELECT COUNT(DISTINCT vessel_id) FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id AND ct.is_active = 1');
+    $s = one('SELECT COUNT(*) n, COUNT(DISTINCT COALESCE(customer_id, company)) companies FROM contacts WHERE is_active = 1' . ct_lock_sql('contacts')) ?: [];
+    $s['vessels'] = (int)scalar('SELECT COUNT(DISTINCT vessel_id) FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id AND ct.is_active = 1' . ct_lock_sql('ct'));
     $up = ct_upcoming(30);
     $s['birthdays'] = count(array_filter($up, fn($x) => $x['kind'] === 'birthday'));
     $s['namedays'] = count(array_filter($up, fn($x) => $x['kind'] === 'nameday'));
@@ -607,7 +616,7 @@ function ct_import(string $path, bool $dry): array {
             $c = $email ? one('SELECT * FROM contacts WHERE email = ? LIMIT 1', [$email]) : null;
             if (!$c) $c = one('SELECT * FROM contacts WHERE LOWER(full_name) = LOWER(?) AND (customer_id <=> ? OR LOWER(COALESCE(company, "")) = LOWER(?)' . (co_has() ? ' OR company_id <=> ?' : '') . ') LIMIT 1', co_has() ? [$name, $cid, $company, $coid] : [$name, $cid, $company]);
             if (!$c && $company === '') { $cands = all('SELECT * FROM contacts WHERE LOWER(full_name) = LOWER(?)', [$name]); if (count($cands) === 1) $c = $cands[0]; }
-            if ($c && ct_lock_hidden((int)$c['id'])) continue;   // R97-409: an import never touches a private contact the importer may not see
+            if ($c && (ct_lock_hidden((int)$c['id']) || ct_lock_closed((int)$c['id']))) continue;   // R97-409, R97-410: an import never touches a private contact the importer may not see
             if ($c) {
                 $fill = !empty($GLOBALS['ct_import_fill_only']);   // R97-041: for a contact that exists, fill only what is empty (category: only when still "Other")
                 $blank = fn(string $k) => !isset($c[$k]) || trim((string)$c[$k]) === '' || ($k === 'category' && $c[$k] === 'other');

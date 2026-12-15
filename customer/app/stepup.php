@@ -14,6 +14,7 @@ function su_areas(): array {
         'erg'  => ['page' => 'ergani', 'args' => ['tab' => 'conn'], 'can' => fn() => function_exists('erg_can') && erg_can(), 'actions' => ['erg_conn', 'erg_test'], 'name' => 'stp.a_erg'],
         'ai'   => ['page' => 'admin_ai', 'args' => [], 'can' => fn() => is_cp_admin(), 'actions' => ['ai_settings_save', 'ai_test'], 'name' => 'stp.a_ai'],
         'web'  => ['page' => 'admin_website', 'args' => [], 'can' => fn() => is_cp_admin(), 'actions' => ['web_settings_save', 'web_kyma_key', 'web_mail_test', 'em_send_toggle', 'kym_auto_save', 'ws_settings_save'], 'name' => 'stp.a_web'],
+        'ctp'  => ['page' => 'contacts', 'args' => [], 'can' => fn() => function_exists('ct_lock_sees') && ct_lock_sees(), 'actions' => [], 'name' => 'stp.a_ctp'],   // R97-410: a private contact; its own actions are checked in ct_lock_guard()
         'supn' => ['page' => 'sup_notes', 'args' => [], 'can' => fn() => function_exists('supn_can') && supn_can(), 'actions' => ['supn_save', 'supn_delete', 'supn_import'], 'name' => 'stp.a_supn'],
     ];
 }
@@ -42,17 +43,23 @@ function su_unlock(string $area, string $code): void {
 function su_guard_action(string $action): void {
     foreach (su_areas() as $k => $a) if (in_array($action, $a['actions'], true) && !su_touch($k)) { flash('bad', t('stp.first')); redirect($a['page'], $a['args']); }
 }
+/** R97-410: an area whose page differs per record (a private contact) says where to go back to: «page:id», from a short list. */
+function su_back(string $area, array $a): array {
+    if ($area === 'ctp' && preg_match('/^(contact|contact_edit):(\d{1,10})$/', (string)($_POST['su_back'] ?? ''), $m)) return [$m[1], ['id' => (int)$m[2]]];
+    return [$a['page'], $a['args']];
+}
 function su_handle_action(string $action): bool {
     if (!in_array($action, ['su_unlock', 'su_lock', 'su_touch'], true)) return false;
     $area = (string)($_POST['area'] ?? ''); $areas = su_areas(); if (!isset($areas[$area]) || !current_user()) throw new RuntimeException(t('err.noaccess'));
     $a = $areas[$area];
     if ($action === 'su_touch') { http_response_code(su_touch($area) ? 204 : 423); exit; }   // activity seen by the page; 423 = locked
-    if ($action === 'su_lock') { su_lock($area); flash('good', t('stp.locked')); redirect($a['page'], $a['args']); }
+    [$bp, $ba] = su_back($area, $a);
+    if ($action === 'su_lock') { su_lock($area); flash('good', t('stp.locked')); redirect($area === 'ctp' ? 'contacts' : $bp, $area === 'ctp' ? [] : $ba); }
     try { su_unlock($area, (string)($_POST['totp'] ?? '')); flash('good', t('stp.opened', ['i' => intdiv(SU_IDLE, 60)])); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); }
-    redirect($a['page'], $a['args']);
+    redirect($bp, $ba);
 }
 /** In a view, after layout_head(): true = open (and the idle time moved on); false = the locked card was printed. */
-function su_gate(string $area): bool {
+function su_gate(string $area, string $back = ''): bool {
     if (su_touch($area)) return true;
     $a = su_areas()[$area]; ?>
 <div class="card" style="border-left:4px solid var(--gold, #C9A227);max-width:640px;">
@@ -61,7 +68,7 @@ function su_gate(string $area): bool {
   <p><?= tt('stp.need2fa') ?></p><p><a class="btn" href="<?= url('account') ?>"><?= tt('stp.goto') ?></a></p>
   <?php else: ?>
   <p class="hint"><?= tt('stp.hint', ['i' => intdiv(SU_IDLE, 60)]) ?></p>
-  <form method="post" action="<?= url($a['page'], $a['args']) ?>" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="su_unlock"><input type="hidden" name="area" value="<?= e($area) ?>">
+  <form method="post" action="<?= url($a['page'], $a['args']) ?>" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="su_unlock"><input type="hidden" name="area" value="<?= e($area) ?>"><?php if ($back !== ''): ?><input type="hidden" name="su_back" value="<?= e($back) ?>"><?php endif; ?>
     <div class="field" style="max-width:220px;"><label for="su-totp"><?= tt('stp.code') ?></label><input id="su-totp" type="text" name="totp" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div>
     <div class="btn-row" style="margin-top:10px;"><button class="btn" type="submit"><?= tt('stp.btn') ?></button></div></form>
   <?php endif; ?>

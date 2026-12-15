@@ -117,7 +117,7 @@ function ex_companies(array $g): void {
     if ($fk !== '' && isset(co_kinds()[$fk])) { $w[] = 'co.kind = ?'; $b[] = $fk; }
     if (in_array($g['brand'] ?? '', ['golden', 'kyma'], true) && function_exists('kym_has') && kym_has()) { $w[] = 'FIND_IN_SET(?, co.brands)'; $b[] = (string)$g['brand']; }
     $rows = [];
-    foreach (all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id) AS n_contacts,
+    foreach (all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id' . ct_lock_sql('ct') . ') AS n_contacts,
                          (SELECT COUNT(DISTINCT cv.vessel_id) FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id WHERE ct.company_id = co.id) AS n_vessels
                   FROM companies co LEFT JOIN customers c ON c.id = co.customer_id ' . ($w ? 'WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY co.is_active DESC, co.name', $b) as $r)
         $rows[] = array_merge([$r['name'], co_kinds()[$r['kind']] ?? $r['kind'], $r['customer_name'], $r['country'], $r['city'], $r['website'], $r['email'], $r['phone'], (int)$r['n_contacts'], (int)$r['n_vessels'], $r['notes'], $r['is_active'] ? 'yes' : 'no', $r['created_at'] ? substr($r['created_at'], 0, 10) : ''], function_exists('kym_has') && kym_has() ? [implode('; ', array_map(fn($k) => KYM_SITES[$k], kym_brands($r)))] : []);   // R97-050

@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Private contacts (v1.335.1): the numbers of people shown on organisations and in Contacts count only the contacts you may see.',
       'Private contacts (v1.335.0): the management may mark a contact as private. Such a contact is not shown to other users anywhere in the portal; if a link to a contact answers Not found, it may be one of them.',
       'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Nothing changes in your work.',
       'CRM (v1.334.0): a weekly list for Sales and a procedure for requests about personal data of contacts. Nothing changes for you if you do not see the commercial pages.',
