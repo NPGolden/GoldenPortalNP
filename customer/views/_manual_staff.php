@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Nothing changes in your work.',
       'CRM (v1.334.0): a weekly list for Sales and a procedure for requests about personal data of contacts. Nothing changes for you if you do not see the commercial pages.',
       'CRM (v1.333.0): events, suggestions and agreed terms for Sales and the project managers. Nothing changes for you if you do not see the commercial pages.',
       'CRM (v1.332.0): customers can be asked for their opinion after a service visit or a project. Nothing changes for you if you do not see the commercial pages.',

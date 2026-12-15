@@ -17941,4 +17941,5 @@ Golden A/S',
 'crm.rm_how_sent' => 'Надіслано з порталу.',
 'crm.rm_how_outlook' => 'Створено чернетку в Outlook.',
 'crm.rm_how_file' => 'Створено чернетку як файл повідомлення.',
+'season.greet' => 'Вітаємо зі святами від Golden A/S',
 ];

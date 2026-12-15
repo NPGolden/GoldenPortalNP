@@ -17955,4 +17955,5 @@ Golden A/S',
 'crm.rm_how_sent' => 'Στάλθηκε από την πύλη.',
 'crm.rm_how_outlook' => 'Δημιουργήθηκε πρόχειρο στο Outlook.',
 'crm.rm_how_file' => 'Δημιουργήθηκε πρόχειρο ως αρχείο μηνύματος.',
+'season.greet' => 'Καλές γιορτές από τη Golden A/S',
 ];

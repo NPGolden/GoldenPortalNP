@@ -17950,4 +17950,5 @@ Golden A/S',
 'crm.rm_how_sent' => 'გაიგზავნა პორტალიდან.',
 'crm.rm_how_outlook' => 'შეიქმნა მონახაზი Outlook-ში.',
 'crm.rm_how_file' => 'შეიქმნა მონახაზი შეტყობინების ფაილად.',
+'season.greet' => 'გილოცავთ დღესასწაულებს — Golden A/S',
 ];

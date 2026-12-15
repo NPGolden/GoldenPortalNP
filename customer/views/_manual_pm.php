@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Your customers see the same.',
       'CRM (v1.334.0): on Monday you receive by e-mail what waits for you in the CRM. On an offer sent more than 7 days ago and not answered, press Prepare a reminder: the message is ready in the e-mail card and you send it.',
       'CRM (v1.333.0): record your shipyard visits as events and the people you met there; read the agreed terms of a customer on the page of the account before you price; look at CRM › Suggestions for units out of warranty soon and old units on your vessels.',
       'CRM › Satisfaction (v1.332.0): after an accepted service report or at the end of a project, press ⭐ Ask for feedback; the message with the personal link is prepared in the e-mail card and you send it. You are told when the customer answers; a low answer waits for your follow-up. A complaint of a customer is written from CRM › Complaints into the quality register.',

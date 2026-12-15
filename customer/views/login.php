@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="../assets/favicon.png">
 <link rel="stylesheet" href="../assets/portal.css?v=<?= @filemtime(__DIR__ . '/../../assets/portal.css') ?: 1 ?>">
 </head>
-<body>
+<body<?= function_exists('season_attr') ? season_attr() : '' ?>>
 <!-- GAS-RENDERED <?= gmdate('Y-m-d\\TH:i:s\\Z') ?> r6 -->
 <div class="gate">
   <div>
@@ -44,6 +44,7 @@
       <script nonce="<?= csp_nonce() ?>" src="../assets/passkey.js?v=<?= @filemtime(__DIR__ . '/../../assets/passkey.js') ?: 1 ?>"></script>
       <?php endif; ?>
     </form>
+    <?php if (function_exists('season_now') && season_now() !== ''): ?><p class="gate-season"><?= tt('season.greet') ?></p><?php endif; /* R97-408 */ ?>
 
     <div style="display:flex;justify-content:center;margin-top:18px;"><?= lang_selector(false) ?></div>
     <p class="buildtag buildtag--gate">v<?= e(CP_VERSION) ?> · <?= e(CP_BUILD) ?></p>

@@ -46,6 +46,11 @@ function gate_token_ok(string $t): bool {
 
 function cp_is_gate(): bool { return in_array((string)($_GET['p'] ?? 'login'), ['login', 'twofa'], true); }
 
+/** Season decoration (GAS-CP-R97-408): 'xmas' from 15 December to 6 January in the company's time zone, otherwise ''.
+ *  Style only: an attribute on <body> read by assets/portal.css — no script, no request, no data. */
+function season_now(?int $ts = null): string { $md = (int) date('nd', $ts ?? time()); return ($md >= 1215 || $md <= 106) ? 'xmas' : ''; }
+function season_attr(): string { $s = season_now(); return $s !== '' ? ' data-season="' . $s . '"' : ''; }
+
 /** Per-request nonce for inline <script> tags (Content-Security-Policy, R53-001). */
 function csp_nonce(): string { static $n = null; if ($n === null) $n = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '='); return $n; }
 function csrf_field(): string {

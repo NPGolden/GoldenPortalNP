@@ -2207,3 +2207,47 @@ html[data-theme="dark"] [style*="background:#fff"]:not(img):not(canvas), html[da
 html[data-theme="dark"] [style*="color:#b3261e"], html[data-theme="dark"] [style*="color: #b3261e"], html[data-theme="dark"] [style*="color:#B3261E"], html[data-theme="dark"] [style*="color:#9b2c2c"], html[data-theme="dark"] [style*="color: #9b2c2c"], html[data-theme="dark"] [style*="color:#9B2C2C"], html[data-theme="dark"] [style*="color: #9B2C2C"] { color: #F28B8B !important; }
 html[data-theme="dark"] [style*="color:#8a6d00"], html[data-theme="dark"] [style*="color:#8A6D00"], html[data-theme="dark"] [style*="color:#9a6b00"], html[data-theme="dark"] [style*="color:#9A6B00"], html[data-theme="dark"] [style*="color: #8a6d00"], html[data-theme="dark"] [style*="color: #9a6b00"] { color: #E8C777 !important; }
 html[data-theme="dark"] [style*="color:#666"], html[data-theme="dark"] [style*="color:#555"], html[data-theme="dark"] [style*="color: #666"], html[data-theme="dark"] [style*="color: #555"], html[data-theme="dark"] [style*="color:#1f3a5f"], html[data-theme="dark"] [style*="color:#1F3A5F"], html[data-theme="dark"] [style*="color:#0b1e2d"], html[data-theme="dark"] [style*="color:#0B1E2D"] { color: var(--ink-2) !important; }
+
+/* ------------------------------------------- season decoration (GAS-CP-R97-408)
+   Shown only while <body> carries data-season (15 December – 6 January, set by season_attr()).
+   Sign-in page: gold and white snowfall behind the card. Inside: a string of lights under the top bar.
+   Style only; nothing here can be clicked, and movement stops under "reduce motion". */
+body[data-season] .gate { position: relative; overflow: hidden; }
+body[data-season] .gate > div { position: relative; z-index: 1; }
+body[data-season] .gate::before, body[data-season] .gate::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; }
+body[data-season] .gate::before {
+  background-image:
+    radial-gradient(circle at 40px 60px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 440px 60px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 130px 540px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 350px 540px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 180px 360px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 300px 360px, #E3C583 0, #E3C583 3px, transparent 3.7px),
+    radial-gradient(circle at 90px 220px, #E3C583 0, #E3C583 2.5px, transparent 3.2px),
+    radial-gradient(circle at 390px 220px, #E3C583 0, #E3C583 2.5px, transparent 3.2px),
+    radial-gradient(circle at 240px 130px, #E3C583 0, #E3C583 3.5px, transparent 4.2px),
+    radial-gradient(circle at 240px 450px, #E3C583 0, #E3C583 2.5px, transparent 3.2px);
+  background-size: 480px 600px; background-position: center 0; animation: season-fall-a 45s linear infinite;
+}
+body[data-season] .gate::after {
+  background-image:
+    radial-gradient(circle at 60px 40px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
+    radial-gradient(circle at 300px 40px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
+    radial-gradient(circle at 120px 300px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2.5px, transparent 3.2px),
+    radial-gradient(circle at 240px 300px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2.5px, transparent 3.2px),
+    radial-gradient(circle at 30px 420px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
+    radial-gradient(circle at 330px 420px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
+    radial-gradient(circle at 180px 180px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2.5px, transparent 3.2px),
+    radial-gradient(circle at 150px 110px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 1.5px, transparent 2.2px),
+    radial-gradient(circle at 210px 110px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 1.5px, transparent 2.2px);
+  background-size: 360px 480px; background-position: center 0; animation: season-fall-b 64s linear infinite;
+}
+@keyframes season-fall-a { from { background-position: center 0; } to { background-position: center 600px; } }
+@keyframes season-fall-b { from { background-position: center 0; } to { background-position: center 480px; } }
+.gate-season { text-align: center; color: #E8C777; font-size: 15px; letter-spacing: .02em; margin: 16px 0 0; }
+body[data-season] .topbar::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; height: 18px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='18' viewBox='0 0 64 18'%3E%3Cpath d='M0 2Q32 11 64 2' fill='none' stroke='%238A99A6' stroke-width='1.2'/%3E%3Cg fill='%238A99A6'%3E%3Crect x='14.8' y='4.6' width='2.4' height='2.4'/%3E%3Crect x='30.8' y='5.7' width='2.4' height='2.4'/%3E%3Crect x='46.8' y='4.6' width='2.4' height='2.4'/%3E%3C/g%3E%3Cellipse cx='16' cy='10.6' rx='2.8' ry='4' fill='%23C89B3C'/%3E%3Cellipse cx='32' cy='11.7' rx='2.8' ry='4' fill='%233E9C74'/%3E%3Cellipse cx='48' cy='10.6' rx='2.8' ry='4' fill='%23C89B3C'/%3E%3C/svg%3E") repeat-x center top / 64px 18px;
+}
+@media (prefers-reduced-motion: reduce) { body[data-season] .gate::before, body[data-season] .gate::after { animation: none; } }
+@media print { body[data-season] .topbar::after, body[data-season] .gate::before, body[data-season] .gate::after { display: none; } }

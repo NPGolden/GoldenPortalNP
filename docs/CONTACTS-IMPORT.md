@@ -6649,3 +6649,19 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** 18 function checks as Sales, 14 as CEO, 4 as project manager (refused); copy downloaded over HTTP as CEO and refused as Sales; pages in English and Greek with no warnings.
 
 **Not tested.** Real e-mail sending of the Monday list; live records.
+
+## §686 Season decoration: snowfall on the sign-in page, string of lights under the top bar (GAS-CP-R97-408, v1.334.1)
+
+**Asked.** Ornaments for Christmas and the New Year on the sign-in page and inside the portal. Eight options were shown (A – D sign-in page, E – H inside); chosen: A (gold snowfall) and E (string of lights under the top bar).
+
+**Database.** None.
+
+**Code.** `app/helpers.php` — `season_now()` returns `xmas` from 15 December to 6 January in the company's time zone, `season_attr()` writes `data-season="xmas"` on `<body>`. `views/login.php` and `views/_layout.php` carry the attribute; the sign-in page adds the line `season.greet` under the card. `assets/portal.css` — one block at the end, active only under `body[data-season]`: two layers of dots behind the sign-in card moved by `season-fall-a` / `season-fall-b`, and `.topbar::after` with a small drawing repeated across the width. Text `season.greet` in six languages (17,746 keys each).
+
+**Access.** Everybody who opens the portal, staff and customers. The mobile apps are not changed.
+
+**Cybersecurity.** Style only: no script, no new request, no cookie, no data. The drawing of the lights is written inside the stylesheet (allowed by `img-src data:` as before); the content security policy is not changed. The layers do not take clicks (`pointer-events: none`) and stay behind the sign-in card. Performance: the snowfall repaints the background of the sign-in page only; it stops under "reduce motion"; inside the portal nothing moves. Proposals: (1) a switch in Settings to stop the decoration without a release; (2) the repository is still listed as public — confirm that this is intended.
+
+**Tests (bench).** Date rule on nine dates (14/12 off, 15/12 – 06/01 on, 07/01 off). Sign-in page and frame drawn with the real stylesheet at 1440 and 390 px, day and night view, looked at in pictures: nothing over the card, the menu switch or the page title. PHP lint, equal key counts.
+
+**Not tested.** The live pages with an account; the passkey and two-step pages (not decorated); real phones.

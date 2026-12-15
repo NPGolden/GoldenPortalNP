@@ -17941,4 +17941,5 @@ Golden A/S',
 'crm.rm_how_sent' => 'Изпратено от портала.',
 'crm.rm_how_outlook' => 'Създадена чернова в Outlook.',
 'crm.rm_how_file' => 'Създадена чернова като файл със съобщение.',
+'season.greet' => 'Весели празници от Golden A/S',
 ];
