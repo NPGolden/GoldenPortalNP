@@ -161,7 +161,7 @@ function eq_isrs(int $eqId): array { return eq_links() ? all("SELECT r.id, r.rep
 /* ------------------------------------------------------------ linked contacts (R27-003) */
 function eq_contacts(int $eqId): array {
     if (!eq_links()) return [];
-    return all('SELECT ct.id, ct.full_name, ct.position, ct.email, ct.phone, ct.mobile, ct.category, x.role, ' . (function_exists('co_has') && co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM equipment_contacts x JOIN contacts ct ON ct.id = x.contact_id ' . (function_exists('co_has') && co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE x.equipment_id = ? ORDER BY ct.full_name', [$eqId]);
+    return all('SELECT ct.id, ct.full_name, ct.position, ct.email, ct.phone, ct.mobile, ct.category, x.role, ' . (function_exists('co_has') && co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM equipment_contacts x JOIN contacts ct ON ct.id = x.contact_id' . ct_lock_sql('ct') . ' ' . (function_exists('co_has') && co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE x.equipment_id = ? ORDER BY ct.full_name', [$eqId]);
 }
 /** Contacts offered in the picker: the contacts of the vessel first, then the rest of the customer, then everybody else (active only). */
 function eq_contact_options(array $e): array {
@@ -169,10 +169,10 @@ function eq_contact_options(array $e): array {
     $vid = (int)($e['vessel_id'] ?? 0); $cid = (int)($e['customer_id'] ?? 0);
     return all('SELECT ct.id, ct.full_name, ct.position, ' . (function_exists('co_has') && co_has() ? 'co.name' : 'ct.company') . ' AS company_name,
                        CASE WHEN EXISTS (SELECT 1 FROM contact_vessels cv WHERE cv.contact_id = ct.id AND cv.vessel_id = ?) THEN 0 WHEN ct.customer_id = ? AND ? > 0 THEN 1 ELSE 2 END AS grp
-                FROM contacts ct ' . (function_exists('co_has') && co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE ct.is_active = 1 ORDER BY grp, ct.full_name LIMIT 600', [$vid, $cid, $cid]);
+                FROM contacts ct ' . (function_exists('co_has') && co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE ct.is_active = 1' . ct_lock_sql('ct') . ' ORDER BY grp, ct.full_name LIMIT 600', [$vid, $cid, $cid]);
 }
 function eq_contact_add(int $eqId, int $contactId, string $role): void {
-    require_staff(); if (!eq_links() || !$contactId || !scalar('SELECT COUNT(*) FROM contacts WHERE id = ?', [$contactId])) throw new RuntimeException(t('err.notfound'));
+    require_staff(); if (!eq_links() || !$contactId || ct_lock_hidden($contactId) || !scalar('SELECT COUNT(*) FROM contacts WHERE id = ?', [$contactId])) throw new RuntimeException(t('err.notfound'));
     q('INSERT INTO equipment_contacts (equipment_id, contact_id, role, added_by) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role)', [$eqId, $contactId, mb_substr(trim($role), 0, 80) ?: null, (int)(current_user()['id'] ?? 0) ?: null]);
 }
 /** ?p=eq_contact_search&eq=&q=&customer=&category=&vessel=1 — JSON list for the picker dialog (staff). */

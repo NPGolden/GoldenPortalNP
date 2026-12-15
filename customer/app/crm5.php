@@ -31,6 +31,7 @@ function crm_gdpr_stale(int $limit = 200, int $offset = 0, bool $count = false):
         AND NOT EXISTS (SELECT 1 FROM nl_sends s WHERE s.contact_id = ct.id AND COALESCE(s.clicked_at, s.opened_at) >= NOW() - INTERVAL {$m} MONTH)
         AND NOT EXISTS (SELECT 1 FROM contact_notes n WHERE n.contact_id = ct.id AND n.created_at >= NOW() - INTERVAL {$m} MONTH)
         AND NOT EXISTS (SELECT 1 FROM offers f JOIN projects p ON p.id = f.project_id JOIN companies co ON co.customer_id = p.customer_id WHERE co.id = ct.company_id AND f.created_at >= NOW() - INTERVAL {$m} MONTH)";
+    $w .= ct_lock_sql('ct');   // R97-409
     if ($count) return (int) scalar("SELECT COUNT(*) FROM contacts ct WHERE {$w}");
     return all("SELECT ct.id, ct.full_name, ct.email, ct.position, ct.company_id, COALESCE(co.name, ct.company) AS company_name, ct.created_at, COALESCE(ct.updated_at, ct.created_at) AS touched FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE {$w} ORDER BY touched, ct.id LIMIT " . max(1, $limit) . ' OFFSET ' . max(0, $offset));
 }
@@ -44,7 +45,7 @@ function crm_gdpr_register(int $limit = 100): array { return crm_gdpr_has() ? al
 
 /** Everything the portal holds about one person, as an array (the file given to the person on a request of access). */
 function crm_gdpr_data(int $cid): array {
-    $c = one('SELECT ct.*, co.name AS organisation FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE ct.id = ?', [$cid]); if (!$c) throw new RuntimeException(t('err.notfound'));
+    $c = ct_lock_hidden($cid) ? null : one('SELECT ct.*, co.name AS organisation FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE ct.id = ?', [$cid]); if (!$c) throw new RuntimeException(t('err.notfound'));
     $get = function (string $sql) use ($cid): array { try { return all($sql, [$cid]); } catch (Throwable $e) { return []; } };
     foreach (['created_by', 'owner_id', 'no_greet_by', 'user_id'] as $k) unset($c[$k]);
     return ['prepared_on' => date('Y-m-d H:i'), 'controller' => 'Golden A/S — Sistimata Ischyos ATEE, Kiou 5, 18756 Keratsini, Greece', 'person' => $c,
@@ -72,7 +73,7 @@ function crm_gdpr_export(int $cid): void {
 /** Erases a person: personal fields emptied everywhere, links removed, business records kept without the name. Cannot be undone. Returns the counts. */
 function crm_gdpr_erase(int $cid): array {
     if (!crm_gdpr_can()) throw new RuntimeException(t('ex.only_mgmt')); if (!crm_gdpr_has()) throw new RuntimeException(t('err.notfound'));
-    $c = one('SELECT id, user_id, full_name FROM contacts WHERE id = ?', [$cid]); if (!$c) throw new RuntimeException(t('err.notfound'));
+    $c = ct_lock_hidden($cid) ? null : one('SELECT id, user_id, full_name FROM contacts WHERE id = ?', [$cid]); if (!$c) throw new RuntimeException(t('err.notfound'));
     if ((int)$c['user_id']) throw new RuntimeException(t('crm.gd_is_user'));   // a person with a portal account: the account is handled first, in Users
     if (trim((string)($_POST['confirm'] ?? '')) !== (string)$cid) throw new RuntimeException(t('crm.gd_confirm_bad'));
     $n = crm_gdpr_counts($cid); $gone = 'erased-' . $cid . '@invalid.example'; $pdo = db(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();

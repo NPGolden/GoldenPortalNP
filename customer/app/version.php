@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.334.1';
+const CP_VERSION = '1.335.0';
 const CP_BUILD   = '2026-12-15';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-409', 'version' => '1.335.0', 'date' => '2026-12-15', 'title' => 'Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM', 'db' => 'install/migrate_cp_r97_409_contact_lock.sql', 'check' => 'r9d7'],
         ['ref' => 'GAS-CP-R97-408', 'version' => '1.334.1', 'date' => '2026-12-15', 'title' => 'Season decoration from 15 December to 6 January: gold and white snowfall with a greeting on the sign-in page, and a string of gold and green lights under the top bar inside the portal; style only, no script, movement stops under the reduce-motion setting of the device; it switches itself on and off by the date', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-407', 'version' => '1.334.0', 'date' => '2026-12-14', 'title' => 'CRM, part 5: personal data of contacts — list of people without contact for the retention period, copy of the data of one person, erasure with a register (CEO, COO, General Manager, Developer); the Monday list of Sales by e-mail and notice; reminder to the customer on an offer sent and not answered, prepared in the e-mail card and sent by the person', 'db' => 'install/migrate_cp_r97_407_crm_personal_data.sql', 'check' => 'r9d6'],
         ['ref' => 'GAS-CP-R97-406', 'version' => '1.333.0', 'date' => '2026-12-14', 'title' => 'CRM, part 4: events (boat shows, shipyard visits) with the people met and the opportunities opened there; suggestions (customers gone quiet, key accounts without contact, warranty ending, old units, newsletter readers who clicked); agreed terms of a customer with validity; career history of a person and earlier management of a vessel', 'db' => 'install/migrate_cp_r97_406_crm_events_terms_history.sql', 'check' => 'r9d5'],
@@ -926,6 +927,7 @@ function cp_migration_state(): array {
         'r9d4' => $has("SHOW TABLES LIKE 'crm_surveys'") && $has("SHOW TABLES LIKE 'crm_survey_questions'") && $has("SHOW TABLES LIKE 'crm_survey_answers'"),   // R97-405
         'r9d5' => $has("SHOW TABLES LIKE 'crm_events'") && $has("SHOW TABLES LIKE 'crm_terms'") && $has("SHOW TABLES LIKE 'crm_contact_history'") && $has("SHOW COLUMNS FROM crm_acts LIKE 'event_id'"),   // R97-406
         'r9d6' => $has("SHOW TABLES LIKE 'crm_gdpr_log'"),   // R97-407
+        'r9d7' => $has("SHOW COLUMNS FROM contacts LIKE 'is_locked'"),   // R97-409
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

@@ -126,7 +126,7 @@ function grt_occasion(array $c, string $kind): ?array {
 /** The celebrations of today (and up to $back days ago) that I can still send, soonest first — the queue of «Prepare all». */
 function grt_queue(int $ahead = 0, int $back = 1): array {
     if (!grt_can()) return []; $o = []; $ids = [];
-    $rows = all('SELECT ct.* FROM contacts ct WHERE ct.is_active = 1 AND ct.no_greet = 0 AND ct.email IS NOT NULL AND (ct.birthday IS NOT NULL OR ct.nameday_md IS NOT NULL)');
+    $rows = all('SELECT ct.* FROM contacts ct WHERE ct.is_active = 1' . ct_lock_sql('ct') . ' AND ct.no_greet = 0 AND ct.email IS NOT NULL AND (ct.birthday IS NOT NULL OR ct.nameday_md IS NOT NULL)');
     foreach ($rows as $c) foreach (GRT_KINDS as $k) { $oc = grt_occasion($c, $k); if ($oc && $oc['days'] <= $ahead && $oc['days'] >= -$back) { $o[] = ['c' => $c, 'kind' => $k] + $oc; $ids[(int)$c['id']] = 1; } }
     $sent = grt_sent_map(array_keys($ids)); $o = array_values(array_filter($o, fn($x) => !isset($sent[(int)$x['c']['id'] . ':' . $x['kind'] . ':' . $x['yr']]) && grt_route($x['c'])['ok']));
     usort($o, fn($a, $b) => [$a['days'], $a['c']['full_name']] <=> [$b['days'], $b['c']['full_name']]);
@@ -176,7 +176,7 @@ function grt_daily(): string {
     if (!grt_has() || !function_exists('nf_push')) return 'grt off'; $now = new DateTime('now', new DateTimeZone(function_exists('tz_app') ? tz_app() : 'UTC')); $day = $now->format('Y-m-d');
     if ((int)$now->format('G') < 8 || cp_setting('grt_day', '') === $day) return 'grt —'; cp_setting_set('grt_day', $day);
     $md = substr($day, 5); $by = []; $def = grt_default_owner();
-    foreach (all("SELECT ct.id, ct.owner_id, ct.birthday, ct.nameday_md FROM contacts ct WHERE ct.is_active = 1 AND ct.no_greet = 0 AND ct.email IS NOT NULL AND (ct.nameday_md = ? OR DATE_FORMAT(ct.birthday, '%m-%d') = ?)", [$md, $md]) as $c) { $o = (int)$c['owner_id'] ?: $def; if ($o) $by[$o] = ($by[$o] ?? 0) + 1; }
+    foreach (all("SELECT ct.id, ct.owner_id, ct.birthday, ct.nameday_md FROM contacts ct WHERE ct.is_active = 1" . (function_exists('ct_lock_has') && ct_lock_has() ? ' AND ct.is_locked = 0' : '') . " AND ct.no_greet = 0 AND ct.email IS NOT NULL AND (ct.nameday_md = ? OR DATE_FORMAT(ct.birthday, '%m-%d') = ?)", [$md, $md]) as $c) { $o = (int)$c['owner_id'] ?: $def; if ($o) $by[$o] = ($by[$o] ?? 0) + 1; }
     $n = 0; $total = array_sum($by);
     foreach ($by as $uid => $k) $n += (int) nf_push([$uid], 'ct:greet_due', 'grt:due:' . $uid . ':' . $day, t('grt.nf_today', ['n' => $k]), null, url('greetings'), null, null);
     if ($total) foreach (array_diff(grt_assistants(), array_keys($by)) as $a) $n += (int) nf_push([$a], 'ct:greet_due', 'grt:due:' . $a . ':' . $day, t('grt.nf_today', ['n' => $total]), null, url('greetings'), null, null);

@@ -6665,3 +6665,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Date rule on nine dates (14/12 off, 15/12 – 06/01 on, 07/01 off). Sign-in page and frame drawn with the real stylesheet at 1440 and 390 px, day and night view, looked at in pictures: nothing over the card, the menu switch or the page title. PHP lint, equal key counts.
 
 **Not tested.** The live pages with an account; the passkey and two-step pages (not decorated); real phones.
+
+## §687 Private (locked) contacts; assistant of the management with full access to the CRM (GAS-CP-R97-409, v1.335.0)
+
+**Asked.** An option on contacts so that their data are visible only to the CEO, the General Manager and the assistants to the CEO: a lock that hides the data from all other portal users. The assistant to the CEO to have full access to the CRM.
+
+**Database.** `install/migrate_cp_r97_409_contact_lock.sql`: `is_locked`, `locked_at`, `locked_by`, `locked_by_name` on `contacts`, index on `is_locked`. Key `r9d7`. Safe to run twice.
+
+**Code — lock.** `app/ct.php`: `ct_lock_has()`, `ct_lock_sees()` (role CEO or General Manager, Owner scope except COO, assistant scope), `ct_lock_sql()`, `ct_lock_hidden()`, `ct_lock_guard()`, `ct_lock_set()`; applied in `ct_load()`, `ct_list()`, `co_people()`, the contacts of vessels, celebrations, bulk actions, save, delete, notes and import. The same condition in: `views/contacts_json.php`, `views/greetings.php`, `app/grt.php`, `app/eq.php`, `app/num.php`, `app/em.php`, `app/acd.php`, `app/po.php`, `views/_dl_card.php`, `api/v1/lib/portal.php`, `app/nl.php`, `app/export.php`, `app/nf.php`, `views/web_inbox.php`, and in the CRM (`crm_sel()`, `crm_act_lock()` in `app/crm.php`; `app/crm3.php`, `app/crm4.php`, `app/crm5.php`, three CRM views). Action `ct_lock`; button and mark on `views/contact.php`, tick on `views/contact_edit.php`, mark in `views/contacts.php`. Ten texts in six languages.
+
+**Code — assistant.** `app/crm.php`: the assistant scope is no longer a limited role for the CRM (`crm_pa()`), opens it without the offers module and manages it. `app/auth.php`: the three CRM pages and the 36 CRM actions in the lists of the assistant scope. `views/_layout.php`: CRM in the menu of the assistant.
+
+**Tests (bench, invented people) — 13 + 1 + 12 checks, all passed.** Assistant: opens and manages the CRM, creates and changes an opportunity of another owner, actions allowed, targets and personal-data export refused, sees and locks a private contact, second lock changes nothing (13). CEO sees (1). Another user (project manager; also production, employee, IT, accounting): not in list, search, organisation, vessel, celebrations; page Not found; cannot lock, unlock, note or save over it; CRM activity hidden, opportunity without the name, cannot link it (12). Pages of the assistant (eight CRM tabs, opportunity, contact, edit, list) and of another user without warnings; contact page looked at in a picture. The checks of the wishes (398, 399, 401) still pass.
+
+**Not covered.** The list of newsletter subscribers keeps its own copy of name and e-mail and is not filtered. Text typed freely in an opportunity, an offer or a note elsewhere that names the person is not hidden. Counters such as the number of people of an organisation still count the private ones.

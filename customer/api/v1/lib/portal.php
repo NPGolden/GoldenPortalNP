@@ -185,7 +185,7 @@ final class Portal {
             $links[] = ['id' => (int)$l['id'], 'email' => (string)$l['email'], 'name' => (string)($l['name'] ?? ''), 'state' => $st, 'state_label' => t('dl.s_' . $st), 'sent_at' => (string)$l['created_at'], 'sent_by' => (string)$l['created_name'], 'until' => fmt_datetime((string)$l['expires_at']),
                 'signer' => trim((string)($l['signer_name'] ?? '') . ((string)($l['signer_role'] ?? '') !== '' ? ', ' . $l['signer_role'] : '')), 'active' => in_array($st, ['sent', 'opened', 'verified'], true),
                 'problem' => $p ? ['tone' => $p['tone'], 'label' => $p['label'], 'detail' => $p['detail'], 'do' => $p['do']] : null]; }
-        $people = $open && $ready && (int)$r['customer_id'] ? array_map(fn($p) => ['n' => (string)$p['n'], 'e' => (string)$p['e']], all("SELECT full_name AS n, email AS e FROM contacts WHERE customer_id = ? AND email LIKE '%_@_%._%' ORDER BY full_name LIMIT 40", [(int)$r['customer_id']])) : [];
+        $people = $open && $ready && (int)$r['customer_id'] ? array_map(fn($p) => ['n' => (string)$p['n'], 'e' => (string)$p['e']], all("SELECT full_name AS n, email AS e FROM contacts WHERE customer_id = ?" . ct_lock_sql('contacts') . " AND email LIKE '%_@_%._%' ORDER BY full_name LIMIT 40", [(int)$r['customer_id']])) : [];
         return ['status' => (string)$r['status'], 'open' => $open, 'onsite' => $open && function_exists('sgn_has') && sgn_has(), 'email' => $open && $ready && (int)($r['pdf_file_id'] ?? 0) > 0, 'links' => $links, 'people' => $people, 'report' => self::shapeFsr($r)];
     }
     public static function acceptLink(array $u, int $id, array $b): array {

@@ -106,7 +106,7 @@ function spc_of(int $sid): array { $o = []; if (spc_has()) foreach (all('SELECT 
 /** The contact rows (vessel contacts) in relation with the sub-project, with their sub-project role. */
 function spc_rows(int $sid): array {
     if (!spc_has()) return [];
-    return all('SELECT c.*, x.role AS sp_role, cv.role AS vessel_role, co.name AS company_name FROM sp_contacts x JOIN contacts c ON c.id = x.contact_id LEFT JOIN subprojects s ON s.id = x.subproject_id LEFT JOIN projects p ON p.id = s.project_id LEFT JOIN contact_vessels cv ON cv.contact_id = c.id AND cv.vessel_id = p.vessel_id LEFT JOIN companies co ON co.id = c.company_id WHERE x.subproject_id = ? ORDER BY c.full_name', [$sid]);
+    return all('SELECT c.*, x.role AS sp_role, cv.role AS vessel_role, co.name AS company_name FROM sp_contacts x JOIN contacts c ON c.id = x.contact_id' . ct_lock_sql('c') . ' LEFT JOIN subprojects s ON s.id = x.subproject_id LEFT JOIN projects p ON p.id = s.project_id LEFT JOIN contact_vessels cv ON cv.contact_id = c.id AND cv.vessel_id = p.vessel_id LEFT JOIN companies co ON co.id = c.company_id WHERE x.subproject_id = ? ORDER BY c.full_name', [$sid]);
 }
 /** E-mails of the sub-project contacts (for pre-ticking the e-mail cards). */
 function spc_emails(int $sid): array { return array_values(array_filter(array_map(fn($c) => strtolower(trim((string)$c['email'])), spc_rows($sid)))); }

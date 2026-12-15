@@ -55,7 +55,7 @@ function nl_hr_partners(): array {
     if (!function_exists('co_has') || !co_has()) return []; $in = "'" . implode("','", NL_HR_GROUPS) . "'"; $roles = co_roles_has(); $out = [];
     $w = 'co.kind IN (' . $in . ')'; if ($roles) foreach (NL_HR_GROUPS as $k) $w .= " OR FIND_IN_SET('" . $k . "', co.roles)";
     foreach (all("SELECT co.id, co.name, co.kind, co.country, co.is_active FROM companies co WHERE ($w) ORDER BY co.kind, co.name LIMIT 1000") as $c) { $c['contacts'] = []; $out[(int)$c['id']] = $c; }
-    if ($out) foreach (all('SELECT ct.id, ct.company_id, ct.full_name, ct.position, ct.email FROM contacts ct WHERE ct.is_active = 1 AND ct.company_id IN (' . implode(',', array_keys($out)) . ') ORDER BY ct.full_name') as $p) $out[(int)$p['company_id']]['contacts'][] = $p;
+    if ($out) foreach (all('SELECT ct.id, ct.company_id, ct.full_name, ct.position, ct.email FROM contacts ct WHERE ct.is_active = 1' . ct_lock_sql('ct') . ' AND ct.company_id IN (' . implode(',', array_keys($out)) . ') ORDER BY ct.full_name') as $p) $out[(int)$p['company_id']]['contacts'][] = $p;
     return array_values($out);
 }
 /** HR adds a school / recruiting partner and its contact person without opening the contacts register. */
@@ -199,9 +199,9 @@ function nl_audience(array $aud, string $site = 'golden', string $dept = 'sales'
         foreach ($groups as $g) {
             $w = $roles ? "(FIND_IN_SET(?, co.roles) OR co.kind = ?" . ($g === 'supplier' ? ' OR co.is_supplier = 1' : '') . ($g === 'customer' ? ' OR co.customer_id IS NOT NULL' : '') . ')' : '(co.kind = ? OR ? = \'\')'; $a = [$g, $g];
             if ($country !== '') { $w .= ' AND co.country = ?'; $a[] = $country; }
-            $sql = "SELECT ct.id, ct.full_name, ct.email, co.id AS coid, co.name AS coname FROM contacts ct JOIN companies co ON co.id = ct.company_id WHERE ct.is_active = 1 AND co.is_active = 1 AND ct.email IS NOT NULL AND ct.email <> ''$brand AND $w";
+            $sql = "SELECT ct.id, ct.full_name, ct.email, co.id AS coid, co.name AS coname FROM contacts ct JOIN companies co ON co.id = ct.company_id WHERE ct.is_active = 1" . ct_lock_sql('ct') . " AND co.is_active = 1 AND ct.email IS NOT NULL AND ct.email <> ''$brand AND $w";
             foreach (all($sql . ' ORDER BY co.name, ct.full_name', $a) as $r) $put((string)$r['email'], (string)$r['full_name'], (int)$r['id'], (int)$r['coid'], (string)$r['coname'], $g);
-            if ($cc) foreach (all("SELECT ct.id, ct.full_name, ct.email, co.id AS coid, co.name AS coname FROM contact_companies x JOIN contacts ct ON ct.id = x.contact_id JOIN companies co ON co.id = x.company_id WHERE ct.is_active = 1 AND co.is_active = 1 AND ct.email IS NOT NULL AND ct.email <> ''$brand AND $w ORDER BY co.name, ct.full_name", $a) as $r) $put((string)$r['email'], (string)$r['full_name'], (int)$r['id'], (int)$r['coid'], (string)$r['coname'], $g);
+            if ($cc) foreach (all("SELECT ct.id, ct.full_name, ct.email, co.id AS coid, co.name AS coname FROM contact_companies x JOIN contacts ct ON ct.id = x.contact_id JOIN companies co ON co.id = x.company_id WHERE ct.is_active = 1" . ct_lock_sql('ct') . " AND co.is_active = 1 AND ct.email IS NOT NULL AND ct.email <> ''$brand AND $w ORDER BY co.name, ct.full_name", $a) as $r) $put((string)$r['email'], (string)$r['full_name'], (int)$r['id'], (int)$r['coid'], (string)$r['coname'], $g);
         }
     }
     foreach (array_intersect(NL_TOPICS, (array)($aud['topics'] ?? [])) as $tp) { $sb = [$tp]; foreach (all("SELECT email, name, company FROM nl_subs WHERE status = 'confirmed' AND FIND_IN_SET(?, topics)" . nl_w($site, $sb) . ' ORDER BY id', $sb) as $r) $put((string)$r['email'], (string)$r['name'], null, null, (string)$r['company'], 'web'); }
@@ -580,7 +580,7 @@ function nl_list_members(array $L, ?string $forceBrand = null): array {
     if (($roles || $cats || $subs || (($f['brand'] ?? '') !== '' && $br !== '')) && function_exists('co_has') && co_has()) {
         $sel = 'SELECT ct.id, ct.full_name, ct.email, ct.category, co.id AS coid, co.name AS coname FROM contacts ct ';
         $run = function (array $cats, array $roles) use ($subs, $ctry, $sel, $put, $brSql) {
-            $w = ["ct.is_active = 1 AND ct.email IS NOT NULL AND ct.email <> ''"]; $a = []; if ($brSql !== '') $w[] = $brSql;
+            $w = ["ct.is_active = 1" . ct_lock_sql('ct') . " AND ct.email IS NOT NULL AND ct.email <> ''"]; $a = []; if ($brSql !== '') $w[] = $brSql;
             if ($cats) { $w[] = 'ct.category IN (' . implode(',', array_fill(0, count($cats), '?')) . ')'; $a = array_merge($a, $cats); }
             if ($subs) { $w[] = '(' . implode(' OR ', array_fill(0, count($subs), 'FIND_IN_SET(?, ct.subscriptions)')) . ')'; $a = array_merge($a, $subs); }
             $rw = []; $ra = []; foreach ($roles as $g) { $rw[] = '(FIND_IN_SET(?, co.roles) OR co.kind = ?' . ($g === 'supplier' ? ' OR co.is_supplier = 1' : '') . ($g === 'customer' ? ' OR co.customer_id IS NOT NULL' : '') . ')'; array_push($ra, $g, $g); }

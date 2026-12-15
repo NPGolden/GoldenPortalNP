@@ -10,7 +10,7 @@ $pre = ['company' => (int)($_GET['new_company'] ?? 0), 'fsr' => (int)($_GET['new
 $preR = $pre['fsr'] ? one('SELECT r.id, r.report_no, r.pic_name, r.pic_email, r.vessel_name, p.customer_id, p.vessel_id FROM fsr_reports r JOIN projects p ON p.id = r.project_id WHERE r.id = ?', [$pre['fsr']]) : null;
 if ($preR && !$pre['company'] && (int)$preR['customer_id']) $pre['company'] = (int) scalar('SELECT id FROM companies WHERE customer_id = ? ORDER BY id LIMIT 1', [(int)$preR['customer_id']]);
 $preP = $pre['project'] ? one('SELECT id, project_code, name, customer_id FROM projects WHERE id = ?', [$pre['project']]) : null; if ($preP && !$pre['company'] && (int)$preP['customer_id']) $pre['company'] = (int) scalar('SELECT id FROM companies WHERE customer_id = ? ORDER BY id LIMIT 1', [(int)$preP['customer_id']]);
-$preC = $pre['contact'] ? one('SELECT id, full_name, email, company_id FROM contacts WHERE id = ?', [$pre['contact']]) : null; if ($preC && !$pre['company']) $pre['company'] = (int)$preC['company_id'];
+$preC = $pre['contact'] ? one('SELECT id, full_name, email, company_id FROM contacts WHERE id = ?' . ct_lock_sql('contacts'), [$pre['contact']]) : null; if ($preC && !$pre['company']) $pre['company'] = (int)$preC['company_id'];
 $people = $pre['company'] && function_exists('co_people') ? co_people($pre['company']) : []; $companies = function_exists('co_all') ? co_all() : [];
 $keep = ['tab' => 'satisfaction'] + array_filter($f, fn($v) => $v !== '' && $v !== 0);
 ?>

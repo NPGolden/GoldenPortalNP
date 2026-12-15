@@ -588,6 +588,11 @@ function pm_handle_action(string $action, string $page): bool {
             flash('good', t($new ? 'ct.created' : 'ct.updated'));
             redirect('contact', ['id' => $id, '_r' => uniqid()]);
         }
+        case 'ct_lock': {   // R97-409: private contact — only the CEO, the General Manager and the assistants (checked in ct_lock_set)
+            require_staff(); $cid = (int)($_POST['id'] ?? 0); $on = !empty($_POST['on']);
+            if (ct_lock_set($cid, $on)) flash('good', t($on ? 'ct.lock_done_on' : 'ct.lock_done_off'));
+            redirect('contact', ['id' => $cid, '_r' => uniqid()]);
+        }
         case 'ct_delete': {
             require_cp_admin();
             ct_delete((int)$_POST['id']);
@@ -609,7 +614,7 @@ function pm_handle_action(string $action, string $page): bool {
             redirect('contact', ['id' => (int)$_POST['id'], '_r' => uniqid()]);
         }
         case 'ct_vessel_unlink': {
-            require_staff();
+            require_staff(); ct_lock_guard((int)$_POST['id']);
             q('DELETE FROM contact_vessels WHERE contact_id = ? AND vessel_id = ?', [(int)$_POST['id'], (int)$_POST['vessel_id']]);
             redirect('contact', ['id' => (int)$_POST['id'], '_r' => uniqid()]);
         }
@@ -652,7 +657,7 @@ function pm_handle_action(string $action, string $page): bool {
         }
         case 'ct_vessel_link': {
             require_staff();
-            $cid = (int)$_POST['id']; $vid = (int)($_POST['vessel_id'] ?? 0);
+            $cid = (int)$_POST['id']; $vid = (int)($_POST['vessel_id'] ?? 0); ct_lock_guard($cid);
             if ($vid && scalar('SELECT COUNT(*) FROM vessels WHERE id = ?', [$vid])) q('INSERT INTO contact_vessels (contact_id, vessel_id, role, is_primary) VALUES (?,?,?,0) ON DUPLICATE KEY UPDATE role = VALUES(role)', [$cid, $vid, mb_substr(trim((string)($_POST['role'] ?? '')), 0, 80) ?: null]);
             redirect('contact', ['id' => $cid, '_r' => uniqid()]);
         }

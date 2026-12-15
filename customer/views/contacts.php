@@ -68,7 +68,7 @@ layout_head(t('ct.title'), 'contacts');
     <tbody><?php foreach ($l['rows'] as $c): ?>
       <tr<?= $c['is_active'] ? '' : ' class="is-retired"' ?>>
         <td><input type="checkbox" name="ids[]" value="<?= (int)$c['id'] ?>" class="rowchk"></td>
-        <td><a href="<?= url('contact', ['id' => $c['id']]) ?>"><b><?= e($c['full_name']) ?></b></a><?= function_exists('kym_brand_pills') ? kym_brand_pills($c) : '' ?><?= $c['position'] ? '<br><span class="hint">' . e($c['position']) . '</span>' : '' ?></td>
+        <td><a href="<?= url('contact', ['id' => $c['id']]) ?>"><b><?= e($c['full_name']) ?></b></a><?= !empty($c['is_locked']) ? ' <span title="' . tt('ct.lock_pill') . '">🔒</span>' : '' ?><?= function_exists('kym_brand_pills') ? kym_brand_pills($c) : '' ?><?= $c['position'] ? '<br><span class="hint">' . e($c['position']) . '</span>' : '' ?></td>
         <td><?= e($c['company_name'] ?: ($c['customer_name'] ?: '—')) ?><?= $c['customer_name'] && $c['company_name'] && $c['company_name'] !== $c['customer_name'] ? '<br><span class="hint">' . e($c['customer_name']) . '</span>' : '' ?><?= $c['company_kind'] ? '<br>' . co_kind_pill($c['company_kind']) : '' ?></td>
         <td><?= ct_cat_pill($c['category']) ?></td>
         <td class="ct-vs"><?= $c['vessel_list'] ? e($c['vessel_list']) : '<span class="hint">—</span>' ?></td>

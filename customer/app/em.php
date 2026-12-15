@@ -30,7 +30,7 @@ function em_people(?int $vesselId, ?int $customerId, array $extra = [], array $p
     foreach ($extra as [$n, $e, $r]) $add((string)$n, $e, (string)$r, true);
     if ($accounting && $customerId) {   // R97-341: an accounting document — every e-mail of the company is offered, the accounting department is the one ticked
         $acc = [];
-        foreach (all("SELECT full_name, email, position, category FROM contacts WHERE customer_id = ? AND is_active = 1 AND email LIKE '%_@_%._%' ORDER BY (category = 'accounting') DESC, full_name LIMIT 80", [$customerId]) as $c) { $isAcc = $c['category'] === 'accounting'; if ($isAcc) $acc[] = strtolower(trim((string)$c['email'])); $add((string)$c['full_name'], $c['email'], $isAcc ? t('ct.cat_accounting') : (string)($c['position'] ?: (ct_categories()[$c['category']] ?? '')), $isAcc); }
+        foreach (all("SELECT full_name, email, position, category FROM contacts WHERE customer_id = ? AND is_active = 1" . ct_lock_sql('contacts') . " AND email LIKE '%_@_%._%' ORDER BY (category = 'accounting') DESC, full_name LIMIT 80", [$customerId]) as $c) { $isAcc = $c['category'] === 'accounting'; if ($isAcc) $acc[] = strtolower(trim((string)$c['email'])); $add((string)$c['full_name'], $c['email'], $isAcc ? t('ct.cat_accounting') : (string)($c['position'] ?: (ct_categories()[$c['category']] ?? '')), $isAcc); }
         if ($acc) { foreach ($out as &$p) $p['on'] = in_array($p['email'], $acc, true); unset($p); return $out; }
     }
     if ($pref) { $ex = array_map(fn($x) => strtolower(trim((string)$x[1])), $extra); foreach ($out as &$p) $p['on'] = in_array($p['email'], $pref, true) || in_array($p['email'], $ex, true); unset($p); }   // R43-003: the sub-project's contacts are the ones ticked

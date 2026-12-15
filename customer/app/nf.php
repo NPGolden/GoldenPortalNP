@@ -443,7 +443,7 @@ function nf_src_contact_notes(array $rows): int {
     if (!function_exists('ct_has') || !ct_has()) return 0;
     $n = 0;
     foreach ($rows as $r) {
-        $c = one('SELECT id, full_name FROM contacts WHERE id = ?', [(int)$r['contact_id']]); if (!$c) continue;
+        $c = one('SELECT id, full_name FROM contacts WHERE id = ?' . (function_exists('ct_lock_has') && ct_lock_has() ? ' AND is_locked = 0' : ''), [(int)$r['contact_id']]); if (!$c) continue;   // R97-409: a note on a private contact is not announced
         $n += nf_push(nf_admins(), 'ctn:new', 'ctn:' . $c['id'], (string)$c['full_name'], $r['body'], url('contact', ['id' => $c['id']]), (int)$r['author_id'] ?: null, nf_user_name((int)$r['author_id']), $r['created_at']);
     }
     return $n;

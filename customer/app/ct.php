@@ -140,8 +140,30 @@ function co_sync_roles(int $id): void {
 /** All organisations of a person (primary first). */
 function ct_companies(int $cid): array { return cc_has() ? all('SELECT co.id, co.name, co.kind, co.roles, co.is_supplier, co.customer_id, cc.position, (co.id = ct.company_id) AS is_primary FROM contact_companies cc JOIN companies co ON co.id = cc.company_id JOIN contacts ct ON ct.id = cc.contact_id WHERE cc.contact_id = ? ORDER BY is_primary DESC, co.name', [$cid]) : []; }
 /** People of an organisation — primary or additional membership. */
+/* ---- R97-409: private (locked) contacts ------------------------------------------------------------------------------
+ * A locked contact is seen only by the CEO, the General Manager (and the Owner) and the assistants of the management.
+ * For everybody else it does not exist: not in lists, pickers, searches, exports, wishes, newsletters lists or the CRM.
+ * ct_lock_sql('ct') gives the condition for a statement (empty for those who see); ct_load() returns nothing for a hidden one. */
+function ct_lock_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM contacts LIKE 'is_locked'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function ct_lock_sees(): bool {
+    static $v = null; if ($v !== null) return $v; if (!is_staff()) return $v = false;
+    if (function_exists('pa_only') && pa_only()) return $v = true;
+    $r = function_exists('cp_role_name') ? cp_role_name() : ''; return $v = in_array($r, ['ceo', 'general manager'], true) || ($r !== 'coo' && function_exists('hr_owner') && hr_owner());
+}
+function ct_lock_sql(string $alias = 'ct'): string { return (ct_lock_has() && !ct_lock_sees()) ? ' AND ' . $alias . '.is_locked = 0' : ''; }
+/** True when this contact is locked and the person signed in may not see it. */
+function ct_lock_hidden(int $id): bool { return $id > 0 && ct_lock_has() && !ct_lock_sees() && (bool) scalar('SELECT is_locked FROM contacts WHERE id = ?', [$id]); }
+function ct_lock_guard(int $id): void { if (ct_lock_hidden($id)) throw new RuntimeException(t('err.notfound')); }
+/** Lock or unlock: only those who see locked contacts. Who and when stay on the contact and a line is written in its notes. */
+function ct_lock_set(int $id, bool $on): bool {
+    require_staff(); if (!ct_lock_has() || !ct_lock_sees()) throw new RuntimeException(t('err.noaccess'));
+    $c = one('SELECT id, is_locked FROM contacts WHERE id = ?', [$id]); if (!$c) throw new RuntimeException(t('err.notfound')); if ((bool)$c['is_locked'] === $on) return false;
+    $u = current_user(); q('UPDATE contacts SET is_locked = ?, locked_at = NOW(), locked_by = ?, locked_by_name = ? WHERE id = ?', [$on ? 1 : 0, (int)$u['id'], (string)$u['full_name'], $id]);
+    try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$id, (int)$u['id'], t($on ? 'ct.lock_note_on' : 'ct.lock_note_off')]); } catch (Throwable $e) {}
+    return true;
+}
 function co_people(int $coId, bool $activeOnly = true): array {
-    $w = $activeOnly ? ' AND ct.is_active = 1' : '';
+    $w = ($activeOnly ? ' AND ct.is_active = 1' : '') . ct_lock_sql('ct');
     return cc_has() ? all("SELECT DISTINCT ct.id, ct.full_name, COALESCE(NULLIF(cc.position, ''), ct.position) AS position, ct.email, ct.phone, ct.mobile, ct.category, (ct.company_id = ?) AS is_primary FROM contacts ct LEFT JOIN contact_companies cc ON cc.contact_id = ct.id AND cc.company_id = ? WHERE (ct.company_id = ? OR cc.company_id IS NOT NULL){$w} ORDER BY is_primary DESC, ct.full_name", [$coId, $coId, $coId])
                      : all("SELECT ct.id, ct.full_name, ct.position, ct.email, ct.phone, ct.mobile, ct.category, 1 AS is_primary FROM contacts ct WHERE ct.company_id = ?{$w} ORDER BY ct.full_name", [$coId]);
 }
@@ -284,6 +306,7 @@ function ct_age(?string $d): ?int { return ct_year_known($d) ? (int)date_diff(da
 
 /* ------------------------------------------------------------ data */
 function ct_load(int $id): ?array {
+    if (ct_lock_hidden($id)) return null;   // R97-409
     if (!ct_has()) return null;
     $c = one('SELECT ct.*, c.name AS customer_name, u.full_name AS user_name, u.email AS user_email' . (co_has() ? ', co.name AS company_name, co.kind AS company_kind' : ', ct.company AS company_name, NULL AS company_kind') . ' FROM contacts ct LEFT JOIN customers c ON c.id = ct.customer_id LEFT JOIN customer_users u ON u.id = ct.user_id' . (co_has() ? ' LEFT JOIN companies co ON co.id = ct.company_id' : '') . ' WHERE ct.id = ?', [$id]);
     if (!$c) return null;
@@ -302,7 +325,7 @@ function ct_for_vessel_prime(array $vids): void {
     $memo = &ct_vessel_memo(); $todo = array_values(array_filter($vids, fn($v) => !isset($memo[$v]))); if (count($todo) < 2) return;
     try {
         $in = implode(',', $todo); $by = array_fill_keys($todo, []);
-        foreach (all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name, cv.vessel_id AS cv_vessel_id FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id IN (' . $in . ') AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name') as $r) { $k = (int)$r['cv_vessel_id']; unset($r['cv_vessel_id']); if (isset($by[$k])) $by[$k][] = $r; }
+        foreach (all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name, cv.vessel_id AS cv_vessel_id FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id' . ct_lock_sql('ct') . ' ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id IN (' . $in . ') AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name') as $r) { $k = (int)$r['cv_vessel_id']; unset($r['cv_vessel_id']); if (isset($by[$k])) $by[$k][] = $r; }
         foreach ($by as $k => $rows) $memo[$k] = $rows;
         $head = &ct_vessel_head_memo(); foreach (all('SELECT id, name, customer_id FROM vessels WHERE id IN (' . $in . ')') as $v) $head[(int)$v['id']] = ['name' => (string)$v['name'], 'customer_id' => (int)$v['customer_id']];
     } catch (Throwable $e) { /* the page reads per vessel as before */ }
@@ -313,7 +336,7 @@ function ct_vessel_head(int $vid): array { $m = &ct_vessel_head_memo(); if (!iss
 function ct_for_vessel(int $vid): array {
     if (!ct_has()) return [];
     $memo = &ct_vessel_memo(); if (isset($memo[$vid])) return $memo[$vid];   // R97-147: projects of the same vessel on one page ask once
-    return $memo[$vid] = all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id = ? AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name', [$vid]);
+    return $memo[$vid] = all('SELECT ct.*, cv.role AS vessel_role, cv.is_primary, ' . (co_has() ? 'co.name' : 'ct.company') . ' AS company_name FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id' . ct_lock_sql('ct') . ' ' . (co_has() ? 'LEFT JOIN companies co ON co.id = ct.company_id ' : '') . 'WHERE cv.vessel_id = ? AND ct.is_active = 1 ORDER BY cv.is_primary DESC, ct.full_name', [$vid]);
 }
 /** Filtered, paged list. $f: q, customer, vessel, category, status, soon, page */
 function ct_list(array $f, int $per = 50): array {
@@ -332,6 +355,7 @@ function ct_list(array $f, int $per = 50): array {
     if (($f['status'] ?? 'active') === 'active') $w[] = 'ct.is_active = 1'; elseif (($f['status'] ?? '') === 'inactive') $w[] = 'ct.is_active = 0';
     if (($f['soon'] ?? '') === 'birthday') $w[] = "ct.birthday IS NOT NULL AND DATEDIFF(DATE_ADD(ct.birthday, INTERVAL YEAR(CURDATE()) - YEAR(ct.birthday) + IF(DATE_FORMAT(ct.birthday,'%m-%d') < DATE_FORMAT(CURDATE(),'%m-%d'), 1, 0) YEAR), CURDATE()) BETWEEN 0 AND 30";
     elseif (($f['soon'] ?? '') === 'nameday') $w[] = "ct.nameday_md IS NOT NULL AND DATEDIFF(STR_TO_DATE(CONCAT(YEAR(CURDATE()) + IF(ct.nameday_md < DATE_FORMAT(CURDATE(),'%m-%d'), 1, 0), '-', ct.nameday_md), '%Y-%m-%d'), CURDATE()) BETWEEN 0 AND 30";
+    if (ct_lock_sql('ct') !== '') $w[] = 'ct.is_locked = 0';   // R97-409
     $where = $w ? 'WHERE ' . implode(' AND ', $w) : '';
     $from = "FROM contacts ct LEFT JOIN customers c ON c.id = ct.customer_id " . ($co ? "LEFT JOIN companies co ON co.id = ct.company_id " : "") . $where;
     $total = (int)scalar("SELECT COUNT(*) $from", $b);
@@ -345,7 +369,7 @@ function ct_list(array $f, int $per = 50): array {
 /** Birthdays and name days in the next $days days, soonest first. */
 function ct_upcoming(int $days = 30): array {
     if (!ct_has()) return [];
-    $rows = all('SELECT ct.id, ct.full_name, ct.company, ct.birthday, ct.nameday_md, c.name AS customer_name FROM contacts ct LEFT JOIN customers c ON c.id = ct.customer_id WHERE ct.is_active = 1 AND (ct.birthday IS NOT NULL OR ct.nameday_md IS NOT NULL)');
+    $rows = all('SELECT ct.id, ct.full_name, ct.company, ct.birthday, ct.nameday_md, c.name AS customer_name FROM contacts ct LEFT JOIN customers c ON c.id = ct.customer_id WHERE ct.is_active = 1' . ct_lock_sql('ct') . ' AND (ct.birthday IS NOT NULL OR ct.nameday_md IS NOT NULL)');
     $out = [];
     foreach ($rows as $r) {
         if ($r['birthday'] && ($n = ct_next(substr($r['birthday'], 5))) && $n['days'] <= $days) $out[] = ['kind' => 'birthday', 'contact' => $r, 'days' => $n['days'], 'date' => $n['date'], 'age' => ct_year_known($r['birthday']) ? (int)substr($n['date'], 0, 4) - (int)substr($r['birthday'], 0, 4) : null];
@@ -366,7 +390,7 @@ function ct_ids(array $f): array {
 }
 function ct_delete_many(array $ids): int {
     require_ct_manage();   // R75-005
-    $ids = array_values(array_filter(array_map('intval', $ids))); if (!$ids) return 0;
+    $ids = array_values(array_filter(array_map('intval', $ids), fn($i) => $i > 0 && !ct_lock_hidden($i))); if (!$ids) return 0;
     $in = implode(',', $ids);
     q("DELETE FROM contact_notes WHERE contact_id IN ($in)"); q("DELETE FROM contact_vessels WHERE contact_id IN ($in)");
     q("DELETE FROM contacts WHERE id IN ($in)");
@@ -374,7 +398,7 @@ function ct_delete_many(array $ids): int {
 }
 function ct_set_many(array $ids, string $field, ?string $value): int {
     require_staff();
-    $ids = array_values(array_filter(array_map('intval', $ids))); if (!$ids || !in_array($field, ['is_active', 'add_sub', 'remove_sub'], true)) return 0;
+    $ids = array_values(array_filter(array_map('intval', $ids), fn($i) => $i > 0 && !ct_lock_hidden($i))); if (!$ids || !in_array($field, ['is_active', 'add_sub', 'remove_sub'], true)) return 0;
     $in = implode(',', $ids);
     if ($field === 'is_active') q("UPDATE contacts SET is_active = ? WHERE id IN ($in)", [(int)$value]);
     elseif (isset(ct_subscriptions()[(string)$value])) {
@@ -434,6 +458,7 @@ function ct_save_from_post(int $id): int {
     $vals = [$cid, $coName, $name, $str('position', 120), $cat, $email ? strtolower($email) : null, $str('phone', 60), $str('mobile', 60), $bday, $nd, $str('interests', 4000), $uid, isset($_POST['is_active']) ? (int)!empty($_POST['is_active']) : 1];
     if ($id) {
         if (!one('SELECT id FROM contacts WHERE id = ?', [$id])) throw new RuntimeException(t('err.notfound'));
+        ct_lock_guard($id);   // R97-409
         $vals[] = $id;
         q('UPDATE contacts SET customer_id = ?, company = ?, full_name = ?, position = ?, category = ?, email = ?, phone = ?, mobile = ?, birthday = ?, nameday_md = ?, interests = ?, user_id = ?, is_active = ? WHERE id = ?', $vals);
     } else {
@@ -444,6 +469,7 @@ function ct_save_from_post(int $id): int {
     if (cc_has()) { $others = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['other_companies'] ?? []))))); q('DELETE FROM contact_companies WHERE contact_id = ?', [$id]); foreach (array_unique(array_merge($coid ? [$coid] : [], $others)) as $oc) if (scalar('SELECT 1 FROM companies WHERE id = ?', [$oc])) q('INSERT IGNORE INTO contact_companies (contact_id, company_id) VALUES (?, ?)', [$id, $oc]); }   // R85-002: a person may belong to several organisations
     if (co_has()) q('UPDATE contacts SET company_id = ?, channels = ?, subscriptions = ? WHERE id = ?', [$coid, $channels ?: null, $subs ?: null, $id]);
     if (ct_origin_has()) q('UPDATE contacts SET needs_review = 0 WHERE id = ? AND needs_review = 1', [$id]);   // R97-040: saved by a person = reviewed
+    if (!empty($_POST['lock_form']) && ct_lock_has() && ct_lock_sees()) ct_lock_set($id, !empty($_POST['is_locked']));   // R97-409
     if (!empty($_POST['grt_form']) && function_exists('grt_has') && grt_has()) { $ow = (int)($_POST['owner_id'] ?? 0); if ($ow && !scalar("SELECT 1 FROM customer_users WHERE id = ? AND is_active = 1 AND role IN ('staff','admin')", [$ow])) $ow = 0; q('UPDATE contacts SET owner_id = ?, greet_name = ? WHERE id = ?', [$ow ?: null, $str('greet_name', 60), $id]); grt_no_greet_set($id, !empty($_POST['no_greet']), t('grt.ng_why_form')); }   // R97-398: relationship owner, how to address, no greetings
     if (isset($_POST['nl_lang']) && function_exists('nl_tr_has') && nl_tr_has()) { $nlg = (string)$_POST['nl_lang']; q('UPDATE contacts SET nl_lang = ? WHERE id = ?', [isset(NL_LANGS[$nlg]) ? $nlg : null, $id]); }   // R97-203: the language this person receives newsletters in (empty = English)
     if (function_exists('kym_has') && kym_has() && isset($_POST['brands_form'])) kym_brand_set('contact', $id, (array)($_POST['brands'] ?? []));   // R97-050: the brand marking is set by hand on the form
@@ -464,12 +490,13 @@ function ct_save_from_post(int $id): int {
 }
 function ct_delete(int $id): void {
     require_ct_manage();   // R75-005
+    ct_lock_guard($id);
     q('DELETE FROM contact_notes WHERE contact_id = ?', [$id]);
     q('DELETE FROM contact_vessels WHERE contact_id = ?', [$id]);
     q('DELETE FROM contacts WHERE id = ?', [$id]);
 }
 function ct_note_add(int $cid, string $body): int {
-    $u = current_user();
+    ct_lock_guard($cid); $u = current_user();
     q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$cid, (int)$u['id'], mb_substr($body, 0, 8000)]);
     return (int) db()->lastInsertId();
 }
@@ -580,6 +607,7 @@ function ct_import(string $path, bool $dry): array {
             $c = $email ? one('SELECT * FROM contacts WHERE email = ? LIMIT 1', [$email]) : null;
             if (!$c) $c = one('SELECT * FROM contacts WHERE LOWER(full_name) = LOWER(?) AND (customer_id <=> ? OR LOWER(COALESCE(company, "")) = LOWER(?)' . (co_has() ? ' OR company_id <=> ?' : '') . ') LIMIT 1', co_has() ? [$name, $cid, $company, $coid] : [$name, $cid, $company]);
             if (!$c && $company === '') { $cands = all('SELECT * FROM contacts WHERE LOWER(full_name) = LOWER(?)', [$name]); if (count($cands) === 1) $c = $cands[0]; }
+            if ($c && ct_lock_hidden((int)$c['id'])) continue;   // R97-409: an import never touches a private contact the importer may not see
             if ($c) {
                 $fill = !empty($GLOBALS['ct_import_fill_only']);   // R97-041: for a contact that exists, fill only what is empty (category: only when still "Other")
                 $blank = fn(string $k) => !isset($c[$k]) || trim((string)$c[$k]) === '' || ($k === 'category' && $c[$k] === 'other');

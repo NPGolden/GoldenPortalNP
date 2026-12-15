@@ -33,7 +33,7 @@ function ex_vessels(array $g): void {
     foreach ($vs as $v) {
         $row = [$v['name'], $v['imo'], $v['customer_name'], $v['yard'], (string)($v['class_society'] ?? ''), (string)($v['flag'] ?? ''), (string)($v['info_url'] ?? ''), (int)$v['n_projects'], (int)$v['n_active'], $v['project_list']];
         if ($hasTk) $row[] = (int)scalar("SELECT COUNT(*) FROM tickets WHERE vessel_id = ? AND status NOT IN ('closed','cancelled','resolved')", [$v['id']]);
-        if ($hasCt) $row[] = (string)scalar("SELECT GROUP_CONCAT(CONCAT(ct.full_name, IF(cv.role IS NULL OR cv.role = '', '', CONCAT(' (', cv.role, ')'))) ORDER BY cv.is_primary DESC, ct.full_name SEPARATOR '; ') FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id AND ct.is_active = 1 WHERE cv.vessel_id = ?", [$v['id']]);
+        if ($hasCt) $row[] = (string)scalar("SELECT GROUP_CONCAT(CONCAT(ct.full_name, IF(cv.role IS NULL OR cv.role = '', '', CONCAT(' (', cv.role, ')'))) ORDER BY cv.is_primary DESC, ct.full_name SEPARATOR '; ') FROM contact_vessels cv JOIN contacts ct ON ct.id = cv.contact_id AND ct.is_active = 1" . ct_lock_sql('ct') . " WHERE cv.vessel_id = ?", [$v['id']]);
         $row[] = $v['is_active'] ? 'yes' : 'no'; $row[] = $v['created_at'] ? substr($v['created_at'], 0, 10) : '';
         $rows[] = $row;
     }

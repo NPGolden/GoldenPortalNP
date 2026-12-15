@@ -27,17 +27,21 @@ const CRM_PER_PAGE   = 50;
 
 function crm_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'crm_opps'") && (bool) scalar("SHOW TABLES LIKE 'crm_acts'"); } catch (Throwable $e) { $h = false; } } return $h; }
 function crm_me(): int { return (int)(current_user()['id'] ?? 0); }
-/** A limited staff role (employee, IT, HR, assistant, external accountant) never opens the CRM. */
+/** A limited staff role (employee, IT, HR, external accountant) never opens the CRM. The assistant of the management does, with full rights (R97-409). */
+/** R97-409: a private (locked) contact is not named on an opportunity, and an activity with one is not shown, to those who may not see it. */
+function crm_sel(string $sql): string { $l = function_exists('ct_lock_sql') ? ct_lock_sql('ct') : ''; return $l === '' ? $sql : str_replace([' ON ct.id = o.contact_id', ' ON ct.id = a.contact_id'], [' ON ct.id = o.contact_id' . $l, ' ON ct.id = a.contact_id' . $l], $sql); }
+function crm_act_lock(): string { return (function_exists('ct_lock_sql') && ct_lock_sql('ct') !== '') ? ' AND (a.contact_id IS NULL OR NOT EXISTS (SELECT 1 FROM contacts lk WHERE lk.id = a.contact_id AND lk.is_locked = 1))' : ''; }
+function crm_pa(): bool { return function_exists('pa_only') && pa_only(); }
 function crm_limited(): bool {
-    foreach (['emp_only', 'hr_only', 'it_only', 'pa_only'] as $fn) if (function_exists($fn) && $fn()) return true;
+    foreach (['emp_only', 'hr_only', 'it_only'] as $fn) if (function_exists($fn) && $fn()) return true;
     try { if (function_exists('staff_role_info') && (string)(staff_role_info()['scope'] ?? '') === 'payx') return true; } catch (Throwable $e) {}
     return false;
 }
-function crm_can(): bool { static $v = null; if ($v === null) $v = crm_has() && is_staff() && !crm_limited() && function_exists('of_visible') && of_visible(); return $v; }
+function crm_can(): bool { static $v = null; if ($v === null) $v = crm_has() && is_staff() && !crm_limited() && (crm_pa() || (function_exists('of_visible') && of_visible())); return $v; }
 /** Managers of the CRM: administrators, the management and the accounts with the Sales module. */
 function crm_manage(): bool {
     static $v = null; if ($v !== null) return $v; if (!crm_can()) return $v = false;
-    if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())) return $v = true;
+    if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can()) || crm_pa()) return $v = true;
     $u = current_user(); return $v = !empty($u['can_sales']) || !empty($u['can_management']);
 }
 function crm_require(): void { if (!crm_can()) throw new RuntimeException(t('err.noaccess')); }
@@ -92,7 +96,7 @@ function crm_opp_decorate(array $o): array {
     return $o;
 }
 function crm_opp_load(int $id): ?array {
-    if (!crm_has() || $id <= 0) return null; $o = one(CRM_OPP_SELECT . ' WHERE o.id = ?', [$id]); if (!$o) return null;
+    if (!crm_has() || $id <= 0) return null; $o = one(crm_sel(CRM_OPP_SELECT) . ' WHERE o.id = ?', [$id]); if (!$o) return null;
     $o = crm_opp_decorate($o); $o['events'] = all('SELECT * FROM crm_opp_events WHERE opp_id = ? ORDER BY id DESC', [$id]); return $o;
 }
 function crm_opp_can_edit(array $o): bool { return crm_can() && (crm_manage() || (int)$o['owner_id'] === crm_me() || (int)$o['created_by'] === crm_me()); }
@@ -111,10 +115,10 @@ function crm_opp_where(array $f): array {
 }
 function crm_opps(array $f = [], int $limit = 0, int $offset = 0): array {
     if (!crm_has()) return []; [$w, $a] = crm_opp_where($f);
-    $rows = all(CRM_OPP_SELECT . " WHERE {$w} ORDER BY o.status = 'open' DESC, o.next_action_at IS NULL, o.next_action_at, o.expected_close IS NULL, o.expected_close, o.id DESC" . ($limit ? ' LIMIT ' . (int)$limit . ' OFFSET ' . max(0, (int)$offset) : ''), $a);
+    $rows = all(crm_sel(CRM_OPP_SELECT) . " WHERE {$w} ORDER BY o.status = 'open' DESC, o.next_action_at IS NULL, o.next_action_at, o.expected_close IS NULL, o.expected_close, o.id DESC" . ($limit ? ' LIMIT ' . (int)$limit . ' OFFSET ' . max(0, (int)$offset) : ''), $a);
     return array_map('crm_opp_decorate', $rows);
 }
-function crm_opps_count(array $f = []): int { if (!crm_has()) return 0; [$w, $a] = crm_opp_where($f); return (int) scalar('SELECT COUNT(*) FROM crm_opps o LEFT JOIN companies co ON co.id = o.company_id LEFT JOIN vessels v ON v.id = o.vessel_id LEFT JOIN contacts ct ON ct.id = o.contact_id WHERE ' . $w, $a); }
+function crm_opps_count(array $f = []): int { if (!crm_has()) return 0; [$w, $a] = crm_opp_where($f); return (int) scalar(crm_sel('SELECT COUNT(*) FROM crm_opps o LEFT JOIN companies co ON co.id = o.company_id LEFT JOIN vessels v ON v.id = o.vessel_id LEFT JOIN contacts ct ON ct.id = o.contact_id WHERE ') . $w, $a); }
 /** Totals of the open opportunities (optionally of one owner) for the figures on top of the page and on the pipeline. */
 function crm_stats(int $owner = 0): array {
     $S = ['n' => 0, 'value' => 0.0, 'weighted' => 0.0, 'overdue' => 0, 'none' => 0, 'stuck' => 0, 'close_passed' => 0, 'by_stage' => []];
@@ -131,7 +135,7 @@ function crm_links_from_post(): array {
     $co = (int)($_POST['company_id'] ?? 0); $ve = (int)($_POST['vessel_id'] ?? 0); $ct = (int)($_POST['contact_id'] ?? 0);
     if ($co && !scalar('SELECT COUNT(*) FROM companies WHERE id = ?', [$co])) $co = 0;
     if ($ve && !scalar('SELECT COUNT(*) FROM vessels WHERE id = ?', [$ve])) $ve = 0;
-    if ($ct) { $c = one('SELECT id, company_id FROM contacts WHERE id = ?', [$ct]); if (!$c) $ct = 0; elseif (!$co && (int)$c['company_id']) $co = (int)$c['company_id']; }
+    if ($ct) { $c = (function_exists('ct_lock_hidden') && ct_lock_hidden($ct)) ? null : one('SELECT id, company_id FROM contacts WHERE id = ?', [$ct]); if (!$c) $ct = 0; elseif (!$co && (int)$c['company_id']) $co = (int)$c['company_id']; }
     $cu = $co ? (int) scalar('SELECT customer_id FROM companies WHERE id = ?', [$co]) : 0;
     if (!$cu && $ve) $cu = (int) scalar('SELECT customer_id FROM vessels WHERE id = ?', [$ve]);
     return ['company_id' => $co ?: null, 'vessel_id' => $ve ?: null, 'contact_id' => $ct ?: null, 'customer_id' => $cu ?: null];
@@ -289,10 +293,10 @@ function crm_act_where(array $f): array {
     if (!empty($f['open'])) $w[] = 'a.due_at IS NOT NULL AND a.done_at IS NULL';
     if (!empty($f['mine'])) { $w[] = 'a.due_at IS NOT NULL AND a.done_at IS NULL AND a.due_user_id = ?'; $a[] = crm_me(); }
     $q = trim((string)($f['q'] ?? '')); if ($q !== '') { $w[] = '(a.subject LIKE ? OR a.body LIKE ? OR co.name LIKE ? OR ct.full_name LIKE ? OR v.name LIKE ?)'; $l = '%' . $q . '%'; array_push($a, $l, $l, $l, $l, $l); }
-    return [implode(' AND ', $w), $a];
+    return [implode(' AND ', $w) . crm_act_lock(), $a];
 }
-function crm_acts(array $f = [], int $limit = CRM_PER_PAGE, int $offset = 0): array { if (!crm_has()) return []; [$w, $a] = crm_act_where($f); return all(CRM_ACT_SELECT . " WHERE {$w} ORDER BY " . (!empty($f['open']) || !empty($f['mine']) ? 'a.due_at, a.id' : 'a.act_at DESC, a.id DESC') . ' LIMIT ' . max(1, (int)$limit) . ' OFFSET ' . max(0, (int)$offset), $a); }
-function crm_acts_count(array $f = []): int { if (!crm_has()) return 0; [$w, $a] = crm_act_where($f); return (int) scalar('SELECT COUNT(*) FROM crm_acts a LEFT JOIN companies co ON co.id = a.company_id LEFT JOIN contacts ct ON ct.id = a.contact_id LEFT JOIN vessels v ON v.id = a.vessel_id WHERE ' . $w, $a); }
+function crm_acts(array $f = [], int $limit = CRM_PER_PAGE, int $offset = 0): array { if (!crm_has()) return []; [$w, $a] = crm_act_where($f); return all(crm_sel(CRM_ACT_SELECT) . " WHERE {$w} ORDER BY " . (!empty($f['open']) || !empty($f['mine']) ? 'a.due_at, a.id' : 'a.act_at DESC, a.id DESC') . ' LIMIT ' . max(1, (int)$limit) . ' OFFSET ' . max(0, (int)$offset), $a); }
+function crm_acts_count(array $f = []): int { if (!crm_has()) return 0; [$w, $a] = crm_act_where($f); return (int) scalar(crm_sel('SELECT COUNT(*) FROM crm_acts a LEFT JOIN companies co ON co.id = a.company_id LEFT JOIN contacts ct ON ct.id = a.contact_id LEFT JOIN vessels v ON v.id = a.vessel_id WHERE ') . $w, $a); }
 /** The number beside «CRM» in the menu: my follow-ups and my next actions that are due. Kept two minutes per person; an action of the CRM forgets it. */
 function crm_my_followups(): int {
     static $n = null; if ($n !== null) return $n; $me = crm_me(); $k = 'crmfu:' . $me;
@@ -391,12 +395,12 @@ function crm_timeline(array $ctx, int $limit = 80): array {
     $w = []; $a = [];
     if ($oppId) { $w[] = 'a.opp_id = ?'; $a[] = $oppId; }
     else { if ($coId) { $w[] = 'a.company_id = ?'; $a[] = $coId; } if ($ctIds) $w[] = 'a.contact_id IN (' . implode(',', $ctIds) . ')'; if ($vIds && !$coId) $w[] = 'a.vessel_id IN (' . implode(',', $vIds) . ')'; }
-    if ($w) foreach (all(CRM_ACT_SELECT . ' WHERE ' . implode(' OR ', $w) . ' ORDER BY a.act_at DESC, a.id DESC LIMIT ' . (int)$limit, $a) as $r)
+    if ($w) foreach (all(crm_sel(CRM_ACT_SELECT) . ' WHERE (' . implode(' OR ', $w) . ')' . crm_act_lock() . ' ORDER BY a.act_at DESC, a.id DESC LIMIT ' . (int)$limit, $a) as $r)
         $out[] = ['at' => (string)$r['act_at'], 'type' => 'act', 'kind' => (string)$r['kind'], 'title' => (string)$r['subject'], 'body' => (string)$r['body'], 'who' => (string)$r['user_name'], 'id' => (int)$r['id'], 'user_id' => (int)$r['user_id'], 'due_at' => $r['due_at'], 'done_at' => $r['done_at'], 'due_name' => (string)$r['due_name'], 'due_user_id' => (int)$r['due_user_id'],
                   'ctx' => array_filter(['contact' => $r['contact_name'], 'vessel' => $r['vessel'], 'opp' => $r['opp_no'], 'company' => $coId ? null : $r['company_name']]), 'url' => $r['opp_id'] ? url('crm_opp', ['id' => (int)$r['opp_id']]) : null];
     if ($oppId) { usort($out, fn($x, $y) => strcmp($y['at'], $x['at'])); return $out; }
     // notes written on the people
-    if ($ctIds) { try { foreach (all('SELECT n.id, n.body, n.created_at, n.contact_id, ct.full_name, u.full_name AS author FROM contact_notes n JOIN contacts ct ON ct.id = n.contact_id LEFT JOIN customer_users u ON u.id = n.author_id WHERE n.contact_id IN (' . implode(',', $ctIds) . ') ORDER BY n.id DESC LIMIT ' . (int)$limit) as $r)
+    if ($ctIds) { try { foreach (all('SELECT n.id, n.body, n.created_at, n.contact_id, ct.full_name, u.full_name AS author FROM contact_notes n JOIN contacts ct ON ct.id = n.contact_id' . ct_lock_sql('ct') . ' LEFT JOIN customer_users u ON u.id = n.author_id WHERE n.contact_id IN (' . implode(',', $ctIds) . ') ORDER BY n.id DESC LIMIT ' . (int)$limit) as $r)
         $out[] = ['at' => (string)$r['created_at'], 'type' => 'cnote', 'kind' => 'cnote', 'title' => t('crm.tl_cnote'), 'body' => (string)$r['body'], 'who' => (string)$r['author'], 'ctx' => ['contact' => $r['full_name']], 'url' => url('contact', ['id' => (int)$r['contact_id']])]; } catch (Throwable $e) {} }
     // follow-up of the offers of the account / vessel
     $sc = $S ? crm_scope_sql($S, 'p.customer_id', 'COALESCE(f.vessel_id, p.vessel_id)') : ($vIds ? ['COALESCE(f.vessel_id, p.vessel_id) IN (' . implode(',', $vIds) . ')', []] : null);

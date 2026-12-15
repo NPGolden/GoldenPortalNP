@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Private contacts (v1.335.0): concerns external contacts only. The CEO, the General Manager and the assistants of the management see them; nothing changes for the records of colleagues.',
       'Season decoration (v1.334.1): snowfall with a greeting on the sign-in page and a string of lights under the top bar from 15 December to 6 January; no change in HR.',
       'IT support (v1.329.3): the priority of an IT ticket is set by the IT department. The Golden HR app has IT support on the More screen with your IT tickets and their progress.',
       'Wishes to contacts (v1.329.2): wishes are no longer sent by the portal; they are placed as drafts in Outlook and each colleague sends his own.',

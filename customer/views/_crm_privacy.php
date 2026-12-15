@@ -3,7 +3,7 @@
  *   &person=<contact> — the card of one person · &page= */
 if (!function_exists('crm_gdpr_has') || !crm_gdpr_has() || !crm_manage()) { echo '<div class="card"><div class="empty">' . tt('err.noaccess') . '</div></div>'; return; }
 $can = crm_gdpr_can(); $m = crm_retention_months(); $pg = max(1, (int)($_GET['page'] ?? 1)); $total = (int) crm_gdpr_stale(1, 0, true); $rows = crm_gdpr_stale(CRM_PER_PAGE, ($pg - 1) * CRM_PER_PAGE); $reg = crm_gdpr_register(100);
-$pid = (int)($_GET['person'] ?? 0); $P = $pid ? one('SELECT ct.id, ct.full_name, ct.email, ct.user_id, COALESCE(co.name, ct.company) AS company_name FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE ct.id = ?', [$pid]) : null; $cnt = $P ? crm_gdpr_counts($pid) : [];
+$pid = (int)($_GET['person'] ?? 0); $P = $pid ? one('SELECT ct.id, ct.full_name, ct.email, ct.user_id, COALESCE(co.name, ct.company) AS company_name FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id WHERE ct.id = ?' . ct_lock_sql('ct') . '', [$pid]) : null; $cnt = $P ? crm_gdpr_counts($pid) : [];
 $er = 0; $ex = 0; foreach ($reg as $r) { if ($r['kind'] === 'erase') $er++; else $ex++; }
 ?>
 <div class="kpi kpi--4" style="margin-bottom:16px;">
