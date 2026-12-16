@@ -6755,3 +6755,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, demo accounts).** Function: page outside the menu of the account refused (employee account asking for Tickets, administration log, a path, a list instead of text); add twice keeps one; order keeps only what is pinned and ignores unknown and repeated names; up, down, remove; unknown operation refused; the 13th favorite refused. Browser: star pins without leaving the page, the star turns gold in the group, drag moves the line and the order is saved, Alt with arrow moves it, the star in Favorites removes it; requests carry the token; no script errors. Pages of an employee, an accountant (Italian) and the CEO (Greek) without warnings. The menu was looked at in a picture inside the frame.
 
 **Not tested.** The route through `index.php` on the live server with a signed-in account; a phone; the compact menu.
+
+## §695 Transport and drivers: Quick transport (GAS-CP-R97-417, v1.336.1)
+
+**Asked by the warehouse.** For the runs to the vessels: next to From purchase orders of a project, one more short form for a new transport with only the driver, a pick-up point, a drop-off point and the start time.
+
+**Code.** `app/drv.php`: `drv_quick_places()` (warehouses and vessels by name), `drv_quick_from_post()` (five values checked, a point equal to the name of a warehouse or a vessel is linked to it, the rest is passed to `drv_save_from_post()`), action `drv_quick` in `drv_handle_action()`; routed in the switch of `app/pm_actions.php`. `views/drivers.php`: section Quick transport in the card New transport, between the purchase orders and General purpose transport, with one list of places for both points. Nine texts in six languages. No database change.
+
+**Tests (bench, invented places) — through the dispatcher.** Warehouse to vessel: transport created, planned for the driver and the day with the start time, both points linked, the address of the vessel filled in, names written as in the list whatever the capitals typed. Free text both sides: created as typed. Refused: no start time, no driver, day in the past, a person who is not staff, a list instead of text. An account that is not a planner: no access. Page in English and Greek without warnings; looked at in a picture inside the frame.
+
+**Not tested.** On the live site by a planner; the notice on the phone of a driver.

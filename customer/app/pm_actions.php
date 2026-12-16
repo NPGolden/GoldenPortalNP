@@ -979,7 +979,7 @@ function pm_handle_action(string $action, string $page): bool {
         case 'lot_split': case 'lot_edit': { lot_handle_action($action); exit; }   // R97-370
         case 'dns_save': case 'dns_ship': case 'dns_reopen': { dns_handle_action($action); exit; }   // R97-364
         case 'drv_gp_save': case 'drv_gp_new': case 'drv_gp_cancel': { drv_handle_action($action); exit; }   // R97-411 (R97-412: the three actions were not routed here, so nothing was saved)
-        case 'drv_save': case 'drv_assign': case 'drv_move': case 'drv_state': case 'drv_regular': case 'drv_mark': case 'drv_po_add': case 'drv_dn_add': case 'drv_notify': { drv_handle_action($action); exit; }   // R97-358
+        case 'drv_save': case 'drv_assign': case 'drv_move': case 'drv_state': case 'drv_regular': case 'drv_mark': case 'drv_po_add': case 'drv_dn_add': case 'drv_notify': case 'drv_quick': /* R97-417 */ { drv_handle_action($action); exit; }   // R97-358
         case 'psa_decide': case 'psa_send': case 'psa_req_invoice': { psa_handle_action($action); exit; }   // R97-353
         case 'ps_save': { require_staff(); $oid = (int)$_POST['id']; ps_save_from_post(); flash('good', t('ps.saved')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#subs'); }
         case 'ps_delete': { require_staff(); $oid = ps_delete((int)$_POST['ps_id']); flash('good', t('ps.deleted')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#subs'); }

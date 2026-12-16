@@ -289,6 +289,18 @@ function drv_save_from_post(): int {
     if ($driver && in_array($status, DRV_OPEN, true)) { drv_tell([$driver], $j, (!$old || $moved) ? 'assigned' : 'changed'); if (!$old || $moved) drv_tell(array_diff(drv_followers($j), [$driver]), $j, 'planned', (string)$j['driver_name']); }
     return $id;
 }
+/** POST drv_quick (R97-417): a transport in one line — driver, day, start time, pick-up point and drop-off point. A point that is the name of a warehouse or of a vessel is linked to it (its address is filled in); anything else is kept as typed. */
+function drv_quick_places(): array { $o = []; try { foreach ((function_exists('stk_warehouses') ? stk_warehouses() : []) as $w) $o[] = ['warehouse', (int)$w['id'], trim((string)$w['code'] . ' ' . (string)$w['name']), (string)($w['location'] ?? '')]; } catch (Throwable $e) {} if (drv_x_has()) foreach (drv_vessels() as $v) $o[] = ['vessel', (int)$v['id'], (string)$v['name'], '']; return $o; }
+function drv_quick_from_post(): int {
+    $from = drv_clean(is_string($_POST['q_from'] ?? null) ? $_POST['q_from'] : '', 160); $to = drv_clean(is_string($_POST['q_to'] ?? null) ? $_POST['q_to'] : '', 160);
+    $driver = (int)($_POST['driver_id'] ?? 0); $plan = drv_date((string)($_POST['plan_date'] ?? '')); $start = drv_time(is_string($_POST['q_start'] ?? null) ? $_POST['q_start'] : '');
+    if ($from === '' || $to === '' || !$driver || !$plan || !$start) throw new RuntimeException(t('drv.q_e_need')); if ($plan < drv_today()) throw new RuntimeException(t('drv.gp_e_past'));
+    $find = function (string $s): ?array { $k = mb_strtolower($s); foreach (drv_quick_places() as $pl) if (mb_strtolower($pl[2]) === $k) return $pl; return null; }; $a = $find($from); $b = $find($to); if ($a) $from = $a[2]; if ($b) $to = $b[2];
+    $P = ['title' => mb_substr($from . ' → ' . $to, 0, 200), 'from_name' => $from, 'to_name' => $to, 'driver_id' => $driver, 'plan_date' => $plan, 'win_from' => substr($start, 0, 5), 'to_kind' => $b ? $b[0] : 'other'];
+    if ($a && $a[0] === 'warehouse') { $P['from_kind'] = 'warehouse'; $P['from_wh'] = $a[1]; } elseif ($a) { $P['from_kind'] = 'vessel'; $P['from_vessel_id'] = $a[1]; }
+    if ($b && $b[0] === 'warehouse') { $P['warehouse_id'] = $b[1]; $P['to_addr'] = $b[3]; } elseif ($b) $P['to_vessel_id'] = $b[1];
+    $_POST = $P; return drv_save_from_post();
+}
 /** POST drv_assign: ids[] + driver_id + plan_date (+ vehicle) — jobs of the pool, or of another run, given to a person and a day. */
 function drv_assign_from_post(): int {
     $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? []))))), 0, 60); $driver = (int)($_POST['driver_id'] ?? 0); $date = drv_date((string)($_POST['plan_date'] ?? '')); $P = drv_people();
@@ -475,7 +487,7 @@ function drv_handle_action(string $action): bool {
         } catch (RuntimeException $e) { flash('bad', $e->getMessage()); if ($action === 'drv_gp_save') redirect('drivers', ['_r' => uniqid()]); }
         redirect('transport_request', ['_r' => uniqid()]); return true;
     }
-    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
+    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify', 'drv_quick'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
     $keep = array_filter(['date' => drv_date((string)($_POST['date'] ?? '')), 'driver' => (int)($_POST['f_driver'] ?? 0) ?: null, '_r' => uniqid()]);
     try {
         if ($action === 'drv_mark') {   // the driver himself (My transport page), or the dispatcher for him
@@ -487,6 +499,7 @@ function drv_handle_action(string $action): bool {
             if (($_POST['back'] ?? '') === 'sub' && !empty($j['ps_id']) && function_exists('psa_row') && ($ps_ = psa_row((int)$j['ps_id']))) redirect('production_order', ['id' => (int)$ps_['order_id'], '_r' => uniqid()], '#subs');
             if (($_POST['back'] ?? '') === 'po' && $j['po_id']) redirect('purchase_order', ['id' => (int)$j['po_id'], '_r' => uniqid()], '#drv'); if (($_POST['back'] ?? '') === 'dn' && $j['dn_id']) redirect('delivery_note', ['id' => (int)$j['dn_id'], '_r' => uniqid()], '#drv');
             redirect('drivers', ['id' => $id, '_r' => uniqid()]); }
+        if ($action === 'drv_quick') { try { $id = drv_quick_from_post(); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('drivers', ['new' => 1, '_r' => uniqid()], '#quick'); } $j = drv_load($id); flash('good', t('drv.q_made', ['no' => (string)$j['job_no'], 'n' => (string)$j['driver_name']])); redirect('drivers', ['date' => (string)$j['plan_date'], '_r' => uniqid()], '#runs'); }   // R97-417
         if ($action === 'drv_assign') { $n = drv_assign_from_post(); flash('good', t('drv.assigned', ['n' => $n])); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()]); }
         if ($action === 'drv_po_add') { [$n, $b] = drv_po_add_from_post(); flash($n ? 'good' : 'bad', t('drv.po_added', ['n' => $n]) . ($b ? ' ' . t('drv.po_refused', ['n' => $b]) : '')); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()], (int)($_POST['driver_id'] ?? 0) ? '#runs' : '#pool'); }
         if ($action === 'drv_dn_add') { [$n, $b] = drv_dn_add_from_post(); flash($n ? 'good' : 'bad', t('drv.dn_added', ['n' => $n]) . ($b ? ' ' . t('drv.dn_refused', ['n' => $b]) : '')); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()], (int)($_POST['driver_id'] ?? 0) ? '#runs' : '#pool'); }

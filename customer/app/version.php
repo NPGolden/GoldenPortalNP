@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.336.0';
+const CP_VERSION = '1.336.1';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-417', 'version' => '1.336.1', 'date' => '2026-12-16', 'title' => 'Transport and drivers: Quick transport under New transport - pick-up point, drop-off point, driver, day and start time in one line', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-416', 'version' => '1.336.0', 'date' => '2026-12-16', 'title' => 'Menu: Favorites under the first lines - any menu line pinned with a star, shown with its counter, put in order by dragging, kept on the account', 'db' => 'install/migrate_cp_r97_416_menu_favourites.sql', 'check' => 'r9d8'],
         ['ref' => 'GAS-CP-R97-415', 'version' => '1.335.6', 'date' => '2026-12-16', 'title' => 'Received per project: lot (drum) choice on the lines of items kept by lot when delivery notes are issued from the ticked lines', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-414', 'version' => '1.335.5', 'date' => '2026-12-16', 'title' => 'QHSE, Hazards and risk assessment: third factor Severity; risk score likelihood x impact x severity with level limits set by the Management', 'db' => null, 'check' => null],

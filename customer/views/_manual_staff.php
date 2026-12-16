@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Quick transport (v1.336.1): planners can now create a transport with only the pick-up point, the drop-off point, the driver, the day and the start time. If you are the driver you are told at once and it appears in My transport.',
       'Favorites in the menu (v1.336.0): point to a line of the menu and press the star to keep it in Favorites at the top, with its counter; press the gold star to remove it, and drag the lines of Favorites to put them in order. Your favorites follow your account on every device.',
       'Received per project (v1.335.6): for a line marked by lot (cable drums), tick the line and give the quantity you take from each lot; the quantity to send is the sum of the lots.',
       'Hazards and risk assessment (v1.335.5): the hazards of the QHSE register are now assessed with three factors, likelihood, impact and severity. Nothing changes in how you report an incident or a near miss.',

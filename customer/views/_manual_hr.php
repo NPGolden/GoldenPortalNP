@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Quick transport (v1.336.1): a shorter form to create a transport on Transport and drivers; nothing changes for HR.',
       'Favorites in the menu (v1.336.0): pin the HR pages you use most with the star at the right end of the menu line; they are shown at the top of the menu with their counters and follow your account.',
       'Received per project (v1.335.6): the warehouse now chooses the lot of cables on this page; nothing changes for HR.',
       'Hazards and risk assessment (v1.335.5): the QHSE register of hazards uses three factors; nothing changes for HR.',

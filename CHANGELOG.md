@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.336.0** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.336.1** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.336.1 | GAS-CP-R97-417 | 2026-12-16 | Transport and drivers: Quick transport under New transport - pick-up point, drop-off point, driver, day and start time in one line | — |
 | 1.336.0 | GAS-CP-R97-416 | 2026-12-16 | Menu: Favorites under the first lines - any menu line pinned with a star, shown with its counter, put in order by dragging, kept on the account | `install/migrate_cp_r97_416_menu_favourites.sql` |
 | 1.335.6 | GAS-CP-R97-415 | 2026-12-16 | Received per project: lot (drum) choice on the lines of items kept by lot when delivery notes are issued from the ticked lines | — |
 | 1.335.5 | GAS-CP-R97-414 | 2026-12-16 | QHSE, Hazards and risk assessment: third factor Severity; risk score likelihood x impact x severity with level limits set by the Management | — |

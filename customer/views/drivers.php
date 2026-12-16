@@ -79,6 +79,18 @@ $form = function (?array $j) use ($whs, $projects, $F, $dx, $vsl) { $v = fn(stri
     <div class="field"><label><?= tt('drv.new_po_pick') ?></label><select name="po[]" multiple size="<?= min(10, max(4, array_sum(array_map('count', $pick_)) + count($pick_))) ?>" required style="width:100%;height:auto;" data-nosearch><?php foreach ($pick_ as $g_ => $os_): ?><optgroup label="<?= e($g_) ?>"><?php foreach ($os_ as [$oid_, $ol_]): ?><option value="<?= $oid_ ?>"><?= e($ol_) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></div>
     <div class="btn-row drv-prog" style="margin-top:8px;"><select name="driver_id" title="<?= tt('drv.f_driver') ?>"><?= drv_people_options() ?></select> <input type="date" name="plan_date" value="<?= e($F['date']) ?>" title="<?= tt('drv.f_day') ?>"> <?= drv_vehicle_field() ?> <button class="btn btn--gold btn--sm" type="submit">🚚 <?= tt('drv.new_po_go') ?></button> <span class="hint"><?= tt('drv.po_add_hint') ?></span></div>
   </form><?php endif; ?>
+  <h3 id="quick" style="margin:16px 0 4px;border-top:1px solid var(--line,#E3E7EE);padding-top:12px;">⚡ <?= tt('drv.q_title') ?></h3><p class="hint"><?= tt('drv.q_hint') ?></p>
+  <form method="post" action="<?= url('drivers') ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="drv_quick">
+    <datalist id="drv-places"><?php foreach (drv_quick_places() as $pl_): ?><option value="<?= e($pl_[2]) ?>"><?= $pl_[0] === 'vessel' ? '⛵' : '🏬' ?></option><?php endforeach; ?></datalist>
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));">
+      <div class="field"><label>📦 <?= tt('drv.q_from') ?></label><input name="q_from" maxlength="160" required list="drv-places" autocomplete="off" placeholder="<?= tt('drv.q_ph') ?>"></div>
+      <div class="field"><label>🏁 <?= tt('drv.q_to') ?></label><input name="q_to" maxlength="160" required list="drv-places" autocomplete="off" placeholder="<?= tt('drv.q_ph') ?>"></div>
+      <div class="field"><label>🚚 <?= tt('drv.f_driver') ?></label><select name="driver_id" required><?= drv_people_options() ?></select></div>
+      <div class="field"><label><?= tt('drv.f_day') ?></label><input type="date" name="plan_date" required min="<?= e(drv_today()) ?>" value="<?= e(max($F['date'], drv_today())) ?>"></div>
+      <div class="field"><label>🕒 <?= tt('drv.q_start') ?></label><input type="time" name="q_start" required></div>
+      <div class="field"><label>&nbsp;</label><button class="btn btn--gold" type="submit">🚚 <?= tt('drv.q_go') ?></button></div>
+    </div>
+  </form>
   <h3 style="margin:16px 0 4px;border-top:1px solid var(--line,#E3E7EE);padding-top:12px;">✍ <?= tt('drv.new_free') ?></h3><p class="hint"><?= tt('drv.new_hint') ?></p><?= $form(null) ?></div><?php endif; ?>
 <form method="get" action="<?= url('drivers') ?>" class="card card--tight filter-bar" style="margin-bottom:12px;"><input type="hidden" name="p" value="drivers">
   <div class="btn-row"><label class="hint"><?= tt('drv.f_day') ?> <input type="date" name="date" value="<?= e($F['date']) ?>"></label>
