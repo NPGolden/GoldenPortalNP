@@ -6711,3 +6711,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests.** Through `pm_handle_action()` on the bench: Management saves the list (message Saved: 2 people); a named person sends a request (in the pool, message with the number) and takes it back; a project manager is refused the list; a person not named is refused the request. Actions posted by the other pages made in releases 398 to 411 checked to be routed.
 
 **Rule from now on.** A new action is tested through the dispatcher.
+
+## §691 IT tickets: the note of the work form is kept (GAS-CP-R97-413, v1.335.4)
+
+**Reported (IT department).** The notes on the tickets do not work: when they are saved they disappear.
+
+**Cause.** `itk_update_from_post()` used the note only when the status changed (as the note of the history line, and as the solution with Resolved). Saved with the same status, the text was dropped without a message. It was so since the IT tickets were made; it is not from release 402.
+
+**Code.** `app/itk.php`, `itk_update_from_post()`: a note from the IT department is always kept — the solution when the ticket is or becomes Resolved (event `solution` when only the text is corrected), otherwise an internal comment in the conversation. Hint of the field reworded in six languages. No database change.
+
+**Tests (bench, invented people) — 8 new checks, all passed, one of them through the dispatcher.** Note without change of status kept as internal note; with a change of status kept and in the history; save without note adds nothing; with Resolved it is the solution and not a comment; already resolved: the solution is corrected; from the app kept too (6). The person sees none of the internal notes; a note sent by the person through the work form is ignored (2). The 22 checks of release 402 still pass.

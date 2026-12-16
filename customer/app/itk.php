@@ -90,6 +90,11 @@ function itk_update_from_post(): int {
         else q('UPDATE tickets SET status = ?, resolved_at = NULL, closed_at = NULL WHERE id = ?', [$st, $id]);
         tk_event($id, 'status_' . $st, $note !== '' ? $note : null);
     }
+    /* R97-413: a note typed in the work form is never lost. With «Resolved» it is the solution the person reads (also when the ticket is already resolved and only the text is corrected);
+       in every other case it is kept in the conversation as an internal note of the IT department. Before, a note saved without a change of status disappeared. */
+    if ($agent && $note !== '') { $now = (string) scalar('SELECT status FROM tickets WHERE id = ?', [$id]);
+        if ($now === 'resolved') { if ($st === '' || $st === $t['status']) { q('UPDATE tickets SET resolution = ? WHERE id = ?', [$note, $id]); tk_event($id, 'solution', $note); } }
+        else q('INSERT INTO ticket_comments (ticket_id, parent_id, user_id, author, side, visibility, body, ip) VALUES (?,NULL,?,?,?,?,?,?)', [$id, (int)$u['id'], (string)$u['full_name'], 'golden', 'internal', $note, tk_ip()]); }
     /* R97-402: the priority is set by the IT department (the operator of the ticket); the change is written in the history and the person who opened the ticket is told */
     $np = (string)($_POST['priority'] ?? ''); if ($np !== '' && $np !== (string)$t['priority']) { if (!$agent) throw new RuntimeException(t('itk.e_priority')); $P = tk_priorities(); if (!isset($P[$np])) throw new RuntimeException(t('err.notfound'));
         q('UPDATE tickets SET priority = ? WHERE id = ?', [$np, $id]); tk_event($id, 'priority', ($P[$t['priority']] ?? (string)$t['priority']) . ' → ' . $P[$np]); if (function_exists('cache_set')) cache_set('itk_dash', null, 1); }
