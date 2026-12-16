@@ -6775,3 +6775,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented document) — through the dispatcher.** First invoice with more to follow: listed, proforma open. Same number again and the number of another payable: refused. Negative amount: refused. Amount typed 1.250,50 read as 1250.50. Invoice taken off; unknown row refused. Account outside Payables: no access. Third invoice as last: proforma closed, numbers joined, date of the last invoice, proforma number kept. After closing: refused. Pages in English and Greek without warnings; looked at in pictures inside the frame.
 
 **Not tested.** With a live proforma, a real PDF and the statement of the supplier printed after closing.
+
+## §697 In / Out: a second In on the same day is refused (GAS-CP-R97-419, v1.337.1)
+
+**Reported.** The platform lets people make double In entries; the system must stop them.
+
+**Before.** A second In while the person was In was stored with the mark In twice and waited for a decision of the manager.
+
+**Code.** `app/io.php` `io_punch()`: when the last entry of the person that is not rejected is an In of the same local day, a new In throws the message `io.e_double` with the time of that In and nothing is stored. An In left open from the day before keeps the old behaviour (stored, marked `double`). `api/v1/index.php` `POST /inout/punch`: a refused entry answers 409 with the reason and the state; the apps show the answer of the portal as it is. One text in six languages. No database change.
+
+**Tests (bench, demo account) — 10 of 10.** First In stored; second and third In refused with the time, nothing stored; the same entry with the same identifier answered with the stored one; Out stored; In after Out stored; In again refused; after the manager rejected the open In a new In is accepted; In left open the day before does not block the new day and is marked; Out without In still stored and marked.
+
+**Not tested.** The button on the portal page from the network of a company site, and a phone.

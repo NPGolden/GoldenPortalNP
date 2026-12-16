@@ -117,7 +117,8 @@ function io_punch(int $uid, array $in): array {
         if ($kind === 'out' && $sec < $e - $tol) $flags[] = 'early';
     }
     $st = io_state($uid, $ts);
-    if ($kind === 'in' && $st['state'] === 'in') $flags[] = 'double';
+    if ($kind === 'in' && $st['state'] === 'in' && (string)($st['last']['local_day'] ?? '') === $day) throw new RuntimeException(t('io.e_double', ['t' => substr((string)$st['last']['local_time'], 0, 5)]));   /* R97-419: a second In on the same day, without an Out between, is refused — nothing is stored */
+    if ($kind === 'in' && $st['state'] === 'in') $flags[] = 'double';   /* an In left open from the day before: accepted and flagged, as before */
     if ($kind === 'out' && $st['state'] !== 'in') $flags[] = 'noin';
     $status = array_intersect($flags, IO_EXC) ? 'pending' : 'auto';
     q('INSERT INTO io_entries (uuid, user_id, kind, at_utc, tz_min, local_day, local_time, lat, lng, acc_m, site_id, dist_m, source, ip, late_sync, flags, status, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',

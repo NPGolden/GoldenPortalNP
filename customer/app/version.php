@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.337.0';
+const CP_VERSION = '1.337.1';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-419', 'version' => '1.337.1', 'date' => '2026-12-16', 'title' => 'In / Out: a second In on the same day without an Out between is refused, in the portal and in the apps', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-418', 'version' => '1.337.0', 'date' => '2026-12-16', 'title' => 'Payables: several sales invoices of the supplier assigned to one proforma - number, date, amount and document each; the proforma closes with the last one', 'db' => 'install/migrate_cp_r97_418_si_proforma_invoices.sql', 'check' => 'r9d9'],
         ['ref' => 'GAS-CP-R97-417', 'version' => '1.336.1', 'date' => '2026-12-16', 'title' => 'Transport and drivers: Quick transport under New transport - pick-up point, drop-off point, driver, day and start time in one line', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-416', 'version' => '1.336.0', 'date' => '2026-12-16', 'title' => 'Menu: Favorites under the first lines - any menu line pinned with a star, shown with its counter, put in order by dragging, kept on the account', 'db' => 'install/migrate_cp_r97_416_menu_favourites.sql', 'check' => 'r9d8'],

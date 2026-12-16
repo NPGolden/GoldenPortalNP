@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'In / Out (v1.337.1): a second In on the same day is now refused, so the exceptions of your team no longer fill with In twice; an In left open from the day before is still shown for your decision.',
       'Payables (v1.337.0): when a prepaid order of your project is received in parts, Accounting now records each sales invoice of the supplier on the proforma; the project costs do not change.',
       'Quick transport (v1.336.1): a run to a vessel can be created by the planners in one line (pick-up point, drop-off point, driver, day, start time); it appears on the board of Transport and drivers like every other transport.',
       'Favorites in the menu (v1.336.0): pin the pages you follow most, for example Tickets, Work orders or Planning, with the star at the right end of the menu line; they stay at the top with their counters. Drag to put them in order.',

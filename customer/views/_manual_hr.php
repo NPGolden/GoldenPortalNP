@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'In / Out (v1.337.1): double In entries on the same day are refused at the moment they are made, in the portal and in the apps; nothing is stored. Older double entries stay in the exceptions to be decided.',
       'Payables (v1.337.0): several sales invoices can be assigned to one proforma of a supplier; nothing changes for HR.',
       'Quick transport (v1.336.1): a shorter form to create a transport on Transport and drivers; nothing changes for HR.',
       'Favorites in the menu (v1.336.0): pin the HR pages you use most with the star at the right end of the menu line; they are shown at the top of the menu with their counters and follow your account.',
