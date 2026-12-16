@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.335.1** (build 2026-12-15). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.335.2** (build 2026-12-15). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.335.2 | GAS-CP-R97-411 | 2026-12-16 | Transport and drivers: general purpose transport requests without purchase order or delivery note, by the people the Management names in the settings; page Transport request | — |
 | 1.335.1 | GAS-CP-R97-410 | 2026-12-15 | Private contacts: opened only with the authenticator code; the CEO is told when a lock is removed; hidden also from newsletter subscribers, recipients of issues and the counters of people | — |
 | 1.335.0 | GAS-CP-R97-409 | 2026-12-15 | Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM | `install/migrate_cp_r97_409_contact_lock.sql` |
 | 1.334.1 | GAS-CP-R97-408 | 2026-12-15 | Season decoration from 15 December to 6 January: gold and white snowfall with a greeting on the sign-in page, and a string of gold and green lights under the top bar inside the portal; style only, no script, movement stops under the reduce-motion setting of the device; it switches itself on and off by the date | — |

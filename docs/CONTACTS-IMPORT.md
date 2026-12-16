@@ -6689,3 +6689,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people) — 14 + 5 + 2 checks, all passed.** Assistant: lock without code; closed until the code; change, note and removal refused without it; another contact not affected; with the code all pass; closed again after two minutes; removal tells the CEO and not the person who did it; way back limited (14). Other user: never asked for a code; subscribers and recipients of an issue without the private person; counters (5). CEO sees and counts all (2). The 25 checks of release 409 still pass. Locked page looked at in a picture.
 
 **Not tested.** A real authenticator code (the bench simulates the open state); the notice as push on a phone.
+
+## §689 Transport and drivers: general purpose transport requests by named people (GAS-CP-R97-411, v1.335.2)
+
+**Asked.** To decide in the settings which people may add transport requests without purchase order or parts, as general purpose transport.
+
+**Code.** `app/drv.php`: setting `drv_gp` (`drv_gp_ids()`), `drv_gp_admin()`, `drv_gp_can()`, `drv_gp_save_from_post()`, `drv_gp_new_from_post()` (passes only the allowed fields to `drv_save_from_post()`; tells Procurement and the Warehouse), `drv_gp_cancel_from_post()`, `drv_gp_mine()`, `DRV_GP_PER_DAY` = 10; actions `drv_gp_save`, `drv_gp_new`, `drv_gp_cancel`. New page `views/transport_request.php`. `views/drivers.php`: the settings card. Page in `index.php`, in the page and action lists of the limited roles, and in the menu. 26 texts in six languages; Other transport renamed General purpose transport. No database change.
+
+**Tests (bench, invented people) — 20 checks, all passed.** Management names the people, unknown ids dropped; another person cannot change the list (2). Named employee: may ask but does not programme; request in the pool; driver, day, order, note, payment, warehouse and project sent with it are ignored; day and time kept; those who programme are told; listed under My requests; empty request and past day refused; taken back while waiting, not once programmed, never somebody else's; 11th of 24 hours refused (12). Person not named: refused, nothing written (2). Planner: may always ask, sees the request in the pool (4). Pages in English and Greek without warnings; the page looked at in a picture inside the frame.
+
+**Not included.** The request from the mobile apps (portal page only).

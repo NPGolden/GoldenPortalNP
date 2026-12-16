@@ -24,6 +24,32 @@ function drv_can(): bool {
     return $v = (($u['role'] ?? '') === 'admin') || (function_exists('mgmt_can') && mgmt_can()) || (function_exists('pr_can') && pr_can()) || (function_exists('pm_is_pm') && pm_is_pm())
         || (function_exists('pm_is_manager') && pm_is_manager()) || (function_exists('pjd_is') && pjd_is());
 }
+/* ---- R97-411: general purpose transport — a request without purchase order or delivery note, by the people the Management named in the settings.
+ * The named person does not programme: the request goes to «To be programmed» and those who programme the transport are told. */
+const DRV_GP_PER_DAY = 10;   // requests one named person may add in 24 hours
+function drv_gp_ids(): array { return array_values(array_filter(array_map('intval', explode(',', (string) cp_setting('drv_gp', ''))))); }
+function drv_gp_admin(): bool { $u = current_user(); return (bool)$u && is_staff() && ((($u['role'] ?? '') === 'admin') || (function_exists('mgmt_can') && mgmt_can())); }
+/** May add a general purpose request: a named person, and whoever programmes the transport anyway. */
+function drv_gp_can(): bool { static $v = null; if ($v !== null) return $v; $u = current_user(); if (!$u || !is_staff() || !drv_has()) return $v = false; return $v = drv_can() || in_array((int)$u['id'], drv_gp_ids(), true); }
+function drv_gp_save_from_post(): int { if (!drv_gp_admin()) throw new RuntimeException(t('err.noaccess')); $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['ids'] ?? []))))); $ids = array_slice(array_values(array_intersect($ids, array_keys(drv_people()))), 0, 200); cp_setting_set('drv_gp', implode(',', $ids)); return count($ids); }
+function drv_gp_today(): int { $u = current_user(); return (int) scalar("SELECT COUNT(*) FROM drv_jobs WHERE created_by = ? AND src = 'other' AND po_id IS NULL AND dn_id IS NULL AND created_at > (NOW() - INTERVAL 24 HOUR)", [(int)$u['id']]); }
+function drv_gp_mine(): array { $u = current_user(); return all(DRV_SELECT . " WHERE j.created_by = ? AND j.src = 'other' AND j.po_id IS NULL AND j.dn_id IS NULL ORDER BY j.id DESC LIMIT 300", [(int)$u['id']]); }
+/** POST drv_gp_new: only what, from, to, when and a note are taken from the person; no driver, day, payment, order or note is accepted. */
+function drv_gp_new_from_post(): int {
+    require_staff(); if (!drv_gp_can()) throw new RuntimeException(t('drv.gp_noaccess')); if (drv_gp_today() >= DRV_GP_PER_DAY) throw new RuntimeException(t('drv.gp_e_day', ['n' => DRV_GP_PER_DAY]));
+    $in = $_POST; $_POST = ['to_kind' => 'other']; foreach (['title', 'from_name', 'from_addr', 'from_contact', 'to_name', 'to_addr', 'to_contact', 'ready_date', 'win_from', 'win_to', 'note'] as $k) if (isset($in[$k]) && is_string($in[$k])) $_POST[$k] = $in[$k];
+    $rd = drv_date((string)($_POST['ready_date'] ?? '')); if ($rd !== null && $rd < drv_today()) throw new RuntimeException(t('drv.gp_e_past'));
+    $id = drv_save_from_post(); $j = drv_load($id); $u = current_user();
+    try { $to = array_diff(array_unique(array_merge(drv_wh_ids(), function_exists('prq_proc_ids') ? prq_proc_ids() : [])), [(int)$u['id']]);
+        if ($to && function_exists('nf_push')) nf_push(array_values($to), 'drv', 'drv:gp:' . $id, t('drv.gp_nf_new', ['n' => (string)$u['full_name'], 'no' => (string)$j['job_no']]), trim((string)$j['title'] . ' · ' . (string)$j['from_name'] . ' → ' . (string)$j['to_name']), url('drivers', ['id' => $id]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {}
+    return $id;
+}
+/** POST drv_gp_cancel: the person takes back his own request while nobody has programmed it. */
+function drv_gp_cancel_from_post(): array {
+    require_staff(); $u = current_user(); $j = drv_load((int)($_POST['id'] ?? 0)); if (!$j || (int)$j['created_by'] !== (int)$u['id'] || $j['src'] !== 'other' || !empty($j['po_id']) || !empty($j['dn_id'])) throw new RuntimeException(t('err.notfound'));
+    if ($j['status'] !== 'pool') throw new RuntimeException(t('drv.gp_e_planned'));
+    q("UPDATE drv_jobs SET status = 'cancelled', fail_note = ?, updated_at = NOW() WHERE id = ? AND status = 'pool'", [t('drv.gp_cancelled_by'), (int)$j['id']]); drv_log((int)$j['id'], 'cancel', t('drv.gp_cancelled_by')); return $j;
+}
 function require_drv(): void { require_staff(); if (!drv_can()) { http_response_code(403); exit(t('err.noaccess')); } }
 function drv_pill(string $s): string { return pill(DRV_TONE[$s] ?? 'mute', t('drv.s_' . (in_array($s, DRV_ST, true) ? $s : 'pool'))); }
 function drv_load(int $id): ?array { return drv_has() && $id ? (one(DRV_SELECT . ' WHERE j.id = ?', [$id]) ?: null) : null; }
@@ -441,6 +467,14 @@ function drv_dn_block(array $d): string { return drv_block('dn_id', (int)$d['id'
 
 /* ---- actions */
 function drv_handle_action(string $action): bool {
+    if (in_array($action, ['drv_gp_new', 'drv_gp_cancel', 'drv_gp_save'], true)) {   // R97-411
+        require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
+        try { if ($action === 'drv_gp_save') { $n = drv_gp_save_from_post(); flash('good', t('drv.gp_saved', ['n' => $n])); redirect('drivers', ['_r' => uniqid()], '#gp'); }
+            if ($action === 'drv_gp_new') { $j = drv_load(drv_gp_new_from_post()); flash('good', t('drv.gp_sent', ['no' => (string)$j['job_no']])); }
+            else { $j = drv_gp_cancel_from_post(); flash('good', t('drv.gp_cancel_ok', ['no' => (string)$j['job_no']])); }
+        } catch (RuntimeException $e) { flash('bad', $e->getMessage()); if ($action === 'drv_gp_save') redirect('drivers', ['_r' => uniqid()]); }
+        redirect('transport_request', ['_r' => uniqid()]); return true;
+    }
     if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
     $keep = array_filter(['date' => drv_date((string)($_POST['date'] ?? '')), 'driver' => (int)($_POST['f_driver'] ?? 0) ?: null, '_r' => uniqid()]);
     try {
