@@ -1,6 +1,6 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.335.2** (build 2026-12-15). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.335.2** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
