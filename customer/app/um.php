@@ -10,9 +10,9 @@ const UM_MAX = 40;
 function um_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'user_menu'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** ['mode' => 'full' | 'mine', 'items' => [page, …]] of the current account. */
 function um_get(): array {
-    static $c = null; if ($c !== null) return $c; $c = ['mode' => 'full', 'items' => []]; $uid = (int)(current_user()['id'] ?? 0); if (!$uid || !um_has()) return $c;
-    try { $r = one('SELECT mode, items FROM user_menu WHERE user_id = ?', [$uid]); } catch (Throwable $e) { $r = null; }
-    if ($r) { $it = json_decode((string)$r['items'], true); $c = ['mode' => $r['mode'] === 'mine' ? 'mine' : 'full', 'items' => is_array($it) ? array_values(array_filter($it, 'is_string')) : []]; }
+    static $c = null; if ($c !== null) return $c; $c = ['mode' => 'full', 'items' => [], 'favs' => []]; $uid = (int)(current_user()['id'] ?? 0); if (!$uid || !um_has()) return $c;
+    try { $r = one('SELECT * FROM user_menu WHERE user_id = ?', [$uid]); } catch (Throwable $e) { $r = null; }
+    if ($r) { $it = json_decode((string)$r['items'], true); $c = ['mode' => $r['mode'] === 'mine' ? 'mine' : 'full', 'items' => is_array($it) ? array_values(array_filter($it, 'is_string')) : [], 'favs' => []]; $fv = json_decode((string)($r['favs'] ?? ''), true); if (is_array($fv)) $c['favs'] = array_values(array_unique(array_filter($fv, 'is_string'))); }
     return $c;
 }
 /** The pages of a menu: [page => [label, icon, group label]]. */
@@ -46,3 +46,26 @@ function um_mode_from_post(array $full): string {
 }
 /** Where to go back after the switch: the page the person was on — only an address of this portal. */
 function um_back(): string { $b = (string)($_POST['back'] ?? ''); return preg_match('~^index\.php\?[A-Za-z0-9_.,%&=\[\]+-]{0,400}$~', $b) ? $b : 'index.php?p=dashboard'; }
+
+/* ---- Favourites of the menu.   GAS-CP-R97-416
+ * A short list at the top of the menu, under the first lines: the pages the account pinned with the star, in its own order, each with its
+ * counter. A favourite is only a shortcut — the page stays in its group. Like the personal menu it can hold only pages of the account's own menu. */
+const UM_FAV_MAX = 12;
+function um_fav_has(): bool { static $h = null; if ($h === null) { try { $h = um_has() && (bool) one("SHOW COLUMNS FROM user_menu LIKE 'favs'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** The favourites that are still in the full menu of the account, in the order of the person. */
+function um_favs(array $full): array { return um_fav_has() ? array_values(array_intersect(um_get()['favs'], array_keys(um_pages($full)))) : []; }
+/** The group that is drawn: ['key' => 'fav', 'label', 'items' => [[page, label, icon], …]]. */
+function um_fav_group(array $full): array { $P = um_pages($full); $it = []; foreach (um_favs($full) as $s) $it[] = [$s, $P[$s][0], $P[$s][1]]; return ['key' => 'fav', 'label' => t('um.fav'), 'items' => $it, 'fav' => true]; }
+/** POST um_fav: op = add | del | up | down | order (pages[]), page. Returns the list after the change. */
+function um_fav_from_post(array $full): array {
+    if (!um_fav_has()) throw new RuntimeException(t('um.need_db')); $uid = (int)(current_user()['id'] ?? 0); if (!$uid) throw new RuntimeException(t('err.noaccess'));
+    $P = um_pages($full); $cur = um_favs($full); $op = (string)($_POST['op'] ?? ''); $page = is_string($_POST['page'] ?? null) ? $_POST['page'] : '';
+    if ($op === 'order') { $in = is_array($_POST['pages'] ?? null) ? array_map('strval', array_filter($_POST['pages'], 'is_scalar')) : []; $new = array_values(array_unique(array_intersect($in, $cur))); foreach ($cur as $s) if (!in_array($s, $new, true)) $new[] = $s; $cur = $new; }   /* only a new order of what is already pinned */
+    else { if (!isset($P[$page])) throw new RuntimeException(t('um.fav_e_page')); $i = array_search($page, $cur, true);
+        if ($op === 'add') { if ($i === false) { if (count($cur) >= UM_FAV_MAX) throw new RuntimeException(t('um.fav_e_many', ['n' => UM_FAV_MAX])); $cur[] = $page; } }
+        elseif ($op === 'del') { if ($i !== false) array_splice($cur, $i, 1); }
+        elseif ($op === 'up' || $op === 'down') { $j = $i === false ? false : $i + ($op === 'up' ? -1 : 1); if ($j !== false && $j >= 0 && $j < count($cur)) { [$cur[$i], $cur[$j]] = [$cur[$j], $cur[$i]]; } }
+        else throw new RuntimeException(t('um.fav_e_page')); }
+    q("INSERT INTO user_menu (user_id, mode, items, favs) VALUES (?, 'full', '[]', ?) ON DUPLICATE KEY UPDATE favs = VALUES(favs)", [$uid, json_encode(array_values($cur))]);
+    return array_values($cur);
+}

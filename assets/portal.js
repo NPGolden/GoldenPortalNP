@@ -768,3 +768,27 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
     fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (j && j.state !== 'queued' && j.state !== 'running') { clearInterval(t); location.replace(location.href.split('#')[0].replace(/([?&])_r=[^&]*/, '$1_r=' + Date.now()) + '#sbp-ai'); } }).catch(function () {});
   }, 6000);
 })();
+/* R97-416: favourites of the menu — the star pins or unpins a line, the pinned lines are put in order by dragging (or Alt + arrow up / down) */
+(function () { 'use strict'; try {
+  var rail = document.getElementById('rail'), f = document.getElementById('fav-f'), box = document.getElementById('fav-items'); if (!rail || !f || !box || !window.fetch) return;
+  var msgT = null;
+  function post(op, page, order) { var d = new FormData(f); d.append('op', op); if (page) d.append('page', page); (order || []).forEach(function (p) { d.append('pages[]', p); });
+    return fetch(f.getAttribute('action'), { method: 'POST', body: d, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' } }).then(function (r) { return r.json(); }); }
+  function say(t) { var m = box.querySelector('.fav-msg'); if (!m) return; m.textContent = t; m.hidden = false; clearTimeout(msgT); msgT = setTimeout(function () { m.hidden = true; }, 5000); }
+  function links() { return Array.prototype.slice.call(box.querySelectorAll('.rail-link')); }
+  function mark(slug, on) { rail.querySelectorAll('.fav-s').forEach(function (s) { if (s.getAttribute('data-fav') !== slug) return; s.classList.toggle('is-fav', on); s.setAttribute('aria-pressed', on ? 'true' : 'false'); s.title = on ? f.dataset.del : f.dataset.add; s.setAttribute('aria-label', s.title); }); }
+  function empty() { var e = box.querySelector('.fav-empty'); if (e) e.hidden = links().length > 0; }
+  function order() { post('order', null, links().map(function (l) { return l.getAttribute('data-slug'); })).catch(function () {}); }
+  rail.addEventListener('click', function (e) { var s = e.target.closest ? e.target.closest('.fav-s') : null; if (!s) return; e.preventDefault(); e.stopPropagation();
+    var slug = s.getAttribute('data-fav'), on = s.classList.contains('is-fav'), src = s.closest('.rail-link');
+    post(on ? 'del' : 'add', slug).then(function (j) { if (!j || !j.ok) { if (j && j.msg) say(j.msg); return; }
+      links().forEach(function (l) { if (l.getAttribute('data-slug') === slug) l.remove(); });
+      if (!on && src) { var c = src.cloneNode(true); c.setAttribute('draggable', 'true'); box.appendChild(c); var g = box.previousElementSibling; if (g && g.classList.contains('is-folded')) g.click(); }
+      mark(slug, !on); empty(); }).catch(function () {}); });
+  var drag = null;
+  box.addEventListener('dragstart', function (e) { var l = e.target.closest ? e.target.closest('.rail-link') : null; if (!l || l.parentNode !== box) return; drag = l; l.classList.add('is-drag'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.getAttribute('data-slug')); } catch (x) {} });
+  box.addEventListener('dragover', function (e) { if (!drag) return; e.preventDefault(); var o = e.target.closest ? e.target.closest('.rail-link') : null; if (!o || o === drag || o.parentNode !== box) return; var r = o.getBoundingClientRect(); box.insertBefore(drag, e.clientY < r.top + r.height / 2 ? o : o.nextSibling); });
+  box.addEventListener('drop', function (e) { if (drag) e.preventDefault(); });
+  box.addEventListener('dragend', function () { if (!drag) return; drag.classList.remove('is-drag'); drag = null; order(); });
+  box.addEventListener('keydown', function (e) { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; var l = e.target.closest ? e.target.closest('.rail-link') : null; if (!l || l.parentNode !== box) return; var L = links(), i = L.indexOf(l), j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= L.length) return; e.preventDefault(); box.insertBefore(l, e.key === 'ArrowUp' ? L[j] : L[j].nextSibling); l.focus(); order(); });
+} catch (e) {} })();

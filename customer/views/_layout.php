@@ -262,15 +262,19 @@ $wxL = []; foreach (['clear', 'partly', 'cloudy', 'fog', 'drizzle', 'rain', 'sno
         <?php if ($umOn): ?><a class="um-b um-e" href="<?= url('account') ?>#mymenu" title="<?= tt('um.edit') ?>" aria-label="<?= tt('um.edit') ?>">✎</a><?php endif; ?>
       </form>
     <?php endif; ?>
-    <?php foreach (nav_groups() as $g): $sum = 0; foreach ($g['items'] as $it) $sum += $badges[$it[0]] ?? 0; $hasHere = in_array($active, array_column($g['items'], 0), true); $unseen = (int)($nfc[$g['key']] ?? 0); ?>
+    <?php $navG = nav_groups(); $favSet = []; $favOn = false;
+      if (function_exists('um_fav_has') && um_fav_has()) { $favFull = nav_groups_full(); if (count(um_pages($favFull)) >= 8) { $favOn = true; $fg_ = um_fav_group($favFull); $favSet = array_flip(array_column($fg_['items'], 0)); array_splice($navG, ($navG && $navG[0]['label'] === '') ? 1 : 0, 0, [$fg_]); } }   /* R97-416: favourites under the first lines */ ?>
+    <?php if ($favOn): ?><form id="fav-f" method="post" action="<?= url($active !== '' ? $active : 'dashboard') ?>" hidden data-add="<?= tt('um.fav_add') ?>" data-del="<?= tt('um.fav_del') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="um_fav"></form><?php endif; ?>
+    <?php foreach ($navG as $g): $isFav = !empty($g['fav']); $sum = 0; foreach ($g['items'] as $it) $sum += $badges[$it[0]] ?? 0; $hasHere = in_array($active, array_column($g['items'], 0), true); $unseen = (int)($nfc[$g['key']] ?? 0); ?>
       <?php if ($g['label'] !== ''): ?>
         <button type="button" class="rail-group<?= !empty($g['folded']) && !$hasHere ? ' is-folded' : '' ?>" data-group="<?= e($g['key']) ?>" aria-expanded="<?= !empty($g['folded']) && !$hasHere ? 'false' : 'true' ?>">
-          <span class="t"><?= e($g['label']) ?></span><?= $unseen ? '<span class="nfdot" role="img" title="' . e(t('nf.unseen_n', ['n' => $unseen])) . '" aria-label="' . e(t('nf.unseen_n', ['n' => $unseen])) . '"></span>' : '' ?><?= $sum ? '<span class="badge badge--group">' . $sum . '</span>' : '' ?><span class="tw" aria-hidden="true">▾</span>
+          <span class="t"><?= $isFav ? '★ ' : '' ?><?= e($g['label']) ?></span><?= $unseen ? '<span class="nfdot" role="img" title="' . e(t('nf.unseen_n', ['n' => $unseen])) . '" aria-label="' . e(t('nf.unseen_n', ['n' => $unseen])) . '"></span>' : '' ?><?= $sum && !$isFav ? '<span class="badge badge--group">' . $sum . '</span>' : '' ?><span class="tw" aria-hidden="true">▾</span>
         </button>
       <?php endif; ?>
-      <div class="rail-items" data-group="<?= e($g['key']) ?>">
-      <?php foreach ($g['items'] as [$slug, $label, $icon]): $n = $badges[$slug] ?? 0; ?>
-        <a class="rail-link<?= $active === $slug ? ' is-here' : '' ?>" href="<?= url($slug) ?>" title="<?= e($label) ?><?= $n ? ' · ' . $n : '' ?>"><span class="ic" aria-hidden="true"><?= $icon ?></span><span class="t"><?= e($label) ?></span><?= $n ? '<span class="badge">' . $n . '</span><span class="dot" aria-hidden="true"></span>' : '' ?></a>
+      <div class="rail-items" data-group="<?= e($g['key']) ?>"<?= $isFav ? ' id="fav-items"' : '' ?>>
+      <?php if ($isFav): ?><p class="fav-empty"<?= $g['items'] ? ' hidden' : '' ?>><?= tt('um.fav_empty') ?></p><p class="fav-msg" role="status" hidden></p><?php endif; ?>
+      <?php foreach ($g['items'] as [$slug, $label, $icon]): $n = $badges[$slug] ?? 0; $pin = isset($favSet[$slug]); ?>
+        <a class="rail-link<?= $active === $slug ? ' is-here' : '' ?>" href="<?= url($slug) ?>" data-slug="<?= e($slug) ?>"<?= $isFav ? ' draggable="true"' : '' ?> title="<?= e($label) ?><?= $n ? ' · ' . $n : '' ?>"><span class="ic" aria-hidden="true"><?= $icon ?></span><span class="t"><?= e($label) ?></span><?= $n ? '<span class="badge">' . $n . '</span><span class="dot" aria-hidden="true"></span>' : '' ?><?php if ($favOn): ?><span class="fav-s<?= $pin ? ' is-fav' : '' ?>" data-fav="<?= e($slug) ?>" role="button" aria-pressed="<?= $pin ? 'true' : 'false' ?>" title="<?= tt($pin ? 'um.fav_del' : 'um.fav_add') ?>" aria-label="<?= tt($pin ? 'um.fav_del' : 'um.fav_add') ?>"></span><?php endif; ?></a>
       <?php endforeach; ?>
       </div>
     <?php endforeach; ?>

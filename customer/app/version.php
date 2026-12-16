@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.335.6';
+const CP_VERSION = '1.336.0';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-416', 'version' => '1.336.0', 'date' => '2026-12-16', 'title' => 'Menu: Favorites under the first lines - any menu line pinned with a star, shown with its counter, put in order by dragging, kept on the account', 'db' => 'install/migrate_cp_r97_416_menu_favourites.sql', 'check' => 'r9d8'],
         ['ref' => 'GAS-CP-R97-415', 'version' => '1.335.6', 'date' => '2026-12-16', 'title' => 'Received per project: lot (drum) choice on the lines of items kept by lot when delivery notes are issued from the ticked lines', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-414', 'version' => '1.335.5', 'date' => '2026-12-16', 'title' => 'QHSE, Hazards and risk assessment: third factor Severity; risk score likelihood x impact x severity with level limits set by the Management', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-413', 'version' => '1.335.4', 'date' => '2026-12-16', 'title' => 'IT tickets: a note saved in the work form is no longer lost; kept as internal note of IT, or as the solution when the ticket is resolved', 'db' => null, 'check' => null],
@@ -934,6 +935,7 @@ function cp_migration_state(): array {
         'r9d5' => $has("SHOW TABLES LIKE 'crm_events'") && $has("SHOW TABLES LIKE 'crm_terms'") && $has("SHOW TABLES LIKE 'crm_contact_history'") && $has("SHOW COLUMNS FROM crm_acts LIKE 'event_id'"),   // R97-406
         'r9d6' => $has("SHOW TABLES LIKE 'crm_gdpr_log'"),   // R97-407
         'r9d7' => $has("SHOW COLUMNS FROM contacts LIKE 'is_locked'"),   // R97-409
+        'r9d8' => $has("SHOW COLUMNS FROM user_menu LIKE 'favs'"),   // R97-416
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

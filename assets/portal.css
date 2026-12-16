@@ -2251,3 +2251,16 @@ body[data-season] .topbar::after {
 }
 @media (prefers-reduced-motion: reduce) { body[data-season] .gate::before, body[data-season] .gate::after { animation: none; } }
 @media print { body[data-season] .topbar::after, body[data-season] .gate::before, body[data-season] .gate::after { display: none; } }
+/* R97-416: favourites of the menu — the star on a menu line, the group under the first lines */
+.rail-link .fav-s { margin-left: auto; flex: 0 0 20px; width: 20px; height: 20px; line-height: 20px; text-align: center; font-size: 14px; color: #8FA0AE; opacity: 0; cursor: pointer; border-radius: 4px; }
+.rail-link .fav-s::before { content: "\2606"; }
+.rail-link .fav-s.is-fav::before { content: "\2605"; }
+.rail-link .fav-s.is-fav { color: var(--gold); opacity: .55; }
+.rail-link:hover .fav-s, .rail-link:focus-visible .fav-s { opacity: 1; }
+.rail-link .fav-s:hover { color: #fff; background: rgba(255,255,255,.12); }
+@media (hover: none) { .rail-link .fav-s { opacity: .6; } }
+#fav-items .rail-link { cursor: grab; }
+#fav-items .rail-link.is-drag { opacity: .4; outline: 1px dashed var(--gold); }
+.fav-empty, .fav-msg { margin: 4px 12px 6px; font-size: 11.5px; line-height: 1.4; color: #8FA0AE; }
+.fav-msg { color: var(--gold); }
+@media (min-width: 761px) { .rail-compact .fav-s, .rail-compact .fav-empty, .rail-compact .fav-msg { display: none; } }
