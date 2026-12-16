@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Faster pages (v1.339.0): the dashboard list KPIs needing attention is prepared in the background every 30 minutes during the day, for all projects and for each branch; the trend lines of the dashboard and the supplier drop-downs of purchase orders, requisitions and bills of materials open with fewer readings. What you see is unchanged. If the KPI list of the dashboard ever differs from the KPIs page for more than half an hour, tell IT.',
       'Received per project (v1.338.0): when material received for your project will not be used, the warehouse takes it off the list of goods to send and it becomes free stock; you see it with the reason in the history of the requisition or the purchase order, and the need of the requisition is reduced.',
       'Inventory (v1.337.3): on the page of an item you can see with which delivery notes it was sent to your project and what is still out.',
       'HR dashboard (v1.337.2): a leave of your team that still waits for your approval now appears to HR in the table This week with an hourglass, until you decide it.',

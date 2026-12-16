@@ -332,6 +332,15 @@ function sup_list(array $f = []): array {
                        (SELECT MAX(p.priced_at) FROM inv_prices p WHERE p.supplier_id = co.id) AS last_priced
                 FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE " . implode(' AND ', $w) . ' ORDER BY co.is_active DESC, co.name', $a);
 }
+/** R97-423: the suppliers for a drop-down — the same rows, order and columns as sup_list() without the three counters (contacts, priced items, last price),
+ *  which cost three sub-selects per supplier and are shown only on the Suppliers page. Read once per request and status. */
+function sup_options(string $status = 'active'): array {
+    static $c = []; if (isset($c[$status])) return $c[$status];
+    if (!stk_has() || !co_has()) return $c[$status] = []; $w = [sup_where()]; $a = [];
+    if ($status !== 'all') { $w[] = 'co.is_active = ?'; $a[] = $status === 'active' ? 1 : 0; }
+    return $c[$status] = all("SELECT co.*, COALESCE(NULLIF(sd.vat_no, ''), co.vat_no) AS vat_no, sd.terms_days, sd.advance_pct, sd.currency AS sup_currency, sd.lead_days, sd.incoterms, sd.rating, sd.remarks AS sup_remarks
+                FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE " . implode(' AND ', $w) . ' ORDER BY co.is_active DESC, co.name', $a);
+}
 function sup_load(int $id): ?array { $r = one("SELECT co.*, sd.erp_code, COALESCE(NULLIF(sd.vat_no, ''), co.vat_no) AS vat_no, sd.address, sd.postal_code, sd.terms_days, sd.advance_pct, sd.currency AS sup_currency, sd.lead_days, sd.incoterms, sd.rating, sd.remarks AS sup_remarks FROM companies co LEFT JOIN supplier_details sd ON sd.company_id = co.id WHERE co.id = ?", [$id]); return $r ?: null; }
 function sup_prices(int $id): array { return all('SELECT p.*, i.code, i.description, i.unit, i.currency AS item_currency FROM inv_prices p JOIN inv_items i ON i.id = p.item_id WHERE p.supplier_id = ? AND p.id = (SELECT MAX(p2.id) FROM inv_prices p2 WHERE p2.item_id = p.item_id AND p2.supplier_id = p.supplier_id) ORDER BY i.code', [$id]); }
 function sup_save_from_post(int $id): int {

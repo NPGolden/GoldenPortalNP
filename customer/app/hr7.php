@@ -195,6 +195,23 @@ function cu_account_refs(int $uid): array {
     $out = []; foreach ($checks as $k => $sql) { try { $n = (int) scalar($sql, [$uid, $uid]); if ($n) $out[$k] = $n; } catch (Throwable $e) {} }
     return $out;
 }
+/** R97-423: the same places as cu_account_refs(), as [table, column] — used only to answer «has this account any record?» for all the accounts of a list page
+ *  in one statement. Keep in step with cu_account_refs(); the deletion itself is still decided by cu_account_refs() (cu_account_delete()). */
+const CU_REF_PLACES = [
+    ['tickets', 'created_by'], ['tickets', 'assigned_to'], ['ticket_comments', 'user_id'], ['timesheets', 'user_id'], ['plan_entries', 'user_id'], ['plan_entries', 'created_by'],
+    ['offers', 'created_by'], ['fsr_reports', 'created_by'], ['fsr_reports', 'submitted_by'], ['isr_reports', 'created_by'], ['isr_reports', 'submitted_by'],
+    ['production_orders', 'created_by'], ['production_orders', 'manager_user_id'], ['hr_people', 'user_id'], ['hr_requests', 'user_id'], ['hr_requests', 'created_by'],
+    ['hr_requests', 'manager_user_id'], ['hr_requests', 'hr_user_id'], ['customer_users', 'manager_user_id'], ['disciplines', 'manager_user_id'], ['cp_requests', 'user_id'],
+    ['kb_questions', 'author_id'], ['kb_answers', 'author_id'], ['equipment', 'created_by'], ['acc_reports', 'created_by'], ['soc_posts', 'user_id'], ['soc_kudos', 'from_user_id'], ['soc_kudos', 'to_user_id'],
+];
+function cu_account_refs_prime(array $uids): void {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $uids)))); if (!$ids) return; $in = implode(',', $ids); $parts = [];
+    foreach (CU_REF_PLACES as [$tb, $col]) $parts[] = "SELECT {$col} AS u FROM {$tb} WHERE {$col} IN ({$in})";
+    try { $has = array_fill_keys($ids, false); foreach (all(implode(' UNION ', $parts)) as $r) $has[(int)$r['u']] = true; foreach ($has as $i => $v) $GLOBALS['cu_refs_any'][$i] = $v; }
+    catch (Throwable $e) { /* a module of the list is not installed on this portal: each account is asked as before */ }
+}
+/** Has the account any record that keeps it alive? From the batch of the page when primed, else cu_account_refs(). */
+function cu_account_has_refs(int $uid): bool { return isset($GLOBALS['cu_refs_any'][$uid]) ? (bool)$GLOBALS['cu_refs_any'][$uid] : (bool) cu_account_refs($uid); }
 /** Delete an account that has no history at all (created by mistake); everything else is deactivated, never deleted. */
 function cu_account_delete(int $uid): void {
     $me = require_mgmt(); if ($uid === (int)$me['id']) throw new RuntimeException(t('err.noaccess'));   // R78-001

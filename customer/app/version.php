@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.338.0';
+const CP_VERSION = '1.339.0';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-423', 'version' => '1.339.0', 'date' => '2026-12-16', 'title' => 'Corrections after the health report of 16/12/2026: the dashboard KPI list is renewed by the clock job for every scope and its spare copy lives 7 days; dashboard sparklines in 3 statements instead of 16; a light supplier list for the drop-downs of eight pages; the slow-pages log names the statements repeated most; Users page reads devices and deletable accounts once per page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-422', 'version' => '1.338.0', 'date' => '2026-12-16', 'title' => 'Received per project: received material the project does not need is taken off the list by the warehouse, by line and quantity, and stays as stock', 'db' => 'install/migrate_cp_r97_422_po_line_released.sql', 'check' => 'r9da'],
         ['ref' => 'GAS-CP-R97-421', 'version' => '1.337.3', 'date' => '2026-12-16', 'title' => 'Inventory item: the delivery notes the item left with - sent, returned, still out, with Return on the right note; movements link to their delivery note', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-420', 'version' => '1.337.2', 'date' => '2026-12-16', 'title' => 'HR dashboard, This week: leave that waits for approval is shown marked, and approved leave of a person without a portal account is shown', 'db' => null, 'check' => null],

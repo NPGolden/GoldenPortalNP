@@ -72,7 +72,12 @@ function sec_end_session(string $outcome, string $msgKey): void {
 }
 /** Mobile devices of a person (R52 tables), newest first; [] when the mobile module is not installed. R53-002 */
 function mob_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'mob_devices'"); } catch (Throwable $e) { $h = false; } } return $h; }
-function mob_devices(int $uid): array { return mob_has() ? all('SELECT * FROM mob_devices WHERE user_id = ? ORDER BY revoked_at IS NULL DESC, last_seen_at DESC, id DESC', [$uid]) : []; }
+function mob_devices(int $uid): array { if (isset($GLOBALS['mob_dev_primed'][$uid])) return $GLOBALS['mob_dev_primed'][$uid]; return mob_has() ? all('SELECT * FROM mob_devices WHERE user_id = ? ORDER BY revoked_at IS NULL DESC, last_seen_at DESC, id DESC', [$uid]) : []; }
+/** R97-423: the devices of all the accounts of a list page in one statement (same rows and order as mob_devices() per account). */
+function mob_devices_prime(array $uids): void {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $uids)))); if (!$ids || !mob_has()) return;
+    try { $by = array_fill_keys($ids, []); foreach (all('SELECT * FROM mob_devices WHERE user_id IN (' . implode(',', $ids) . ') ORDER BY revoked_at IS NULL DESC, last_seen_at DESC, id DESC') as $r) $by[(int)$r['user_id']][] = $r; foreach ($by as $i => $rows) $GLOBALS['mob_dev_primed'][$i] = $rows; } catch (Throwable $e) { /* read per account as before */ }
+}
 function mob_revoke(int $deviceId): void { require_mgmt();   /* R78-001 */ if (!mob_has()) return; q('UPDATE mob_devices SET revoked_at = NOW() WHERE id = ? AND revoked_at IS NULL', [$deviceId]); q('UPDATE mob_refresh_tokens SET revoked_at = NOW() WHERE device_id = ? AND revoked_at IS NULL', [$deviceId]); }
 /** ?p=relock — the browser was closed and reopened (window marker lost): the page asks the server to drop the session. R49-001 */
 function sec_relock(): void {

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.338.0** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.339.0** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.339.0 | GAS-CP-R97-423 | 2026-12-16 | Corrections after the health report of 16/12/2026: the dashboard KPI list is renewed by the clock job for every scope and its spare copy lives 7 days; dashboard sparklines in 3 statements instead of 16; a light supplier list for the drop-downs of eight pages; the slow-pages log names the statements repeated most; Users page reads devices and deletable accounts once per page | — |
 | 1.338.0 | GAS-CP-R97-422 | 2026-12-16 | Received per project: received material the project does not need is taken off the list by the warehouse, by line and quantity, and stays as stock | `install/migrate_cp_r97_422_po_line_released.sql` |
 | 1.337.3 | GAS-CP-R97-421 | 2026-12-16 | Inventory item: the delivery notes the item left with - sent, returned, still out, with Return on the right note; movements link to their delivery note | — |
 | 1.337.2 | GAS-CP-R97-420 | 2026-12-16 | HR dashboard, This week: leave that waits for approval is shown marked, and approved leave of a person without a portal account is shown | — |

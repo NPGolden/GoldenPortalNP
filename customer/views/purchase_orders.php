@@ -6,7 +6,7 @@ if (!function_exists('po_can') || !po_can()) { http_response_code(403); layout_h
 $tab = in_array($_GET['tab'] ?? '', ['po', 'pipe', 'rfq', 'tobuy'], true) ? $_GET['tab'] : 'po'; $admin = po_admin(); $priced = stk_price_visible();
 $f = ['kind' => $tab === 'rfq' ? 'rfq' : 'po', 'status' => (string)($_GET['status'] ?? (isset($_GET['status']) ? '' : 'open')), 'q' => trim((string)($_GET['q'] ?? '')), 'supplier_id' => (int)($_GET['supplier_id'] ?? 0), 'purpose' => (string)($_GET['purpose'] ?? ''), 'vessel_id' => (int)($_GET['vessel_id'] ?? 0), 'project_id' => (int)($_GET['project_id'] ?? 0), 'subproject_id' => (int)($_GET['subproject_id'] ?? 0)];   // R97-344: project and sub-project, when the list is opened from the project dashboard
 $cnt = po_counts(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
-$sups = sup_list(['status' => 'active']); $keep = array_filter(['tab' => $tab, 'status' => $f['status'], 'q' => $f['q'], 'supplier_id' => $f['supplier_id'], 'purpose' => $f['purpose'], 'vessel_id' => $f['vessel_id'], 'project_id' => $f['project_id'], 'subproject_id' => $f['subproject_id']]); $vessels = po_vessels();
+$sups = sup_options('active'); $keep = array_filter(['tab' => $tab, 'status' => $f['status'], 'q' => $f['q'], 'supplier_id' => $f['supplier_id'], 'purpose' => $f['purpose'], 'vessel_id' => $f['vessel_id'], 'project_id' => $f['project_id'], 'subproject_id' => $f['subproject_id']]); $vessels = po_vessels();
 layout_head(t('po.title'), 'purchase_orders');
 ?>
 <div class="page-head">

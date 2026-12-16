@@ -15,7 +15,7 @@ $amend = $o && function_exists('po_amending') && po_amending($o); $svc = functio
 if ($o && function_exists('po_delivered_backfill')) po_delivered_backfill();   // R97-345: once
 if ($o && $o['status'] === 'draft' && function_exists('po_unit_sync')) po_unit_sync($id);   // R97-387: the unit of the inventory item
 $lines = $o ? po_lines($id) : []; $events = $o ? po_events($id) : [];
-$sups = sup_list(['status' => 'active']); $whs = stk_warehouses(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $o['currency'] ?? 'EUR'; $m = fn(?float $v) => po_money($v, $cur);
+$sups = sup_options('active'); $whs = stk_warehouses(); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $o['currency'] ?? 'EUR'; $m = fn(?float $v) => po_money($v, $cur);
 $projects = all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') OR id = ? ORDER BY project_code DESC LIMIT 400", [(int)($o['project_id'] ?? 0)]);
 $subs = all("SELECT sp.id, sp.project_id, sp.code, sp.name FROM subprojects sp WHERE sp.status IN ('active','quoted','onhold') OR sp.id = ? ORDER BY sp.sort_order, sp.code LIMIT 1500", [(int)($o['subproject_id'] ?? 0)]);
 $itOnly = function_exists('it_buyer') && it_buyer();   // R97-084: the IT department sees only the sub-projects opened for IT purchases

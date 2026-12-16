@@ -26,11 +26,14 @@ $progNow = $subs ? (int) round(array_sum(array_map($ovr, $subs)) / count($subs))
 $spark = []; $base = null;
 if ($subs) {
     $ids = implode(',', array_map(fn($s) => (int)$s['id'], $subs));
-    for ($i = 7; $i >= 0; $i--) {
-        $d = date('Y-m-d', strtotime($prevSunday) - $i * 7 * 86400); $d = $i === 0 ? $prevSunday : $d;
-        $rows = all("SELECT sp.* FROM sp_progress_snapshots sp JOIN (SELECT subproject_id, MAX(snap_date) md FROM sp_progress_snapshots WHERE subproject_id IN ({$ids}) AND snap_date <= ? GROUP BY subproject_id) m ON m.subproject_id = sp.subproject_id AND m.md = sp.snap_date", [$d]);
-        $avg = $rows ? (int) round(array_sum(array_map($ovr, $rows)) / count($subs)) : 0;        // sub-projects without a snapshot count as 0 at that date
-        $spark[] = $avg;
+    // R97-423: two statements for the eight weeks instead of one per week — the latest snapshot of each sub-project at the first date, and every snapshot after it
+    $dts = []; for ($i = 7; $i >= 0; $i--) $dts[] = $i === 0 ? $prevSunday : date('Y-m-d', strtotime($prevSunday) - $i * 7 * 86400);
+    $d0 = $dts[0]; $last = [];
+    foreach (all("SELECT sp.* FROM sp_progress_snapshots sp JOIN (SELECT subproject_id, MAX(snap_date) md FROM sp_progress_snapshots WHERE subproject_id IN ({$ids}) AND snap_date <= ? GROUP BY subproject_id) m ON m.subproject_id = sp.subproject_id AND m.md = sp.snap_date", [$d0]) as $r) $last[(int)$r['subproject_id']] = $r;
+    $later = all("SELECT sp.* FROM sp_progress_snapshots sp WHERE sp.subproject_id IN ({$ids}) AND sp.snap_date > ? AND sp.snap_date <= ? ORDER BY sp.snap_date", [$d0, $prevSunday]); $li = 0; $ln = count($later);
+    foreach ($dts as $d) {
+        while ($li < $ln && (string)$later[$li]['snap_date'] <= $d) { $last[(int)$later[$li]['subproject_id']] = $later[$li]; $li++; }
+        $spark[] = $last ? (int) round(array_sum(array_map($ovr, $last)) / count($subs)) : 0;        // sub-projects without a snapshot count as 0 at that date
     }
     $base = end($spark); $spark[] = $progNow;
 }
@@ -40,8 +43,9 @@ $delta = $base === null ? null : $progNow - $base;
 $tkOpen = tk_has() ? tk_list(['status' => 'open_all']) : [];
 $tkUrgent = count(array_filter($tkOpen, fn($t) => $t['priority'] === 'urgent'));
 $tkSpark = [];
-if (tk_has()) { [$ts, $ta] = tk_scope(); for ($i = 7; $i >= 0; $i--) { $from = date('Y-m-d', strtotime($monday) - $i * 7 * 86400); $to = date('Y-m-d', strtotime($from) + 6 * 86400);
-    $tkSpark[] = (int) scalar("SELECT COUNT(*) FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$ts}" . (function_exists('tk_dept_sql') ? tk_dept_sql() : '') . " AND t.created_at BETWEEN ? AND ?", array_merge($ta, [$from . ' 00:00:00', $to . ' 23:59:59'])); } }
+if (tk_has()) { [$ts, $ta] = tk_scope();   // R97-423: the eight weeks in one statement, counted per week
+    $w0 = date('Y-m-d', strtotime($monday . ' -49 days')); $wEnd = date('Y-m-d', strtotime($monday . ' +6 days')); $tkSpark = array_fill(0, 8, 0);
+    foreach (all("SELECT FLOOR(DATEDIFF(DATE(t.created_at), ?) / 7) AS w, COUNT(*) AS n FROM tickets t LEFT JOIN vessels v ON v.id = t.vessel_id WHERE {$ts}" . (function_exists('tk_dept_sql') ? tk_dept_sql() : '') . " AND t.created_at BETWEEN ? AND ? GROUP BY w", array_merge([$w0], $ta, [$w0 . ' 00:00:00', $wEnd . ' 23:59:59'])) as $r) { $wi = (int)$r['w']; if ($wi >= 0 && $wi < 8) $tkSpark[$wi] = (int)$r['n']; } }
 
 /* ---- offers / approvals / hours ---- */
 $ofOn = of_has() && of_visible();   // R31-006: staff without financial data never see offers

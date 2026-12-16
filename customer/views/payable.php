@@ -9,7 +9,7 @@ $sDocs = $i && function_exists('si_docs_of') ? si_docs_of($id) : []; $sDocPay = 
 if ($id && !$i) { http_response_code(404); layout_head(t('err.notfound'), 'payables'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
 $kind = $i ? $i['kind'] : (($_GET['kind'] ?? 'invoice') === 'credit' ? 'credit' : 'invoice'); $isCredit = $kind === 'credit'; $edit = $i ? si_editable($i) : true; $pay = si_pay_can(); $payFix = function_exists('si_pay_fix_can') && si_pay_fix_can();   /* R97-390 */
 $lines = $i ? si_lines($id) : []; $pays = $i ? si_payments($id) : []; $events = $i ? si_events($id) : [];
-$sups = sup_list(['status' => 'active']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $i['currency'] ?? 'EUR'; $m = fn(?float $v) => si_money($v, $cur);
+$sups = sup_options('active'); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $cur = $i['currency'] ?? 'EUR'; $m = fn(?float $v) => si_money($v, $cur);
 $preO = (int)($_GET['order_id'] ?? ($i['order_id'] ?? 0)); $PO = $preO ? po_load($preO) : null;
 $pos = all("SELECT o.id, o.po_no, o.supplier_id, co.name AS supplier, o.title FROM po_orders o JOIN companies co ON co.id = o.supplier_id WHERE o.kind = 'po' AND o.status IN ('sent','confirmed','partial','received','closed') ORDER BY o.id DESC LIMIT 400");
 if (function_exists('si_link_repair')) si_link_repair();   // R97-135: once

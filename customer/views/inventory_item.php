@@ -5,7 +5,7 @@ $u = require_staff(); if (!function_exists('pr_can') || !pr_can()) { http_respon
 $id = (int)($_GET['id'] ?? 0); $it = $id ? stk_item($id) : null; if ($id && !$it) { http_response_code(404); layout_head(t('stk.title'), 'inventory'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
 $admin = pr_admin(); $wh = pr_wh(); $priced = stk_price_visible(); $edit = !$it || (isset($_GET['edit']) && $admin);
 if (!$it && !$admin) { http_response_code(403); exit(t('err.noaccess')); }
-$cats = stk_categories(false); $whs = stk_warehouses(); $sups = function_exists('sup_list') ? sup_list(['status' => 'active']) : []; $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
+$cats = stk_categories(false); $whs = stk_warehouses(); $sups = function_exists('sup_options') ? sup_options('active') : []; $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 $stock = $it ? stk_stock_of($id) : []; $moves = $it ? stk_moves_of($id) : []; $prices = $it && $priced ? stk_prices_of($id) : []; $prop = $it && $priced ? stk_price_proposal($it) : null;
 $cur = $it['currency'] ?? 'EUR'; $m = fn(?float $v) => stk_money($v, $cur, 4 === 0 ? 2 : 2);
 $subs = $wh ? all("SELECT sp.id, sp.code, sp.name, p.project_code FROM subprojects sp JOIN projects p ON p.id = sp.project_id WHERE sp.status IN ('active','quoted','onhold') ORDER BY p.project_code DESC, sp.sort_order, sp.code LIMIT 400") : [];

@@ -13,7 +13,7 @@ layout_head(t('si.title'), 'payables'); echo '<h1>' . tt('err.noaccess') . '</h1
 $psaTab = function_exists('psa_list_can') && psa_list_can();   // R97-353: subcontract orders and their approval
 $tab = in_array($_GET['tab'] ?? '', array_merge(['invoices', 'requests', 'open', 'aging', 'statement'], $psaTab ? ['subs'] : []), true) ? $_GET['tab'] : 'invoices';
 if (function_exists('si_link_repair')) si_link_repair();   // R97-135: once
-$cnt = si_counts(); $sups = sup_list(['status' => 'all']); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $pay = si_pay_can(); $mgmt = function_exists('mgmt_can') && mgmt_can();
+$cnt = si_counts(); $sups = sup_options('all'); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $pay = si_pay_can(); $mgmt = function_exists('mgmt_can') && mgmt_can();
 $f = ['status' => (string)($_GET['status'] ?? (isset($_GET['status']) ? '' : 'open')), 'supplier_id' => (int)($_GET['supplier_id'] ?? 0), 'q' => trim((string)($_GET['q'] ?? ''))];
 if ($tab === 'statement' && in_array($_GET['format'] ?? '', ['xlsx', 'pdf'], true)) {   // R97-118: the files are sent before any page output (the Excel used to be written into the page)
     $d = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : null;

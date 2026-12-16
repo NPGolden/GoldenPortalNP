@@ -135,7 +135,7 @@ function kpi_project(int $pid, string $from, string $to, ?array $pre = null): ar
 }
 /** All projects in scope for the KPI page. */
 function kpi_projects(string $from, string $to, array $f = []): array {
-    [$ps, $pa] = scope_sql('p'); $w = [$ps]; $a = $pa;
+    [$ps, $pa] = kpi_scope_sql(); $w = [$ps]; $a = $pa;   // R97-423: the clock job has no account and names the scope itself
     $w[] = "p.project_code NOT LIKE 'GEN-%'";
     if (!empty($f['status'])) { $w[] = 'p.status = ?'; $a[] = $f['status']; } else $w[] = "p.status <> 'completed' OR EXISTS (SELECT 1 FROM subprojects s WHERE s.project_id = p.id AND s.completed_at BETWEEN ? AND ?)";
     if (empty($f['status'])) { $a[] = $from; $a[] = $to; }
@@ -219,20 +219,59 @@ function kpi_cockpit(int $limit = 5): array {
     // value exists: it shows the kept value (up to a day old) and the background sweep renews it every 10 minutes (kpi_cockpit_refresh()).
     $c = cache_get(kpi_cockpit_key($limit)); if (is_array($c) && isset($c['rows'])) return $c['rows'];
     // R97-386: a release empties the kept values (the key carries the version). The first dashboard after an update shows the list kept from before the update
-    // (at most a day old) and the background sweep renews it within its next run — the page computes it itself only when nothing was ever kept.
+    // and the background sweep renews it within its next run — the page computes it itself only when nothing was ever kept.
+    // R97-423: the clock job renews every scope (kpi_cockpit_refresh_all()), also when nobody with access to the KPIs is signed in; the spare copy lives 7 days.
     if (function_exists('cache_keep_get')) { $k = cache_keep_get(kpi_cockpit_key($limit)); if (is_array($k) && isset($k['rows']) && is_array($k['rows']) && kpi_cockpit_rows_ok($k['rows'])) return $k['rows']; }
     return kpi_cockpit_store($limit);
 }
+/** R97-423: the project scope of the KPI list — the scope of the signed-in account, or the one the clock job names (it has no account). */
+function kpi_scope_sql(): array { $f = $GLOBALS['kpi_scope_force'] ?? null; if (is_array($f) && isset($f[0], $f[1]) && is_array($f[1])) return [(string)$f[0], $f[1]]; return scope_sql('p'); }
 /** One kept value per project scope: staff limited to a branch never share the list of the others (R97-056). */
-function kpi_cockpit_key(int $limit): string { $s = 'all'; if (function_exists('br_scope_sql')) { [$w, $a] = br_scope_sql('p'); if ($a) $s = 'b' . implode('-', array_map('intval', $a)) . (str_contains($w, 'IS NULL') ? 'd' : ''); } return 'kpi_cockpit:' . $limit . ':' . $s; }
-function kpi_cockpit_store(int $limit): array { $rows = kpi_cockpit_compute($limit); cache_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); if (function_exists('cache_keep_set')) cache_keep_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); return $rows; }
+function kpi_cockpit_key(int $limit): string {
+    $s = 'all'; $f = $GLOBALS['kpi_scope_force'] ?? null;
+    if (is_array($f) && isset($f[0], $f[1]) && is_array($f[1])) { [$w, $a] = $f; } elseif (function_exists('br_scope_sql')) { [$w, $a] = br_scope_sql('p'); } else { $w = ''; $a = []; }
+    if ($a) $s = 'b' . implode('-', array_map('intval', $a)) . (str_contains((string)$w, 'IS NULL') ? 'd' : '');
+    return 'kpi_cockpit:' . $limit . ':' . $s;
+}
+/** R97-423: the spare copy (key without version) lives 7 days — it is what a page shows when the copy of the release is missing or has run out. */
+const KPI_COCKPIT_KEEP = 604800;
+function kpi_cockpit_store(int $limit): array { $rows = kpi_cockpit_compute($limit); cache_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], 86400); if (function_exists('cache_keep_set')) cache_keep_set(kpi_cockpit_key($limit), ['at' => time(), 'rows' => $rows], KPI_COCKPIT_KEEP); return $rows; }
 /** R97-386: rows kept by an earlier release are shown only when they have the shape this release draws. */
 function kpi_cockpit_rows_ok(array $rows): bool { foreach ($rows as $r) if (!is_array($r) || !isset($r['P'], $r['red'], $r['amber'], $r['reds']) || !is_array($r['P']) || !isset($r['P']['tone'], $r['P']['pid'], $r['P']['p']) || !is_array($r['P']['p']) || !is_array($r['reds'])) return false; return true; }
-/** Background sweep: renew the kept value of the signed-in account's scope when it is older than 10 minutes. Returns 1 when renewed. */
+/** Background sweep: renew the kept value when it is older than 10 minutes — of the scope of the signed-in account (sweep after a page),
+ *  or of every scope in use when there is no account (clock job, R97-423). Returns the number of lists renewed. */
 function kpi_cockpit_refresh(int $limit = 5): int {
-    if (!function_exists('cache_get') || !kpi_can()) return 0;
+    if (!function_exists('cache_get')) return 0;
+    if (!current_user()) return kpi_cockpit_refresh_all($limit);
+    if (!kpi_can()) return 0;
     $c = cache_get(kpi_cockpit_key($limit)); if (is_array($c) && time() - (int)($c['at'] ?? 0) < 600) return 0;
     kpi_cockpit_store($limit); return 1;
+}
+/** R97-423: the scopes a dashboard can ask for — every project, and one per branch that has an active staff account limited to it
+ *  (the same conditions as br_scope_sql(): administrators are never limited, the default branch also sees projects without a branch). */
+function kpi_cockpit_scopes(): array {
+    $out = [['1 = 1', []]];
+    try {
+        if (!function_exists('br_has') || !br_has()) return $out;
+        $seen = [];
+        foreach (all("SELECT DISTINCT branch_id FROM customer_users WHERE role = 'staff' AND is_active = 1 AND branch_scope = 1") as $r) {
+            $b = br_get((int)($r['branch_id'] ?? 0) ?: null); $id = (int)$b['id']; if (isset($seen[$id])) continue; $seen[$id] = true;
+            $out[] = (int)$b['is_default'] ? ['(p.branch_id IS NULL OR p.branch_id = ?)', [$id]] : ['p.branch_id = ?', [$id]];
+        }
+    } catch (Throwable $e) { /* no branches on this portal: the one list of every project */ }
+    return $out;
+}
+/** R97-423: the clock job renews the list of every scope, so that no page has to compute it: when older than 30 minutes from 06:00 to 20:00
+ *  (time of the company), older than 6 hours in the night. Runs only without an account; the forced scope never outlives the call. */
+function kpi_cockpit_refresh_all(int $limit = 5): int {
+    if (current_user() || !function_exists('cache_get') || !kpi_has()) return 0;
+    $h = (int) date('G'); $max = ($h >= 6 && $h < 20) ? 1800 : 21600; $n = 0;
+    foreach (kpi_cockpit_scopes() as $sc) {
+        $GLOBALS['kpi_scope_force'] = $sc;
+        try { $c = cache_get(kpi_cockpit_key($limit)); if (!(is_array($c) && time() - (int)($c['at'] ?? 0) < $max)) { kpi_cockpit_store($limit); $n++; } }
+        finally { unset($GLOBALS['kpi_scope_force']); }
+    }
+    return $n;
 }
 function kpi_cockpit_compute(int $limit): array {
     [$from, $to] = kpi_period('m'); $rows = [];

@@ -2,7 +2,7 @@
 /** Settings › Procurement — pricing rule and overrides, enabled disciplines, payment threshold, warehouses (GAS-CP-R79-001). Procurement flag or management. */
 require __DIR__ . '/_layout.php';
 $u = require_staff(); if (!function_exists('pr_admin') || !pr_admin()) { http_response_code(403); layout_head(t('stk.settings'), 'admin_procurement'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
-$R = stk_rule_setting(); $ov = stk_rules_override(); $cats = stk_categories(); $sups = sup_list(['status' => 'active']); $whs = stk_warehouses(false); $disc = function_exists('disciplines') ? disciplines() : []; $on = stk_enabled_disciplines();
+$R = stk_rule_setting(); $ov = stk_rules_override(); $cats = stk_categories(); $sups = sup_options('active'); $whs = stk_warehouses(false); $disc = function_exists('disciplines') ? disciplines() : []; $on = stk_enabled_disciplines();
 $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : ''; $ew = (int)($_GET['wh'] ?? 0); $ewr = $ew ? one('SELECT * FROM inv_warehouses WHERE id = ?', [$ew]) : null;
 layout_head(t('stk.settings'), 'admin_procurement');
 ?>

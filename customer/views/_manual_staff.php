@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
       'Received per project (v1.338.0): received material that will not be used can be taken off the list by the warehouse and kept as stock, with a reason; no delivery note is made for it.',
       'Inventory (v1.337.3): the page of an item now lists the delivery notes it left with, so that returned material is booked back on the right note; this concerns the warehouse.',
       'HR dashboard (v1.337.2): HR now sees in the table This week also the leave you asked for that still waits for approval; nothing changes in how you ask for leave.',
