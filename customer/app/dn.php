@@ -647,16 +647,16 @@ function po_ship_rows(array $o): array {
 }
 /** Delivery notes from the ticked lines: one per sub-project (or one per project) and warehouse. Quantities are checked again against what is in the warehouse now. Returns the ids. */
 function whr_create_from_post(): array {
-    require_pr_wh(); $pick = (array)($_POST['pick'] ?? []); $qty = (array)($_POST['qty'] ?? []); $ids = ['pr' => [], 'po' => []];
+    require_pr_wh(); $pick = (array)($_POST['pick'] ?? []); $qty = (array)($_POST['qty'] ?? []); $lots = (array)($_POST['lots'] ?? []); $ids = ['pr' => [], 'po' => []];
     foreach ($pick as $k => $on) { if (!$on || !preg_match('/^(pr|po)-(\d+)$/', (string)$k, $m)) continue; $ids[$m[1]][] = (int)$m[2]; }
     if (!$ids['pr'] && !$ids['po']) throw new RuntimeException(t('whr.need_pick'));
     $perSub = ($_POST['split'] ?? 'sub') !== 'project'; $G = [];
     foreach (whr_rows(['ids' => $ids, 'show' => 'all']) as $x) {
-        $q = (float) str_replace(',', '.', (string)($qty[$x['key']] ?? '')); if ($q <= 0) continue;
+        $q = (float) str_replace(',', '.', (string)($qty[$x['key']] ?? '')); if ($q <= 0 && (int)$x['item_id'] && function_exists('lot_tracked') && lot_tracked((int)$x['item_id'])) throw new RuntimeException(t('lot.need', ['c' => (string)$x['item_code']])); if ($q <= 0) continue;
         if ($q > $x['ready'] + 0.0005) throw new RuntimeException(t('whr.too_much', ['c' => (string)($x['item_code'] ?: $x['description']), 'q' => stk_qty($x['ready'])]));
         $wh = (int)$x['warehouse_id'] ?: stk_default_wh(); $gk = (int)$x['project_id'] . '|' . ($perSub ? (int)$x['subproject_id'] : 0) . '|' . $wh;
         $G[$gk] = $G[$gk] ?? ['project_id' => (int)$x['project_id'], 'subproject_id' => $perSub ? (int)$x['subproject_id'] : 0, 'warehouse_id' => $wh, 'lines' => []];
-        $G[$gk]['lines'][] = ['item_id' => (int)$x['item_id'], 'description' => (string)$x['description'], 'unit' => (string)$x['unit'], 'qty' => $q, 'pr_line_id' => $x['src'] === 'pr' ? (int)$x['line_id'] : 0, 'po_line_id' => $x['src'] === 'po' ? (int)$x['line_id'] : 0, 'skip_move' => !(int)$x['item_id'], 'note' => (string)$x['doc_no']];
+        $G[$gk]['lines'][] = ['item_id' => (int)$x['item_id'], 'description' => (string)$x['description'], 'unit' => (string)$x['unit'], 'qty' => $q, 'pr_line_id' => $x['src'] === 'pr' ? (int)$x['line_id'] : 0, 'po_line_id' => $x['src'] === 'po' ? (int)$x['line_id'] : 0, 'skip_move' => !(int)$x['item_id'], 'note' => (string)$x['doc_no'], 'lots' => is_string($lots[$x['key']] ?? null) ? (string)$lots[$x['key']] : ''];   /* R97-415: the lots chosen on the line */
     }
     if (!$G) throw new RuntimeException(t('whr.need_pick'));
     $h = ['kind' => 'project', 'issued_at' => (string)($_POST['issued_at'] ?? ''), 'address' => (string)($_POST['address'] ?? ''), 'attention' => (string)($_POST['attention'] ?? ''), 'carrier' => (string)($_POST['carrier'] ?? ''), 'ref_no' => (string)($_POST['ref_no'] ?? ''), 'note' => (string)($_POST['note'] ?? '')];

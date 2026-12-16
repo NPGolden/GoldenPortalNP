@@ -6733,3 +6733,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented records) — 10 checks and 5 through the dispatcher, all passed.** Record saved through the form with the three values and the three residual values; score 80 and 24; levels with 27 and 64; the four limit values; an old two-factor record gets severity missing and no level; a value outside 1 to 5 is not stored; the other registers keep their method. Limits: a project manager is refused; high below medium is refused; the Management saves 30 and 90 and 80 becomes medium. List and record pages in English and Greek without warnings; both looked at in pictures inside the frame.
 
 **To be confirmed by QHSE.** The scale of Severity (1 to 5 assumed), that the score is the product of the three, and the two limits of the study.
+
+## §693 Received per project: lot choice for items kept by lot (GAS-CP-R97-415, v1.335.6)
+
+**Reported by the warehouse.** When a delivery note is issued for cables from Received per project (lines ticked), there is no way to choose the lot.
+
+**Cause.** The lot picker of R97-370 was placed on the form New delivery note, not on the page `warehouse_ready`; `whr_create_from_post()` passed no lots, so `lot_plan()` refused the movement whenever more than one lot held the item, and the page offered nothing to answer it.
+
+**Code.** `views/warehouse_ready.php`: items kept by lot are found in one statement; their lines get the mark by lot, a hidden field `lots[<key>]` and a box filled by `GASLot.out()` for the item and the warehouse of the line when the line is ticked (also through tick all), closed by `GASLot.off()` when unticked; a hint under the button. `app/dn.php` `whr_create_from_post()`: the lots of the line are passed to `dn_create()`; a ticked line of an item kept by lot without quantity is refused with the lot message and no longer skipped. `app/lot.php`: a closed lot box is hidden (`.lot-box[hidden]`), which also removes an empty dashed frame on New delivery note. Two texts in six languages. No database change.
+
+**Tests (bench, invented item and lots) — through the dispatcher.** No lots: refused. Empty quantity: refused. Lots adding up to less than the quantity: refused. Lot of another item: refused. Lots sent as a list instead of text: refused. More than the lot holds: refused. Two lots 60 and 40: one note issued, the two lots reduced by 60 and 40, the requisition line issued 100. Purchase order line: refused without lot, issued with it. An account without warehouse rights: no access. In the browser: tick opens the box with 11 lots, two quantities give 50 and the hidden value, untick restores the quantity and closes the box, tick all opens it; no script errors; the page was looked at in a picture inside the frame.
+
+**Not tested.** With live stock and a real cable drum; on a phone.

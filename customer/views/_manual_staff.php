@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Received per project (v1.335.6): for a line marked by lot (cable drums), tick the line and give the quantity you take from each lot; the quantity to send is the sum of the lots.',
       'Hazards and risk assessment (v1.335.5): the hazards of the QHSE register are now assessed with three factors, likelihood, impact and severity. Nothing changes in how you report an incident or a near miss.',
       'IT support (v1.335.4): no change for you. Notes that the IT department keeps for itself are not shown to you; the answer and the solution are.',
       'Transport request (v1.335.3): sending a request and Take back now work.',

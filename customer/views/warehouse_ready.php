@@ -10,6 +10,7 @@ $rows = whr_rows($f); $sel = fn($a, $b) => (string)$a === (string)$b ? ' selecte
 $projects = all("SELECT DISTINCT p.id, p.project_code, p.name FROM projects p WHERE p.id IN (SELECT project_id FROM pr_requests WHERE project_id IS NOT NULL AND status IN ('approved','closed') UNION SELECT project_id FROM po_orders WHERE project_id IS NOT NULL AND status NOT IN ('draft','cancelled')) ORDER BY p.project_code DESC LIMIT 600");
 $vessels = all("SELECT DISTINCT v.id, v.name FROM vessels v JOIN projects p ON p.vessel_id = v.id WHERE p.id IN (SELECT project_id FROM pr_requests WHERE project_id IS NOT NULL AND status IN ('approved','closed') UNION SELECT project_id FROM po_orders WHERE project_id IS NOT NULL AND status NOT IN ('draft','cancelled')) ORDER BY v.name LIMIT 600");
 $nReady = count(array_filter($rows, fn($x) => $x['ready'] > 0.0005)); $nProj = count(array_unique(array_column($rows, 'project_id')));
+$lotIds = []; if (function_exists('lot_has') && lot_has() && $rows) { $ii = array_values(array_unique(array_filter(array_map(fn($x) => (int)$x['item_id'], $rows)))); if ($ii) foreach (all('SELECT id FROM inv_items WHERE lot_tracked = 1 AND id IN (' . implode(',', $ii) . ')') as $r) $lotIds[(int)$r['id']] = true; }   /* R97-415: lines of items kept by lot get the lot choice */
 $keep = array_filter(['vessel_id' => $f['vessel_id'], 'project_id' => $f['project_id'], 'subproject_id' => $f['subproject_id']]);
 layout_head(t('whr.title'), 'inventory');
 ?>
@@ -36,7 +37,7 @@ layout_head(t('whr.title'), 'inventory');
     <?php if ($wh): ?><td><?php if ($x['ready'] > 0.0005): ?><input type="checkbox" class="whr-pick" name="pick[<?= e($x['key']) ?>]" value="1" aria-label="<?= e((string)$x['description']) ?>"><?php endif; ?></td><?php endif; ?>
     <td><a class="mono" href="<?= url($x['src'] === 'pr' ? 'requisition' : 'purchase_order', ['id' => (int)$x['doc_id']]) ?>"><?= e((string)$x['doc_no']) ?></a><br><?= pill($x['origin'] === 'stock' ? 'navy' : 'mute', t('whr.o_' . $x['origin'])) ?></td>
     <td class="mono"><?= $x['item_id'] ? '<a href="' . url('inventory_item', ['id' => (int)$x['item_id']]) . '">' . e((string)$x['item_code']) . '</a>' : '<span class="hint">' . tt('prq.free_text') . '</span>' ?></td>
-    <td><?= e((string)$x['description']) ?></td>
+    <td><?= e((string)$x['description']) ?><?php if ($wh && $x['ready'] > 0.0005 && isset($lotIds[(int)$x['item_id']])): ?> <?= pill('gold', t('whr.by_lot')) ?><input type="hidden" name="lots[<?= e($x['key']) ?>]" class="whr-lots" value=""><div class="whr-lotbox" hidden data-item="<?= (int)$x['item_id'] ?>" data-wh="<?= (int)$x['warehouse_id'] ?: (int) stk_default_wh() ?>"></div><?php endif; ?></td>
     <td class="num"><?= e(stk_qty($x['qty'])) ?> <span class="hint"><?= e((string)$x['unit']) ?></span></td>
     <td class="num"><?= $x['ready'] > 0.0005 ? '<b style="color:var(--green,#2E7D32);">' . e(stk_qty($x['ready'])) . '</b>' : '—' ?></td>
     <td class="num"><?= e($q3($x['sent'])) ?></td>
@@ -57,10 +58,15 @@ layout_head(t('whr.title'), 'inventory');
     <div class="field"><label><?= tt('po.ref') ?></label><input name="ref_no" maxlength="80"></div>
     <div class="field field--full"><label><?= tt('prq.note') ?></label><textarea name="note" rows="2" maxlength="600"></textarea></div>
   </div>
-  <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit"><?= tt('whr.dn_btn') ?></button><span class="hint" id="whr-count"><?= tt('whr.dn_hint') ?></span></div>
+  <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit"><?= tt('whr.dn_btn') ?></button><span class="hint" id="whr-count"><?= tt('whr.dn_hint') ?></span></div><?php if ($lotIds): ?>
+  <p class="hint" style="margin:8px 0 0;"><?= tt('whr.lot_hint') ?></p><?php endif; ?>
 </div>
 <?php endif; ?>
 </form>
-<script nonce="<?= csp_nonce() ?>">(function(){ var f=document.getElementById('whr-form'); if(!f) return; f.querySelectorAll('.whr-all').forEach(function(a){ a.addEventListener('change',function(){ f.querySelectorAll('tr[data-g="'+a.dataset.g+'"] .whr-pick').forEach(function(c){ c.checked=a.checked; }); }); }); })();</script>
+<?= $lotIds && function_exists('lot_js') ? lot_js() : '' ?>
+<script nonce="<?= csp_nonce() ?>">(function(){ var f=document.getElementById('whr-form'); if(!f) return;
+  function lots(c){ var tr=c.closest('tr'), box=tr.querySelector('.whr-lotbox'); if(!box||!window.GASLot) return; var hid=tr.querySelector('.whr-lots'), q=tr.querySelector('input[name^="qty["]'); if(!q) return; if(!q.dataset.def) q.dataset.def=q.value; if(c.checked){ if(box.hidden){ if(!q.value) q.value=q.dataset.def; GASLot.out(box, box.dataset.item, box.dataset.wh, hid, q); } } else { GASLot.off(box, hid, q); q.value=q.dataset.def; } }
+  f.querySelectorAll('.whr-pick').forEach(function(c){ c.addEventListener('change',function(){ lots(c); }); if(c.checked) lots(c); });
+  f.querySelectorAll('.whr-all').forEach(function(a){ a.addEventListener('change',function(){ f.querySelectorAll('tr[data-g="'+a.dataset.g+'"] .whr-pick').forEach(function(c){ if(c.checked!==a.checked){ c.checked=a.checked; lots(c); } }); }); }); })();</script>
 <?php endif; ?>
 <?php layout_foot();

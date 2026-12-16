@@ -162,7 +162,7 @@ function lot_json(int $itemId, int $whId): array {
 function lot_js(): string {
     static $done = false; if ($done || !lot_has()) return ''; $done = true;
     $T = json_encode(['u' => url('lot_json'), 'pick' => t('lot.pick'), 'none' => t('lot.none_here'), 'add' => t('lot.add_drum'), 'qty' => t('prq.qty'), 'ref' => t('lot.ref'), 'loc' => t('stk.location'), 'no' => t('lot.no_ph'), 'in' => t('lot.in_h')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
-    return '<style>.lot-box{margin-top:6px;padding:8px;border:1px dashed #C9A227;border-radius:8px;display:grid;gap:6px;}.lot-row{display:grid;grid-template-columns:1fr 7em;gap:6px;align-items:center;}.lot-row--in{grid-template-columns:6em 1fr 1fr 1fr auto;}.lot-row small{color:#5b6b7f;}@media(max-width:640px){.lot-row--in{grid-template-columns:1fr 1fr;}}</style>'
+    return '<style>.lot-box{margin-top:6px;padding:8px;border:1px dashed #C9A227;border-radius:8px;display:grid;gap:6px;}.lot-box[hidden]{display:none;}.lot-row{display:grid;grid-template-columns:1fr 7em;gap:6px;align-items:center;}.lot-row--in{grid-template-columns:6em 1fr 1fr 1fr auto;}.lot-row small{color:#5b6b7f;}@media(max-width:640px){.lot-row--in{grid-template-columns:1fr 1fr;}}</style>'
       . '<script nonce="' . csp_nonce() . '">(function(){var T=' . $T . ';function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;"}[c];});}'
       . 'function num(v){v=parseFloat(String(v).replace(",","."));return isFinite(v)&&v>0?v:0;}function fmt(n){return String(Math.round(n*1000)/1000);}'
       . 'function lock(q,on){if(!q)return;q.readOnly=on;q.title=on?T.pick:"";if(!on)q.placeholder="";}'
