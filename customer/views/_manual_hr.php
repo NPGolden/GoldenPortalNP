@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Transport request (v1.335.3): correction only; nothing changes for HR.',
       'Transport request (v1.335.2): an account with the HR role named by the Management also gets the page Transport request in its menu.',
       'Private contacts (v1.335.1): no change for the records of colleagues. Accounts of the management and of its assistants need two-step verification to open a private contact.',
       'Private contacts (v1.335.0): concerns external contacts only. The CEO, the General Manager and the assistants of the management see them; nothing changes for the records of colleagues.',

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.335.2';
+const CP_VERSION = '1.335.3';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-412', 'version' => '1.335.3', 'date' => '2026-12-16', 'title' => 'Transport and drivers: the list of people for general purpose transport is now saved; sending and taking back a request work (the three actions were not routed)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-411', 'version' => '1.335.2', 'date' => '2026-12-16', 'title' => 'Transport and drivers: general purpose transport requests without purchase order or delivery note, by the people the Management names in the settings; page Transport request', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-410', 'version' => '1.335.1', 'date' => '2026-12-15', 'title' => 'Private contacts: opened only with the authenticator code; the CEO is told when a lock is removed; hidden also from newsletter subscribers, recipients of issues and the counters of people', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-409', 'version' => '1.335.0', 'date' => '2026-12-15', 'title' => 'Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM', 'db' => 'install/migrate_cp_r97_409_contact_lock.sql', 'check' => 'r9d7'],

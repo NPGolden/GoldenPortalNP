@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.335.2** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.335.3** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.335.3 | GAS-CP-R97-412 | 2026-12-16 | Transport and drivers: the list of people for general purpose transport is now saved; sending and taking back a request work (the three actions were not routed) | — |
 | 1.335.2 | GAS-CP-R97-411 | 2026-12-16 | Transport and drivers: general purpose transport requests without purchase order or delivery note, by the people the Management names in the settings; page Transport request | — |
 | 1.335.1 | GAS-CP-R97-410 | 2026-12-15 | Private contacts: opened only with the authenticator code; the CEO is told when a lock is removed; hidden also from newsletter subscribers, recipients of issues and the counters of people | — |
 | 1.335.0 | GAS-CP-R97-409 | 2026-12-15 | Private (locked) contacts seen only by the CEO, the General Manager and the assistants of the management; the assistant of the management has full access to the CRM | `install/migrate_cp_r97_409_contact_lock.sql` |

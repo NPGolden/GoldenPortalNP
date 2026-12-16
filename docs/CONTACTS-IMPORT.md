@@ -6699,3 +6699,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people) — 20 checks, all passed.** Management names the people, unknown ids dropped; another person cannot change the list (2). Named employee: may ask but does not programme; request in the pool; driver, day, order, note, payment, warehouse and project sent with it are ignored; day and time kept; those who programme are told; listed under My requests; empty request and past day refused; taken back while waiting, not once programmed, never somebody else's; 11th of 24 hours refused (12). Person not named: refused, nothing written (2). Planner: may always ask, sees the request in the pool (4). Pages in English and Greek without warnings; the page looked at in a picture inside the frame.
 
 **Not included.** The request from the mobile apps (portal page only).
+
+## §690 General purpose transport: the three actions routed (GAS-CP-R97-412, v1.335.3)
+
+**Reported.** Saving the people for general purpose transport does not work.
+
+**Cause.** `drv_gp_save`, `drv_gp_new` and `drv_gp_cancel` were handled in `drv_handle_action()` but were missing from the `case` line of `app/pm_actions.php` that calls it, so the request fell through and the page came back unchanged. The tests of release 411 called the functions directly and did not pass through the dispatcher.
+
+**Code.** One `case` line in `app/pm_actions.php`.
+
+**Tests.** Through `pm_handle_action()` on the bench: Management saves the list (message Saved: 2 people); a named person sends a request (in the pool, message with the number) and takes it back; a project manager is refused the list; a person not named is refused the request. Actions posted by the other pages made in releases 398 to 411 checked to be routed.
+
+**Rule from now on.** A new action is tested through the dispatcher.
