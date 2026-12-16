@@ -6787,3 +6787,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, demo account) — 10 of 10.** First In stored; second and third In refused with the time, nothing stored; the same entry with the same identifier answered with the stored one; Out stored; In after Out stored; In again refused; after the manager rejected the open In a new In is accepted; In left open the day before does not block the new day and is marked; Out without In still stored and marked.
 
 **Not tested.** The button on the portal page from the network of a company site, and a phone.
+
+## §698 HR dashboard: leave entered but not shown in This week (GAS-CP-R97-420, v1.337.2)
+
+**Reported.** In the weekly table under Away today a leave entered for Thursday was not shown.
+
+**Cause.** The table read only the planning board (`plan_entries`). A leave reaches the board when the request is approved, and only for a person linked to a portal account (`hr_request_to_board()`). A request still waiting for approval, or an approved one of a person without an account, was therefore missing.
+
+**Code.** `views/hr_dashboard.php`: after the board entries, the leave requests of the week with status approved or waiting are read once and added for the days the board does not already hold; working days by the calendar of the person; waiting ones are marked (hourglass, dashed, the step in the title) and explained by a note; approved ones of today join Away today. One text in six languages. No database change, nothing written.
+
+**Tests (bench, invented requests).** Waiting request for Thursday: shown marked. Approved request of a person without account: shown on its day, and in Away today when it is today. Approved request already on the board: shown once. Rejected request: not shown. Page without warnings; the table was looked at in a picture.
+
+**Not checked.** The live record that was reported: which of the two cases it was could not be seen from here.

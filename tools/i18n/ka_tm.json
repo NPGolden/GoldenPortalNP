@@ -3005,6 +3005,7 @@
 "Enter the supplier invoice number.": "შეიყვანეთ მომწოდებლის ინვოისის ნომერი.",
 "Enter the value of the subcontract order: it is needed for the approval.": "Enter the value of the subcontract order: it is needed for the approval.",
 "Enter your authenticator code first.": "ჯერ შეიყვანეთ ავთენტიფიკატორის კოდი.",
+"Entered and waiting for approval; it goes on the planning board when it is approved.": "შეტანილია და ელოდება დამტკიცებას; დაგეგმვის დაფაზე გადადის დამტკიცების შემდეგ.",
 "Entered by": "შეიტანა",
 "Entered by HR": "შეყვანილია HR-ის მიერ",
 "Entered by HR ({who})": "შეიყვანა HR-მა ({who})",

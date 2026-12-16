@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'HR dashboard (v1.337.2): HR now sees in the table This week also the leave you asked for that still waits for approval; nothing changes in how you ask for leave.',
       'In / Out (v1.337.1): if you are already In today, a second In is not accepted; you see since what time you are In. Press Out first, then In again when you come back.',
       'Payables (v1.337.0): a proforma of a supplier can now receive several sales invoices, one for each partial delivery; this concerns Accounting and Procurement only.',
       'Quick transport (v1.336.1): planners can now create a transport with only the pick-up point, the drop-off point, the driver, the day and the start time. If you are the driver you are told at once and it appears in My transport.',

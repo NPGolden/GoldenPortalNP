@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.337.1** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.337.2** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.337.2 | GAS-CP-R97-420 | 2026-12-16 | HR dashboard, This week: leave that waits for approval is shown marked, and approved leave of a person without a portal account is shown | — |
 | 1.337.1 | GAS-CP-R97-419 | 2026-12-16 | In / Out: a second In on the same day without an Out between is refused, in the portal and in the apps | — |
 | 1.337.0 | GAS-CP-R97-418 | 2026-12-16 | Payables: several sales invoices of the supplier assigned to one proforma - number, date, amount and document each; the proforma closes with the last one | `install/migrate_cp_r97_418_si_proforma_invoices.sql` |
 | 1.336.1 | GAS-CP-R97-417 | 2026-12-16 | Transport and drivers: Quick transport under New transport - pick-up point, drop-off point, driver, day and start time in one line | — |
