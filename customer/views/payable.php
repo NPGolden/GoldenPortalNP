@@ -50,20 +50,31 @@ layout_head(($i ? $i['si_no'] : ($isCredit ? t('si.new_credit') : t('si.new'))) 
 </div>
 <?php endif; ?>
 
-<?php if ($i && $pfHas && si_is_pf($i) && $i['status'] !== 'cancelled' && si_can()): ?>
+<?php $pfi = ($i && $pfHas && function_exists('si_pfi_of')) ? si_pfi_of($id) : []; $pfiOn = function_exists('si_pfi_has') && si_pfi_has(); $pfiSum = 0.0; foreach ($pfi as $r_) $pfiSum += (float)($r_['amount'] ?? 0);   /* R97-418 */
+$pfiTable = function (bool $edit) use ($pfi, $i, $id, $self, $pfiSum) { if (!$pfi) return; ?>
+  <div class="table-scroll" style="margin-bottom:10px;"><table class="tbl tbl--compact" data-nosort><caption class="hint" style="caption-side:top;text-align:left;padding:0 0 4px;"><?= tt('si.finals_tbl') ?></caption><thead><tr><th><?= tt('si.final_no') ?></th><th><?= tt('si.issue') ?></th><th class="num"><?= tt('si.final_amount') ?></th><th><?= tt('si.final_by') ?></th><?php if ($edit): ?><th></th><?php endif; ?></tr></thead><tbody>
+  <?php foreach ($pfi as $r_): ?><tr><td class="mono"><?= e((string)$r_['inv_no']) ?><?= $r_['file_id'] ? ' <a href="' . url('file', ['id' => (int)$r_['file_id']]) . '" target="_blank" rel="noopener">📎</a>' : '' ?></td><td><?= fmt_date((string)$r_['issue_date']) ?></td><td class="num"><?= $r_['amount'] !== null ? e(si_money((float)$r_['amount'], (string)$i['currency'])) : '—' ?></td><td><?= e((string)$r_['user_name']) ?> <span class="hint"><?= fmt_datetime((string)$r_['created_at']) ?></span></td>
+    <?php if ($edit): ?><td><form method="post" action="<?= $self ?>" data-lock style="display:inline;"><?= csrf_field() ?><input type="hidden" name="action" value="si_final_del"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="row" value="<?= (int)$r_['id'] ?>"><button class="btn btn--ghost btn--sm" type="submit" title="<?= tt('si.final_del') ?>" aria-label="<?= tt('si.final_del') ?>">✕</button></form></td><?php endif; ?></tr><?php endforeach; ?>
+  </tbody><?php if ($pfiSum > 0): ?><tfoot><tr><th colspan="2" style="text-align:right;"><?= e(t('si.finals_sum', ['t' => si_money((float)$i['gross'], (string)$i['currency'])])) ?></th><th class="num"><?= e(si_money($pfiSum, (string)$i['currency'])) ?></th><th colspan="<?= $edit ? 2 : 1 ?>"></th></tr></tfoot><?php endif; ?></table></div>
+<?php }; ?>
+<?php if ($i && $pfHas && si_is_pf($i) && $i['status'] !== 'cancelled' && si_can()): $rest_ = max(0.0, round((float)$i['gross'] - $pfiSum, 2)); ?>
 <div class="card" id="final" style="margin-bottom:12px; border-left:4px solid var(--cp-gold,#C9A227);">
-  <h2><?= tt('si.final_title') ?></h2><p class="hint"><?= tt('si.final_hint') ?></p>
+  <h2><?= tt($pfiOn ? 'si.finals_title' : 'si.final_title') ?></h2><p class="hint"><?= tt($pfiOn ? 'si.finals_hint' : 'si.final_hint') ?></p>
+  <?php $pfiTable(true); ?>
   <form method="post" action="<?= $self ?>" enctype="multipart/form-data" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="si_final"><input type="hidden" name="id" value="<?= $id ?>">
-    <div class="form-grid">
+    <div class="form-grid"<?= $pfiOn ? ' style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));"' : '' ?>>
       <div class="field"><label><?= tt('si.final_no') ?> *</label><input name="inv_no" maxlength="80" required></div>
       <div class="field"><label><?= tt('si.issue') ?> *</label><input name="issue_date" type="date" required value="<?= date('Y-m-d') ?>"></div>
+      <?php if ($pfiOn): ?><div class="field"><label><?= tt('si.final_amount') ?> <span class="hint">(<?= e((string)$i['currency']) ?>)</span></label><input name="amount" inputmode="decimal" maxlength="16" style="text-align:right;" value="<?= $pfi && $rest_ > 0 ? e(number_format($rest_, 2, ',', '.')) : '' ?>" placeholder="<?= e(number_format((float)$i['gross'], 2, ',', '.')) ?>"></div><?php endif; ?>
       <div class="field field--full"><label><?= tt('si.document') ?> <span class="hint">(PDF)</span></label><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></div>
+      <?php if ($pfiOn): ?><div class="field field--full"><label class="check" style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;"><input type="checkbox" name="last" value="1" checked style="width:16px;height:16px;flex:none;margin-top:3px;"> <span><b><?= tt('si.final_last') ?></b><br><span class="hint"><?= tt('si.final_last_hint') ?></span></span></label></div><?php endif; ?>
     </div>
     <div class="btn-row"><button class="btn btn--gold btn--sm" type="submit"><?= tt('si.final_btn') ?></button></div>
   </form>
 </div>
 <?php elseif ($i && $pfHas && (int)$i['is_proforma'] === 2): ?>
 <p class="hint" style="margin-bottom:10px;"><?= e(t('si.final_was', ['p' => (string)$i['proforma_no'], 'd' => fmt_datetime($i['final_at']), 'u' => (string)$i['final_name']])) ?></p>
+<?php if (count($pfi) > 1) $pfiTable(false); ?>
 <?php endif; ?>
 <div class="grid grid-2">
 <div class="card">

@@ -6765,3 +6765,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented places) — through the dispatcher.** Warehouse to vessel: transport created, planned for the driver and the day with the start time, both points linked, the address of the vessel filled in, names written as in the list whatever the capitals typed. Free text both sides: created as typed. Refused: no start time, no driver, day in the past, a person who is not staff, a list instead of text. An account that is not a planner: no access. Page in English and Greek without warnings; looked at in a picture inside the frame.
 
 **Not tested.** On the live site by a planner; the notice on the phone of a driver.
+
+## §696 Payables: several sales invoices on one proforma (GAS-CP-R97-418, v1.337.0)
+
+**Asked.** When the sales invoice of a supplier is assigned to a proforma, the fields Sales invoice number and Issued accept one invoice. An order can be received in parts and invoiced with more than one invoice on different dates, so several must be accepted.
+
+**Code.** Migration `migrate_cp_r97_418_si_proforma_invoices.sql`: table `si_pf_invoices` (key `r9d9`). `app/si.php`: `si_final_from_post()` keeps each invoice as a row (number, date, amount, document) and closes the proforma only when the box last is sent; on closing the numbers are joined into the invoice number of the document (shortened with +n beyond 80 characters), the date is that of the last invoice and the proforma number is kept; `si_pfi_has()`, `si_pfi_of()`, `si_final_del_from_post()`, `SI_PFI_MAX` 40. `app/pm_actions.php`: `si_final` answers added or closed; new action `si_final_del`. `views/payable.php`: table of the invoices assigned with the total against the proforma, field Amount, box last (ticked, so one invoice works as before), the table also after closing when there are several. Thirteen texts in six languages. Without the database step the card works as before.
+
+**Tests (bench, invented document) — through the dispatcher.** First invoice with more to follow: listed, proforma open. Same number again and the number of another payable: refused. Negative amount: refused. Amount typed 1.250,50 read as 1250.50. Invoice taken off; unknown row refused. Account outside Payables: no access. Third invoice as last: proforma closed, numbers joined, date of the last invoice, proforma number kept. After closing: refused. Pages in English and Greek without warnings; looked at in pictures inside the frame.
+
+**Not tested.** With a live proforma, a real PDF and the statement of the supplier printed after closing.

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.336.1';
+const CP_VERSION = '1.337.0';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-418', 'version' => '1.337.0', 'date' => '2026-12-16', 'title' => 'Payables: several sales invoices of the supplier assigned to one proforma - number, date, amount and document each; the proforma closes with the last one', 'db' => 'install/migrate_cp_r97_418_si_proforma_invoices.sql', 'check' => 'r9d9'],
         ['ref' => 'GAS-CP-R97-417', 'version' => '1.336.1', 'date' => '2026-12-16', 'title' => 'Transport and drivers: Quick transport under New transport - pick-up point, drop-off point, driver, day and start time in one line', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-416', 'version' => '1.336.0', 'date' => '2026-12-16', 'title' => 'Menu: Favorites under the first lines - any menu line pinned with a star, shown with its counter, put in order by dragging, kept on the account', 'db' => 'install/migrate_cp_r97_416_menu_favourites.sql', 'check' => 'r9d8'],
         ['ref' => 'GAS-CP-R97-415', 'version' => '1.335.6', 'date' => '2026-12-16', 'title' => 'Received per project: lot (drum) choice on the lines of items kept by lot when delivery notes are issued from the ticked lines', 'db' => null, 'check' => null],
@@ -937,6 +938,7 @@ function cp_migration_state(): array {
         'r9d6' => $has("SHOW TABLES LIKE 'crm_gdpr_log'"),   // R97-407
         'r9d7' => $has("SHOW COLUMNS FROM contacts LIKE 'is_locked'"),   // R97-409
         'r9d8' => $has("SHOW COLUMNS FROM user_menu LIKE 'favs'"),   // R97-416
+        'r9d9' => $has("SHOW TABLES LIKE 'si_pf_invoices'"),   // R97-418
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

@@ -489,13 +489,35 @@ function si_statement(int $supplierId, ?string $from = null, ?string $to = null)
 /** The supplier's invoice arrived for a proforma: its number and date take the place of the proforma's, which is kept in proforma_no. Amounts, payments and the request stay. */
 function si_final_from_post(): int {
     require_si(); $iid = (int)($_POST['id'] ?? 0); $i = si_load($iid); if (!$i || !si_pf_has() || !si_is_pf($i) || $i['status'] === 'cancelled') throw new RuntimeException(t('err.noaccess'));
-    $no = mb_substr(trim((string)($_POST['inv_no'] ?? '')), 0, 80); if ($no === '') throw new RuntimeException(t('si.need_inv_no'));
+    $no = mb_substr(trim(is_string($_POST['inv_no'] ?? null) ? $_POST['inv_no'] : ''), 0, 80); if ($no === '') throw new RuntimeException(t('si.need_inv_no'));
     if (scalar('SELECT 1 FROM si_invoices WHERE supplier_id = ? AND inv_no = ? AND id <> ?', [(int)$i['supplier_id'], $no, $iid])) throw new RuntimeException(t('si.dup_inv_no'));
-    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['issue_date'] ?? '')) ? $_POST['issue_date'] : date('Y-m-d'); $u = current_user();
+    $multi = si_pfi_has(); if ($multi && scalar('SELECT 1 FROM si_pf_invoices WHERE supplier_id = ? AND inv_no = ?', [(int)$i['supplier_id'], $no])) throw new RuntimeException(t('si.dup_inv_no'));
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['issue_date'] ?? '')) && strtotime((string)$_POST['issue_date']) ? $_POST['issue_date'] : date('Y-m-d'); $u = current_user();
     $fileId = null; if (!empty($_FILES['file']['tmp_name']) && $i['project_id']) $fileId = cp_store_file($_FILES['file'], (int)$i['project_id'], $i['subproject_id'] ? (int)$i['subproject_id'] : null, 'file', 'internal', t('si.file_title', ['s' => $i['supplier'], 'n' => $no]));
-    q('UPDATE si_invoices SET is_proforma = 2, proforma_no = ?, inv_no = ?, issue_date = ?, final_at = NOW(), final_name = ?' . ($fileId ? ', file_id = ' . (int)$fileId : '') . ' WHERE id = ?', [$i['inv_no'], $no, $date, $u['full_name'], $iid]);
     if (!$fileId && !empty($_FILES['file']['tmp_name'])) { try { si_doc_store($_FILES['file'], $iid, null, 'invoice', t('si.file_title', ['s' => $i['supplier'], 'n' => $no])); } catch (Throwable $e) { flash('bad', $e->getMessage()); } }   // R97-134
-    si_sp_cost_sync($iid); si_event($iid, null, 'final', $i['inv_no'] . ' → ' . $no); cache_bump_later('eng'); return $iid;
+    $last = !$multi || !empty($_POST['last']); $GLOBALS['si_final_closed'] = $last; $nos = [$no]; $dMax = $date;
+    if ($multi) {   // R97-418: every invoice is kept on its own; the proforma is closed with the last one
+        $raw = preg_replace('/[^\d,.\-]/', '', is_string($_POST['amount'] ?? null) ? $_POST['amount'] : ''); if (str_contains($raw, ',')) $raw = str_replace(',', '.', str_replace('.', '', $raw)); $amt = $raw === '' || !is_numeric($raw) ? null : round((float)$raw, 2);
+        if ($amt !== null && ($amt <= 0 || $amt > 999999999)) throw new RuntimeException(t('si.final_e_amount'));
+        if ((int) scalar('SELECT COUNT(*) FROM si_pf_invoices WHERE invoice_id = ?', [$iid]) >= SI_PFI_MAX) throw new RuntimeException(t('si.final_e_many', ['n' => SI_PFI_MAX]));
+        q('INSERT INTO si_pf_invoices (invoice_id, supplier_id, inv_no, issue_date, amount, file_id, user_id, user_name) VALUES (?,?,?,?,?,?,?,?)', [$iid, (int)$i['supplier_id'], $no, $date, $amt, $fileId ?: null, (int)($u['id'] ?? 0) ?: null, (string)$u['full_name']]);
+        si_event($iid, null, 'final', $i['inv_no'] . ' → ' . $no . ($last ? '' : ' (+)'));
+        if (!$last) return $iid;
+        $R = si_pfi_of($iid); $nos = array_column($R, 'inv_no'); $dMax = max(array_column($R, 'issue_date')); foreach ($R as $r) if ($r['file_id']) $fileId = (int)$r['file_id'];
+    }
+    $join = implode(', ', $nos); if (mb_strlen($join) > 80) { $k = count($nos); do { $k--; $join = implode(', ', array_slice($nos, 0, $k)) . ' +' . (count($nos) - $k); } while ($k > 1 && mb_strlen($join) > 80); $join = mb_substr($join, 0, 80); }
+    q('UPDATE si_invoices SET is_proforma = 2, proforma_no = ?, inv_no = ?, issue_date = ?, final_at = NOW(), final_name = ?' . ($fileId ? ', file_id = ' . (int)$fileId : '') . ' WHERE id = ?', [$i['inv_no'], $join, $dMax, $u['full_name'], $iid]);
+    si_sp_cost_sync($iid); if (!$multi) si_event($iid, null, 'final', $i['inv_no'] . ' → ' . $no); cache_bump_later('eng'); return $iid;
+}
+/* R97-418: the sales invoices assigned to a proforma, one row each */
+const SI_PFI_MAX = 40;
+function si_pfi_has(): bool { static $h = null; if ($h === null) { try { $h = si_pf_has() && (bool) scalar("SHOW TABLES LIKE 'si_pf_invoices'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function si_pfi_of(int $iid): array { return si_pfi_has() && $iid ? all('SELECT * FROM si_pf_invoices WHERE invoice_id = ? ORDER BY issue_date, id', [$iid]) : []; }
+/** POST si_final_del: an invoice assigned by mistake is taken off, while the proforma is still open. */
+function si_final_del_from_post(): array {
+    require_si(); $iid = (int)($_POST['id'] ?? 0); $i = si_load($iid); if (!$i || !si_pfi_has() || !si_is_pf($i) || $i['status'] === 'cancelled') throw new RuntimeException(t('err.noaccess'));
+    $r = one('SELECT * FROM si_pf_invoices WHERE id = ? AND invoice_id = ?', [(int)($_POST['row'] ?? 0), $iid]); if (!$r) throw new RuntimeException(t('err.notfound'));
+    q('DELETE FROM si_pf_invoices WHERE id = ?', [(int)$r['id']]); si_event($iid, null, 'final', '− ' . (string)$r['inv_no']); return $r;
 }
 /** Statement of a supplier as a document: number, rows, totals. */
 /** R97-342: one document of a supplier as the statement shows it — signed amounts (credit notes negative), what is open at the date, state and texts. */
