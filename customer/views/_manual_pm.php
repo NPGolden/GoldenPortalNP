@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Hazards and risk assessment (v1.335.5): a hazard linked to your vessel or project now shows its risk as likelihood x impact x severity with the level; open the record to read the controls and the residual risk.',
       'IT support (v1.335.4): notes of the IT department on a ticket are now kept in its conversation as internal notes.',
       'Transport request (v1.335.3): requests of the named people now reach To be programmed.',
       'Transport request (v1.335.2): general purpose requests from the people named by the Management arrive in To be programmed of Transport and drivers with the name of the person who asked. Programme them like any other transport.',

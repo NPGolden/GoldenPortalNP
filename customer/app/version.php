@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.335.4';
+const CP_VERSION = '1.335.5';
 const CP_BUILD   = '2026-12-16';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-414', 'version' => '1.335.5', 'date' => '2026-12-16', 'title' => 'QHSE, Hazards and risk assessment: third factor Severity; risk score likelihood x impact x severity with level limits set by the Management', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-413', 'version' => '1.335.4', 'date' => '2026-12-16', 'title' => 'IT tickets: a note saved in the work form is no longer lost; kept as internal note of IT, or as the solution when the ticket is resolved', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-412', 'version' => '1.335.3', 'date' => '2026-12-16', 'title' => 'Transport and drivers: the list of people for general purpose transport is now saved; sending and taking back a request work (the three actions were not routed)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-411', 'version' => '1.335.2', 'date' => '2026-12-16', 'title' => 'Transport and drivers: general purpose transport requests without purchase order or delivery note, by the people the Management names in the settings; page Transport request', 'db' => null, 'check' => null],

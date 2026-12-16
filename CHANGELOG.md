@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.335.4** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.335.5** (build 2026-12-16). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.335.5 | GAS-CP-R97-414 | 2026-12-16 | QHSE, Hazards and risk assessment: third factor Severity; risk score likelihood x impact x severity with level limits set by the Management | — |
 | 1.335.4 | GAS-CP-R97-413 | 2026-12-16 | IT tickets: a note saved in the work form is no longer lost; kept as internal note of IT, or as the solution when the ticket is resolved | — |
 | 1.335.3 | GAS-CP-R97-412 | 2026-12-16 | Transport and drivers: the list of people for general purpose transport is now saved; sending and taking back a request work (the three actions were not routed) | — |
 | 1.335.2 | GAS-CP-R97-411 | 2026-12-16 | Transport and drivers: general purpose transport requests without purchase order or delivery note, by the people the Management names in the settings; page Transport request | — |

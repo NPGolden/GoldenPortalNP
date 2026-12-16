@@ -6721,3 +6721,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Code.** `app/itk.php`, `itk_update_from_post()`: a note from the IT department is always kept — the solution when the ticket is or becomes Resolved (event `solution` when only the text is corrected), otherwise an internal comment in the conversation. Hint of the field reworded in six languages. No database change.
 
 **Tests (bench, invented people) — 8 new checks, all passed, one of them through the dispatcher.** Note without change of status kept as internal note; with a change of status kept and in the history; save without note adds nothing; with Resolved it is the solution and not a comment; already resolved: the solution is corrected; from the app kept too (6). The person sees none of the internal notes; a note sent by the person through the work form is ignored (2). The 22 checks of release 402 still pass.
+
+## §692 QHSE, Hazards and risk assessment: third factor Severity (GAS-CP-R97-414, v1.335.5)
+
+**Asked.** The risk assessment of the portal has two parameters, Likelihood and Impact; the Risk Assessment study of the company uses three, with Hazard Severity. A third field Severity to be added so that all three are recorded and evaluated.
+
+**Scope decided.** The register Hazards and risk assessment (`qhazard`, ISO 45001 6.1.2). The other scored registers are not changed.
+
+**Code.** `app/ism.php`: fields `severity` and `res_severity` (1 to 5) in the register, flag `three`; `ism_three()`, `ism_score3()`, `ism_level3()`, `ism_sev_bands()` (setting `ism_sev_bands`, default 27 and 64), `ism_sev_bands_save_from_post()` and action `ism_sev_bands`; `ism_level_pill()` shows the three factors, their product and the level, or severity missing; `qh_export()` adds the score and the residual score. `views/isms_rec.php`: the three factors side by side and the hint with the limits. `views/isms.php`: card Three-factor risk assessment with the table of levels and, for the Management, the two limits. The data are kept in the record as before; no database change. 14 texts in six languages; the description of the register reworded.
+
+**Tests (bench, invented records) — 10 checks and 5 through the dispatcher, all passed.** Record saved through the form with the three values and the three residual values; score 80 and 24; levels with 27 and 64; the four limit values; an old two-factor record gets severity missing and no level; a value outside 1 to 5 is not stored; the other registers keep their method. Limits: a project manager is refused; high below medium is refused; the Management saves 30 and 90 and 80 becomes medium. List and record pages in English and Greek without warnings; both looked at in pictures inside the frame.
+
+**To be confirmed by QHSE.** The scale of Severity (1 to 5 assumed), that the score is the product of the three, and the two limits of the study.

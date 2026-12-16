@@ -1,8 +1,8 @@
 {
     "name": "Golden A/S Customer Portal",
-    "version": "1.335.4",
+    "version": "1.335.5",
     "build": "2026-12-16",
-    "generated_at": "2026-12-16T09:10:47+00:00",
+    "generated_at": "2026-12-16T11:59:16+00:00",
     "count": 1179,
     "files": {
         ".htaccess": {
@@ -10,8 +10,8 @@
             "size": 181
         },
         "CHANGELOG.md": {
-            "sha256": "0c943ee00fc7ef1f248da57e3d367b51bc6599d19969cfebb8e5e8ced35d326d",
-            "size": 266737
+            "sha256": "8410991c885e865528a36fedc2c38062b8e7d2f3eaf5b1ff8f8c0c1d8e56db20",
+            "size": 266927
         },
         "README.md": {
             "sha256": "aaac31c2a33e616de5c3dc217d5e2f5b7803f116db21e3d4a01cfb1b96e4b974",
@@ -950,8 +950,8 @@
             "size": 16598
         },
         "customer/app/ism.php": {
-            "sha256": "cd088bb20b8cd51919eedec56a443223dddcc7d1be3122e5369c55313703781f",
-            "size": 124850
+            "sha256": "b7e5591308e330bfba43a49c4ae2eec6855d665f175c8f813103bc2a1f1bcdd7",
+            "size": 127414
         },
         "customer/app/isr.php": {
             "sha256": "c61d2b3eed9cb1fdee60867fd078451732fdac01c21a69df664ad73d38984570",
@@ -1278,8 +1278,8 @@
             "size": 6873
         },
         "customer/app/version.php": {
-            "sha256": "a0ab4e5895f648b9b7ebfd0b52d84dd11b2ced344e1bfa1699fcbe674b586822",
-            "size": 353477
+            "sha256": "f81c6a3873ad2a66313a95c392c922b6f798c26902bb5c1dfb21aa23ae26c747",
+            "size": 353747
         },
         "customer/app/vh.php": {
             "sha256": "06dc02b03a9840b99ce9860942ba8ccf34169b2141ab182a1c34c10716cd6321",
@@ -2590,28 +2590,28 @@
             "size": 15909
         },
         "customer/lang/bg.php": {
-            "sha256": "0fa8d3a67a8f3d9ed0b6a333dd538940959fda46a02227828b71e2344b72d3a6",
-            "size": 1461514
+            "sha256": "20ff634314b1ac222cb195fcb0cc47a35667614d0ca06c24d45379628d03042d",
+            "size": 1462727
         },
         "customer/lang/el.php": {
-            "sha256": "6b5082cddc3ba31649e4f1fc1bff4aabccae34ac47b71b9a44accb4717dc1146",
-            "size": 1754054
+            "sha256": "05f6434b910296e9e311d0c08710b7fc00f2e1a8a1b829bb499fe500d7294f0a",
+            "size": 1756169
         },
         "customer/lang/en.php": {
-            "sha256": "c61fa9f6c54ce48d56450a762c8d3802ba09edcc7e3018458482444ffecf53a5",
-            "size": 1082393
+            "sha256": "8da55be5a0971a28a3d79da11e7778ce6042ed8786f9a1c1f1fdb49d9eaafaf1",
+            "size": 1083606
         },
         "customer/lang/it.php": {
-            "sha256": "f723eff6e30543d2e5450460477017996039ea30f19778e0e34f5d8b0d80cf19",
-            "size": 1139063
+            "sha256": "64334839b439a1ff681b597c2b94ccd92cf0b8ce55b32f6b0a562e5678061795",
+            "size": 1140351
         },
         "customer/lang/ka.php": {
-            "sha256": "da1d5314b2f40241dbce121d6bb6b166730bc526f24adb5c6b53e18fa889a360",
-            "size": 2271021
+            "sha256": "59f7ed178a4f00c46d2efc833f44517f68f69d9c0ccef03a8eb970f02349d393",
+            "size": 2273505
         },
         "customer/lang/uk.php": {
-            "sha256": "c455e903b84914ea01b2d19390b61c9dbedcb07f09fe06febc58f3c45423178d",
-            "size": 1443304
+            "sha256": "f744d85745ef11b33ac076a72dbedafdf1c535e9172ffbd0d44980d3e68707c3",
+            "size": 1444517
         },
         "customer/mobile-customer/.htaccess": {
             "sha256": "bad5fce9c0d087a572ee16e3e3a6ae01812894b96fbf9ff6a6b0be85dc5fea8b",
@@ -3394,32 +3394,32 @@
             "size": 48222
         },
         "customer/views/_manual_golden.php": {
-            "sha256": "96d52e6fadc31ad4ce9e22bb652658c4396701310fdc3f8ad8963e144289bcb1",
-            "size": 683760
+            "sha256": "1911d6cf8e4f90cbecf20c3183160af1af2bbd824303518b33b575fc5a211b81",
+            "size": 684959
         },
         "customer/views/_manual_hr.php": {
-            "sha256": "61b77adae91401e9e6223af6ed9b5864267fb212bec7efe63e062aafeb302f38",
-            "size": 125312
+            "sha256": "b819c24531f4d843a39bd9124da9539fed6dda6c9cf9b2a7cf540a4dc737d2fc",
+            "size": 125434
         },
         "customer/views/_manual_it.php": {
-            "sha256": "29aa8b6e0530e3f3b36f0e931d4962e427a928e33794babd72d0f584cffe1774",
-            "size": 91884
+            "sha256": "abc039b4f1370abbb1442c781a9f33cb994963d8c2a2d1cfec52dab6b2cabae7",
+            "size": 92331
         },
         "customer/views/_manual_payroll.php": {
             "sha256": "a98b75a2a363a998c0c7372c9354742525801e02844e5a2bf57c897ee5ccc3e1",
             "size": 8221
         },
         "customer/views/_manual_pm.php": {
-            "sha256": "7987043d64d1770633d9ecde22bc266206d00d4f4509b8ce9a84ce7e2b4ec0ce",
-            "size": 298194
+            "sha256": "72d915e85efd2ddbc806ec544839b88ecab356f8d3418ce436c5fb56c6e535ed",
+            "size": 298414
         },
         "customer/views/_manual_qhse.php": {
-            "sha256": "1a2b183699f8200e312d5229e76a7e1e6c04a2d2955144b5f2456a1935347238",
-            "size": 20424
+            "sha256": "86805b2844248fb65a2ed243ec0e662e54a3098f216791cdeecd588f70f86290",
+            "size": 21623
         },
         "customer/views/_manual_staff.php": {
-            "sha256": "e13fd776d14e6df200d969b0828a66831eade57fa45aba395df0e366bcc87c98",
-            "size": 246755
+            "sha256": "2d0a3372dabbc878dd0b448fed7541c038b6423af1dce7f01faca6fbf07b5e8d",
+            "size": 246969
         },
         "customer/views/_mcs_overview.php": {
             "sha256": "e045d193b36969ea972c9f3bc3e74a20e3f3e2e7859abd6fb9afaa99a71109b0",
@@ -3954,16 +3954,16 @@
             "size": 15274
         },
         "customer/views/isms.php": {
-            "sha256": "0dba0e6b20d6f79cc85a9bd99b404e624f9f2a70ac9ce53ad11260293ff72ed1",
-            "size": 26053
+            "sha256": "a30770d68c1841f60891e309d003180ef8d598052fd6e93ed46e0a62dce5c98b",
+            "size": 27808
         },
         "customer/views/isms_inc.php": {
             "sha256": "6ad0f3c57430411ec39f6ad7be0d35aa1e5b3b355db3e9a7afd6aea1a795c0c3",
             "size": 6133
         },
         "customer/views/isms_rec.php": {
-            "sha256": "de8b7150ae4fecb026a9251e4452758cf93e4f4ee522de51f7f86c71dbdc561f",
-            "size": 29309
+            "sha256": "41cbdc1f74cfdff928d3bd97bf6e2649d086cb7fffed1cf0a0dbcde5ffd73d36",
+            "size": 29856
         },
         "customer/views/isms_report.php": {
             "sha256": "a411720646714f5d76a461d2578528dda11e41b891adeca9d56849344fbb967c",

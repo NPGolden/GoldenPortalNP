@@ -126,5 +126,15 @@ layout_head($TT . ($reg ? ' · ' . ism_reg_title($reg) : ''), $PG);
   <?= $pager ?>
   <?php endif; ?>
 </div>
+<?php if (ism_three($reg)): [$svM, $svH] = ism_sev_bands(); /* R97-414: three-factor method and its limits */ ?>
+<details class="card" id="sev"><summary><b>⚖ <?= tt('ism.sev_title') ?></b> <span class="hint"><?= e(t('ism.sev_now', ['m' => $svM, 'h' => $svH])) ?></span></summary>
+  <p class="hint"><?= tt('ism.sev_explain') ?></p>
+  <div class="table-scroll"><table class="tbl" style="max-width:520px;"><caption class="hint" style="caption-side:bottom;text-align:left;padding-top:6px;"><?= tt('ism.sev_tbl') ?></caption><thead><tr><th><?= tt('ism.sev_c_level') ?></th><th class="num"><?= tt('ism.sev_c_score') ?></th></tr></thead><tbody>
+    <tr><td><?= pill('green', t('ism.lv_low')) ?></td><td class="num">1 – <?= $svM - 1 ?></td></tr><tr><td><?= pill('gold', t('ism.lv_medium')) ?></td><td class="num"><?= $svM ?> – <?= $svH - 1 ?></td></tr><tr><td><?= pill('bad', t('ism.lv_high')) ?></td><td class="num"><?= $svH ?> – 125</td></tr></tbody></table></div>
+  <?php if (ism_manage()): ?><form method="post" action="<?= url($PG, ['reg' => $reg]) ?>" data-lock style="margin-top:10px;"><?= csrf_field() ?><input type="hidden" name="action" value="ism_sev_bands">
+    <div class="form-grid" style="max-width:520px;"><div class="field"><label><?= tt('ism.sev_f_medium') ?></label><input type="number" name="medium" min="2" max="124" value="<?= $svM ?>" required></div><div class="field"><label><?= tt('ism.sev_f_high') ?></label><input type="number" name="high" min="3" max="125" value="<?= $svH ?>" required></div></div>
+    <div class="btn-row"><button class="btn btn--sm" type="submit"><?= tt('btn.save') ?></button> <span class="hint" style="display:inline;"><?= tt('ism.sev_who') ?></span></div></form><?php endif; ?>
+</details>
+<?php endif; ?>
 <?php endif; ?>
 <?php layout_foot(); ?>

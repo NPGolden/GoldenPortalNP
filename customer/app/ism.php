@@ -148,7 +148,8 @@ function ism_regs(?string $grp = null): array {
         'qwaste'    => ['grp' => 'qhse', 'std' => '14001', 'icon' => '♻', 'clause' => '8.1 · 9.1', 'prefix' => 'WR', 'st' => ['open' => 'gold', 'closed' => 'green'], 'closed' => ['closed'],
                         'f' => ['waste_type' => 'text', 'ewc' => 'text', 'quantity' => 'num', 'unit_w' => 'sel:kg,litre,pcs_w,m3', 'handed_on' => 'date', 'carrier' => 'text', 'doc_ref' => 'text', 'notes' => 'area'], 'ref' => false, 'due' => false, 'review' => false, 'links' => true],
         'qhazard'   => ['grp' => 'qhse', 'std' => '45001', 'icon' => '⛑', 'clause' => '6.1.2', 'prefix' => 'HZ', 'st' => ['open' => 'bad', 'treating' => 'gold', 'accepted' => 'navy', 'closed' => 'green'], 'closed' => ['accepted', 'closed'], 'score' => true,
-                        'f' => ['activity' => 'text', 'hazard' => 'text', 'who_exposed' => 'text', 'likelihood' => 'score', 'impact' => 'score', 'controls' => 'area', 'ppe' => 'text', 'res_likelihood' => 'score', 'res_impact' => 'score'], 'ref' => false, 'due' => false, 'review' => true, 'links' => true],
+                        'three' => true,   /* R97-414: three factors — likelihood × impact × severity */
+                        'f' => ['activity' => 'text', 'hazard' => 'text', 'who_exposed' => 'text', 'likelihood' => 'score', 'impact' => 'score', 'severity' => 'score', 'controls' => 'area', 'ppe' => 'text', 'res_likelihood' => 'score', 'res_impact' => 'score', 'res_severity' => 'score'], 'ref' => false, 'due' => false, 'review' => true, 'links' => true],
         'qhsinc'    => ['grp' => 'qhse', 'std' => '45001', 'icon' => '🚑', 'clause' => '10.2', 'prefix' => 'HS', 'st' => ['reported' => 'bad', 'assessing' => 'gold', 'action' => 'gold', 'closed' => 'green'], 'closed' => ['closed'],
                         'f' => ['hs_kind' => 'sel:near_miss,unsafe_condition,first_aid,medical,lost_time,property,environmental', 'occurred_on' => 'date', 'location' => 'text', 'involved' => 'text', 'description' => 'area', 'containment' => 'area', 'root_cause' => 'area', 'action' => 'area', 'lost_days' => 'num', 'notified' => 'text', 'closed_on' => 'date'], 'ref' => false, 'due' => true, 'review' => false, 'links' => true],
         'qbia'      => ['grp' => 'qhse', 'std' => '22301', 'icon' => '📉', 'clause' => '8.2.2', 'prefix' => 'BI', 'st' => ['draft' => 'mute', 'approved' => 'green', 'obsolete' => 'mute'], 'closed' => ['approved', 'obsolete'],
@@ -188,8 +189,19 @@ function ism_level(int $score): array { return $score >= 15 ? ['bad', t('ism.lv_
 const ISM_MATRIX = [1 => ['low', 'low', 'low', 'medium', 'high'], 2 => ['low', 'low', 'medium', 'medium', 'high'], 3 => ['low', 'medium', 'medium', 'high', 'critical'], 4 => ['low', 'medium', 'high', 'critical', 'critical'], 5 => ['medium', 'high', 'critical', 'critical', 'critical']];
 const ISM_LV_TONE = ['low' => 'green', 'medium' => 'gold', 'high' => 'bad', 'critical' => 'bad'];
 function ism_matrix_level(array $d, string $pre = ''): string { $l = (int)($d[$pre . 'likelihood'] ?? 0); $i = (int)($d[$pre . 'impact'] ?? 0); return ($l >= 1 && $l <= 5 && $i >= 1 && $i <= 5) ? ISM_MATRIX[$l][$i - 1] : ''; }
-/** Pill of the risk level of a record: the matrix for the ISO 27001 risk register, likelihood × impact for the other scored registers. '' when not scored. */
+/* ---- R97-414: three-factor risk assessment (likelihood × impact × severity, each 1–5, score 1–125) of the registers marked 'three' (Hazards & risk assessment).
+ * The two limits of the levels are a setting, so that they follow the Risk Assessment study of the company: below the first = low, from the first = medium, from the second = high. */
+const ISM_SEV_DEF = [27, 64];
+function ism_three(string $reg): bool { return !empty(ism_regs()[$reg]['three']); }
+function ism_sev_bands(): array { $p = array_map('intval', explode(',', (string) cp_setting('ism_sev_bands', ''))); return (count($p) === 2 && $p[0] >= 2 && $p[1] > $p[0] && $p[1] <= 125) ? $p : ISM_SEV_DEF; }
+function ism_sev_bands_save_from_post(): array { if (!ism_manage()) throw new RuntimeException(t('err.noaccess')); $m = (int)($_POST['medium'] ?? 0); $h = (int)($_POST['high'] ?? 0); if ($m < 2 || $h <= $m || $h > 125) throw new RuntimeException(t('ism.sev_e_bands')); cp_setting_set('ism_sev_bands', $m . ',' . $h); return [$m, $h]; }
+function ism_score3(array $d, string $pre = ''): int { return (int)($d[$pre . 'likelihood'] ?? 0) * (int)($d[$pre . 'impact'] ?? 0) * (int)($d[$pre . 'severity'] ?? 0); }
+function ism_level3(int $score): array { [$m, $h] = ism_sev_bands(); return $score >= $h ? ['bad', t('ism.lv_high')] : ($score >= $m ? ['gold', t('ism.lv_medium')] : ($score > 0 ? ['green', t('ism.lv_low')] : ['mute', '—'])); }
+/** Pill of the risk level of a record: the matrix for the ISO 27001 risk register, three factors for the registers marked so, likelihood × impact for the other scored registers. '' when not scored. */
 function ism_level_pill(string $reg, array $d, string $pre = ''): string {
+    if (ism_three($reg)) { $l = (int)($d[$pre . 'likelihood'] ?? 0); $i = (int)($d[$pre . 'impact'] ?? 0); $sv = (int)($d[$pre . 'severity'] ?? 0); if (!$l && !$i && !$sv) return '';
+        if (!$l || !$i || !$sv) return pill('mute', ($l ?: '?') . ' × ' . ($i ?: '?') . ' × ' . ($sv ?: '?') . ' · ' . t('ism.sev_missing'));   /* a record assessed with two factors before: never shown with a level it did not get */
+        $s = $l * $i * $sv; [$tone, $lab] = ism_level3($s); return pill($tone, $l . ' × ' . $i . ' × ' . $sv . ' = ' . $s . ' · ' . $lab); }
     if ($reg === 'risk') { $lv = ism_matrix_level($d, $pre); return $lv === '' ? '' : pill(ISM_LV_TONE[$lv], (int)$d[$pre . 'likelihood'] . ' × ' . (int)$d[$pre . 'impact'] . ' · ' . t('ism.lv_' . $lv)) . ($lv === 'critical' ? ' ⚠' : ''); }
     $s = ism_score($d, $pre); if (!$s) return ''; [$tone, $lab] = ism_level($s); return pill($tone, $s . ' · ' . $lab);
 }
@@ -429,6 +441,7 @@ function ism_handle_action(string $action): bool {
     }
     if (!ism_can() && !ism_can_marine() && !qh_can()) throw new RuntimeException(t('err.noaccess'));
     switch ($action) {
+        case 'ism_sev_bands': [$m_, $h_] = ism_sev_bands_save_from_post(); flash('good', t('ism.sev_saved', ['m' => $m_, 'h' => $h_])); redirect('qhse', ['reg' => 'qhazard', '_r' => uniqid()]);   // R97-414
         case 'ism_eq_add': $rid = ism_eq_add((int)($_POST['equipment_id'] ?? 0)); flash('good', t('ism.eq_added')); redirect('isms_rec', ['id' => $rid]);   // R97-093
         case 'qh_access_save': if (!ism_top()) throw new RuntimeException(t('err.noaccess'));
             $rs = array_map('intval', array_column(all('SELECT id FROM staff_roles'), 'id')); $ds = array_map('intval', array_column(all('SELECT id FROM disciplines'), 'id'));
@@ -579,9 +592,9 @@ function qh_export(string $std): void {
     $sheets[] = ['name' => 'Summary', 'first' => true, 'header' => [t('qh.std'), t('ism.register'), t('ism.clause'), t('ism.n_records'), t('ism.n_open'), t('ism.n_due')], 'rows' => $sum, 'widths' => [14, 38, 16, 12, 12, 12]];
     foreach ($all as $k => $R) {
         $h = [t('ism.code'), t('ism.title_f')]; if (!empty($R['parent'])) $h[] = t('ism.par_' . $R['parent']); if (!empty($R['links'])) { $h[] = t('ism.vessel'); $h[] = t('ism.project'); }
-        array_push($h, t('th.status'), t('ism.owner'), t('ism.due_date'), t('ism.review_date')); $F = array_merge($R['f'], array_fill_keys($R['auto'] ?? [], 'text')); foreach ($F as $fk => $_) $h[] = t('ism.f_' . $fk); $h[] = t('ism.files'); $rows = [];
+        array_push($h, t('th.status'), t('ism.owner'), t('ism.due_date'), t('ism.review_date')); $F = array_merge($R['f'], array_fill_keys($R['auto'] ?? [], 'text')); foreach ($F as $fk => $_) $h[] = t('ism.f_' . $fk); if (!empty($R['three'])) { $h[] = t('ism.score'); $h[] = t('ism.res_score'); } $h[] = t('ism.files'); $rows = [];
         foreach (ism_list($k) as $r) { $d = ism_data($r); $row = [$r['code'], $r['title']]; if (!empty($R['parent'])) $row[] = trim((string)$r['parent_code'] . ' ' . (string)$r['parent_title']); if (!empty($R['links'])) { $row[] = (string)$r['vessel_name']; $row[] = trim((string)$r['project_code'] . ' ' . (string)$r['project_name']); }
-            array_push($row, t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']); foreach ($F as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = $fk === 'cal_result' && $v !== '' ? t('ism.o_' . $v) : ism_fval($type, $v); } $row[] = (int)$r['n_files']; $rows[] = $row; }
+            array_push($row, t('ism.s_' . $r['status']), (string)$r['owner_name'], (string)$r['due_date'], (string)$r['review_date']); foreach ($F as $fk => $type) { $v = $d[$fk] ?? ''; $row[] = $fk === 'cal_result' && $v !== '' ? t('ism.o_' . $v) : ism_fval($type, $v); } if (!empty($R['three'])) { $row[] = ism_score3($d) ?: ''; $row[] = ism_score3($d, 'res_') ?: ''; } $row[] = (int)$r['n_files']; $rows[] = $row; }
         $sheets[] = ['name' => mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', ' ', ism_reg_title($k)), 0, 31), 'header' => $h, 'rows' => $rows, 'widths' => array_merge([14, 40], array_fill(0, count($h) - 2, 20))];
     }
     xlsx_download('GAS-QHSE_' . ($std === 'all' ? 'all' : $std) . '_' . date('Y-m-d') . '.xlsx', $sheets);
