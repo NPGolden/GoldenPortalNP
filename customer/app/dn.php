@@ -208,6 +208,19 @@ function dn_cancel_x(int $id, string $note): void {
     $u = current_user(); q('UPDATE inv_delivery_notes SET status = ?, note = CONCAT(COALESCE(note, \'\'), ?) WHERE id = ?', ['cancelled', "\n[" . date('Y-m-d') . ' ' . $u['full_name'] . '] ' . t('dn.cancelled') . ($note !== '' ? ': ' . mb_substr($note, 0, 300) : ''), $id]);
     dn_event($id, 'cancelled', $note); cache_bump_later('inv');
 }
+/** R97-421: the delivery notes one item left with — a row per line: the note, where it went, what was sent, what came back and what is still out. $openOnly: only lines with something still out. */
+function dn_item_notes(int $itemId, bool $openOnly, int $limit, int $offset, ?int &$total = null): array {
+    $total = 0; if (!dn_has() || $itemId <= 0) return []; $ret = dn_ret_has();
+    $back = $ret ? "(SELECT COALESCE(SUM(c.qty), 0) FROM inv_dn_lines c JOIN inv_delivery_notes rn ON rn.id = c.dn_id AND rn.status = 'issued' WHERE c.ret_line_id = l.id)" : '0';
+    $w = " FROM inv_dn_lines l JOIN inv_delivery_notes n ON n.id = l.dn_id LEFT JOIN projects p ON p.id = n.project_id LEFT JOIN subprojects sp ON sp.id = n.subproject_id LEFT JOIN vessels v ON v.id = COALESCE(n.vessel_id, p.vessel_id) LEFT JOIN inv_warehouses w ON w.id = n.warehouse_id"
+       . " WHERE l.item_id = ? AND n.status = 'issued' AND n.kind IN ('project','customer','production','transfer','test')" . ($ret ? ' AND n.return_of_id IS NULL' : '') . ($openOnly ? " AND l.qty - $back > 0.0005" : '');
+    try { $total = (int) scalar('SELECT COUNT(*)' . $w, [$itemId]);
+        $R = all("SELECT l.id AS line_id, l.qty, l.unit, l.move_id, $back AS back, n.id, n.dn_no, n.kind, n.issued_at, n.attention, p.project_code, sp.code AS sub_code, v.name AS vessel, w.code AS wh_code" . $w . ' ORDER BY n.issued_at DESC, n.id DESC, l.id LIMIT ' . max(1, min(100, $limit)) . ' OFFSET ' . max(0, $offset), [$itemId]);
+    } catch (Throwable $e) { return []; }
+    $lots = function_exists('lot_of_moves') ? lot_of_moves(array_filter(array_column($R, 'move_id'))) : [];
+    foreach ($R as &$r) { $r['qty'] = (float)$r['qty']; $r['back'] = (float)$r['back']; $r['left'] = max(0.0, round($r['qty'] - $r['back'], 3)); $r['lots'] = $r['move_id'] ? ($lots[(int)$r['move_id']] ?? '') : ''; } unset($r);
+    return $R;
+}
 /* ------------------------------------------------------------------ R97-302 · return note: chosen lines and quantities of a note come back to a warehouse */
 function dn_ret_has(): bool { static $h = null; if ($h === null) { try { $h = dn_x_has() && (bool) scalar("SHOW COLUMNS FROM inv_dn_lines LIKE 'ret_line_id'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** What already came back of each line of a note: [line id => quantity] (return notes that are cancelled do not count). */

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Inventory (v1.337.3): on the page of an item you can see with which delivery notes it was sent to your project and what is still out.',
       'HR dashboard (v1.337.2): a leave of your team that still waits for your approval now appears to HR in the table This week with an hourglass, until you decide it.',
       'In / Out (v1.337.1): a second In on the same day is now refused, so the exceptions of your team no longer fill with In twice; an In left open from the day before is still shown for your decision.',
       'Payables (v1.337.0): when a prepaid order of your project is received in parts, Accounting now records each sales invoice of the supplier on the proforma; the project costs do not change.',

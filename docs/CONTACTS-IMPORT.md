@@ -6799,3 +6799,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented requests).** Waiting request for Thursday: shown marked. Approved request of a person without account: shown on its day, and in Away today when it is today. Approved request already on the board: shown once. Rejected request: not shown. Page without warnings; the table was looked at in a picture.
 
 **Not checked.** The live record that was reported: which of the two cases it was could not be seen from here.
+
+## §699 Inventory item: the delivery notes it left with (GAS-CP-R97-421, v1.337.3)
+
+**Asked by the warehouse.** In the movements of an item, show with which delivery notes it was sent, so that when material comes back the right note is used for the return; the register of a project shows all its notes together, with the tools charged.
+
+**Code.** `app/dn.php`: `dn_item_notes()` - the lines of issued notes (to project, customer, production, transfer, test; not return notes) that carry the item, with the quantity already returned and what is still out, the lots of the line, by page. `views/inventory_item.php`: card Delivery notes this item left with under the two columns, views Still out and All notes, 15 lines a page, button Return to the return form of the note for people with the warehouse right; in Movements the reference of a movement made by a delivery note is a link to the note. Ten texts in six languages. No database change.
+
+**Tests (bench, invented item).** Four notes listed with sent, returned, still out and lots; after a full return of one note through the existing return function it leaves the view Still out and shows 5 returned in All notes; paging; no item: nothing. Item pages in English and Greek, a new item and the edit form without warnings; the card was looked at in a picture, first squeezed in a column and then moved to full width.
+
+**Not tested.** With live notes and tools charged to people.
