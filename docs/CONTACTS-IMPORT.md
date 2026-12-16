@@ -6809,3 +6809,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented item).** Four notes listed with sent, returned, still out and lots; after a full return of one note through the existing return function it leaves the view Still out and shows 5 returned in All notes; paging; no item: nothing. Item pages in English and Greek, a new item and the edit form without warnings; the card was looked at in a picture, first squeezed in a column and then moved to full width.
 
 **Not tested.** With live notes and tools charged to people.
+
+## §700 Received per project: material not needed stays as stock (GAS-CP-R97-422, v1.338.0)
+
+**Asked.** Received material appears in the list of goods to send. Some of it will not be used and does not have to go to the vessel. The warehouse must be able to choose such material, with the quantity, and take it off the list of Received per project; it stays in the warehouse as stock.
+
+**Code.** Migration `migrate_cp_r97_422_po_line_released.sql`: column `qty_released` on `po_lines` (key `r9da`). `app/dn.php`: `whr_release_from_post()` - for a requisition line the reservation is released with `prq_rsv_take()`, the need of the line is reduced (never below what was sent, is held or is still coming), the line ends or goes back to to buy / ordered when nothing is held, the requisition closes with its last line; for a purchase order line without requisition the quantity is added to `qty_released`; events `release` on the requisition or the order; `whr_rows()` subtracts `qty_released` from what is ready. `app/pm_actions.php`: the action `whr_create` with `do=release`. `views/warehouse_ready.php`: card Not needed for the project with the reason and the button. Eleven texts in six languages.
+
+**Tests (bench, invented lines) - through the dispatcher.** No reason, nothing ticked, more than held: refused. Account without warehouse right: no access. Requisition line 40 of 150 and order line 1.5 of 2 together: list shows 110 and 0.5, reserved stock 110, need 160, quantity on hand unchanged, no movement, no note, events written. Order line beyond what is left: refused. Need 150 held 150, all released: line cancelled, requisition closed. Need 200 held 150, 150 released: need 50, line back to to buy. A delivery note from the same page still issues. Pages in English and Greek without warnings; the card was looked at in a picture.
+
+**Not tested.** With live requisitions; items kept by lot or by serial number.

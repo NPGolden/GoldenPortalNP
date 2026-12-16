@@ -61,6 +61,11 @@ layout_head(t('whr.title'), 'inventory');
   <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit"><?= tt('whr.dn_btn') ?></button><span class="hint" id="whr-count"><?= tt('whr.dn_hint') ?></span></div><?php if ($lotIds): ?>
   <p class="hint" style="margin:8px 0 0;"><?= tt('whr.lot_hint') ?></p><?php endif; ?>
 </div>
+<div class="card" id="whr-rel" style="border-left:4px solid var(--navy,#1F3A5F);">
+  <h2>↩ <?= tt('whr.rel_title') ?></h2><p class="hint"><?= tt('whr.rel_hint') ?></p>
+  <div class="form-grid"><div class="field field--full"><label><?= tt('whr.rel_note') ?> *</label><input name="rel_note" maxlength="200" placeholder="<?= tt('whr.rel_note_ph') ?>"></div></div>
+  <div class="btn-row" style="margin-top:8px;"><button class="btn btn--ghost" type="submit" name="do" value="release"><?= tt('whr.rel_btn') ?></button></div>
+</div>
 <?php endif; ?>
 </form>
 <?= $lotIds && function_exists('lot_js') ? lot_js() : '' ?>

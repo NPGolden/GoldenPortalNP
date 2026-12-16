@@ -627,14 +627,14 @@ function whr_rows(array $f = []): array {
                       FROM pr_lines l JOIN pr_requests r ON r.id = l.request_id JOIN projects p ON p.id = r.project_id LEFT JOIN subprojects s ON s.id = r.subproject_id LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN inv_items i ON i.id = l.item_id
                       WHERE r.status IN ('approved','closed') AND l.status <> 'cancelled' AND l.item_id IS NOT NULL" . $w . ($f['_in']['pr'] ?? '') . " ORDER BY v.name, p.project_code, s.code, r.id, l.seq LIMIT 3000", $a) as $x) $rows[] = $x;
         if (function_exists('po_has') && po_has()) foreach (all("SELECT 'po' AS src, pl.id AS line_id, o.id AS doc_id, o.po_no AS doc_no, $head, pl.item_id, i.code AS item_code, pl.description, pl.unit, pl.qty, pl.qty_accepted AS received, 0 AS ready,
-                      (SELECT COALESCE(SUM(d.qty), 0) FROM inv_dn_lines d JOIN inv_delivery_notes n ON n.id = d.dn_id WHERE d.po_line_id = pl.id AND n.status = 'issued') AS sent, pl.qty AS ordered, COALESCE(o.warehouse_id, 0) AS warehouse_id
+                      (SELECT COALESCE(SUM(d.qty), 0) FROM inv_dn_lines d JOIN inv_delivery_notes n ON n.id = d.dn_id WHERE d.po_line_id = pl.id AND n.status = 'issued') AS sent, " . (whr_rel_has() ? 'pl.qty_released' : '0') . " AS released, pl.qty AS ordered, COALESCE(o.warehouse_id, 0) AS warehouse_id
                       FROM po_lines pl JOIN po_orders o ON o.id = pl.order_id JOIN projects p ON p.id = o.project_id LEFT JOIN subprojects s ON s.id = o.subproject_id LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN inv_items i ON i.id = pl.item_id
                       WHERE o.kind = 'po' AND o.status NOT IN ('draft','cancelled') AND pl.status <> 'cancelled' AND (pl.pr_line_id IS NULL OR pl.item_id IS NULL)" . $w . ($f['_in']['po'] ?? '') . " ORDER BY v.name, p.project_code, s.code, o.id, pl.seq LIMIT 3000", $a) as $x) $rows[] = $x;
     } catch (Throwable $e) { return []; }
     $out = []; $show = (string)($f['show'] ?? 'ready');
     foreach ($rows as $x) {
         $x['qty'] = (float)$x['qty']; $x['received'] = (float)$x['received']; $x['sent'] = (float)$x['sent'];
-        if ($x['src'] === 'po') { $x['ready'] = max(0.0, $x['received'] - $x['sent']); $x['origin'] = 'order'; $x['come'] = max(0.0, $x['qty'] - $x['received']); }
+        if ($x['src'] === 'po') { $x['ready'] = max(0.0, $x['received'] - $x['sent'] - (float)($x['released'] ?? 0));   /* R97-422: what was given back to stock is no longer waiting to be sent */ $x['origin'] = 'order'; $x['come'] = max(0.0, $x['qty'] - $x['received']); }
         else { $x['ready'] = (float)$x['ready']; $x['origin'] = $x['received'] > 0.0005 ? 'order' : 'stock'; $x['come'] = max(0.0, $x['qty'] - $x['ready'] - $x['sent']); }
         $x['key'] = $x['src'] . '-' . (int)$x['line_id'];
         if ($show === 'ready' && $x['ready'] <= 0.0005) continue; if ($show === 'open' && $x['ready'] <= 0.0005 && $x['come'] <= 0.0005) continue;
@@ -657,6 +657,43 @@ function po_ship_rows(array $o): array {
         $out[] = ['key' => $key, 'dup' => isset($seen[$key]), 'seq' => (int)$l['seq'], 'item_id' => (int)$l['item_id'], 'code' => (string)($l['item_code'] ?? ''), 'description' => (string)$l['description'], 'unit' => (string)$l['unit'], 'qty' => (float)$l['qty'], 'received' => (float)$l['qty_accepted'],
                   'ready' => $w ? (float)$w['ready'] : 0.0, 'sent' => $sent, 'notes' => array_values($notes), 'pr_no' => (string)($l['pr_no'] ?? '')]; $seen[$key] = true; }
     return $out;
+}
+/* ------------------------------------------------------------------ R97-422 · received goods the project will not use: taken off the list, kept as stock */
+function whr_rel_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM po_lines LIKE 'qty_released'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** POST whr_create with do=release: the ticked lines and quantities leave «Received per project» and stay in the warehouse as free stock. A reason is needed. Returns the number of lines. */
+function whr_release_from_post(): int {
+    require_pr_wh(); $pick = (array)($_POST['pick'] ?? []); $qty = (array)($_POST['qty'] ?? []); $ids = ['pr' => [], 'po' => []];
+    foreach ($pick as $k => $on) { if (!$on || !preg_match('/^(pr|po)-(\d+)$/', (string)$k, $m)) continue; $ids[$m[1]][] = (int)$m[2]; }
+    if (!$ids['pr'] && !$ids['po']) throw new RuntimeException(t('whr.rel_need_pick'));
+    $note = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', is_string($_POST['rel_note'] ?? null) ? $_POST['rel_note'] : '')), 0, 200); if ($note === '') throw new RuntimeException(t('whr.rel_need_note'));
+    $n = 0; $pdo = db(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
+    try {
+        foreach (whr_rows(['ids' => $ids, 'show' => 'all']) as $x) {
+            $q = round((float) str_replace(',', '.', (string)($qty[$x['key']] ?? '')), 3); if ($q <= 0) continue; $name = (string)($x['item_code'] ?: $x['description']);
+            if ($q > $x['ready'] + 0.0005) throw new RuntimeException(t('whr.too_much', ['c' => $name, 'q' => stk_qty($x['ready'])]));
+            $text = $name . ' × ' . stk_qty($q) . ' ' . (string)$x['unit'] . ' · ' . t('whr.rel_ev') . ' · ' . $note;
+            if ($x['src'] === 'pr') {
+                $l = one('SELECT * FROM pr_lines WHERE id = ? FOR UPDATE', [(int)$x['line_id']]); if (!$l) throw new RuntimeException(t('err.notfound'));
+                $t = prq_rsv_take($l, $q, (int)$x['warehouse_id'] ?: null); if (abs(array_sum($t) - $q) > 0.0005) throw new RuntimeException(t('whr.too_much', ['c' => $name, 'q' => stk_qty(array_sum($t))]));
+                $l2 = one('SELECT * FROM pr_lines WHERE id = ?', [(int)$l['id']]); $coming = max(0.0, (float)$l2['qty_ordered'] - (float)$l2['qty_received']); $issued = (float)$l2['qty_issued']; $held = (float)$l2['qty_reserved'];
+                $new = max(round((float)$l2['qty'] - $q, 3), $issued + $held + $coming);   // the project needs that much less; never below what was sent, is held or is still coming
+                $done = $held <= 0.0005 && $coming <= 0.0005 && $new - $issued <= 0.0005;
+                $st = $done ? ($issued > 0.0005 ? 'issued' : 'cancelled') : (($held <= 0.0005 && (string)$l2['status'] === 'reserved') ? ($coming > 0.0005 ? 'ordered' : 'to_buy') : (string)$l2['status']);   // nothing held any more and still a need: back to what it waits for
+                q('UPDATE pr_lines SET qty = ?, status = ? WHERE id = ?', [$done ? max($new, $issued) : $new, $st, (int)$l['id']]);
+                $rid = (int)$l['request_id']; if (function_exists('prq_event')) prq_event($rid, 'release', $text);
+                if ($done && !(int) scalar("SELECT COUNT(*) FROM pr_lines WHERE request_id = ? AND status NOT IN ('issued','cancelled')", [$rid])) { q("UPDATE pr_requests SET status = 'closed' WHERE id = ? AND status = 'approved'", [$rid]); if (function_exists('prq_event')) prq_event($rid, 'close'); }
+            } else {
+                if (!whr_rel_has()) throw new RuntimeException(t('whr.rel_need_db'));
+                q('SELECT id FROM po_lines WHERE id = ? FOR UPDATE', [(int)$x['line_id']]); q('UPDATE po_lines SET qty_released = qty_released + ? WHERE id = ?', [$q, (int)$x['line_id']]);
+                if (function_exists('po_event')) po_event((int)$x['doc_id'], 'release', $text);
+            }
+            $n++;
+        }
+        if (!$n) throw new RuntimeException(t('whr.rel_need_pick'));
+        if ($own) $pdo->commit();
+    } catch (Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    if (function_exists('cache_bump_later')) { cache_bump_later('inv'); cache_bump_later('eng'); }
+    return $n;
 }
 /** Delivery notes from the ticked lines: one per sub-project (or one per project) and warehouse. Quantities are checked again against what is in the warehouse now. Returns the ids. */
 function whr_create_from_post(): array {
