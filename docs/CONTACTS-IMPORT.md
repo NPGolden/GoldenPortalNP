@@ -6916,3 +6916,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented item) - through the dispatcher.** Supplier form without purpose, without supplier, with another kind: refused. For modification, 2 pieces: note issued, stock reduced, can be returned; return of the 2 pieces on that note: goods back in stock. Final return: issued, cannot be returned. General form with Return to supplier: as before. Account without warehouse right: no access. Pages (form in English and Greek, general form, register, note, item page) without warnings; PDF made with the kind To supplier for repair; the form was looked at in a picture.
 
 **Not tested.** With live suppliers and items kept by lot or serial number on this form.
+
+## §707 Inventory item: a new lot added from the page of the item (GAS-CP-R97-429, v1.341.1)
+
+**Asked by the warehouse.** For the cables that already exist as items there is no way to enter a new lot; a lot number must be added inside the item.
+
+**Before.** A lot was born at a receipt of a purchase order, at a movement In (box of drums) or by splitting a lot in its own line of the table; there was no plain New lot on the card of the lots.
+
+**Code.** `app/lot.php`: `lot_new_from_post()` - number needed and new for the item; without quantity `lot_create()` only; with quantity and source new stock a movement In through `stk_move()` with the lot and a reason; with a lot as source `lot_split_from_post()`; action `lot_new` in `lot_handle_action()`, routed in `app/pm_actions.php`. `views/inventory_item.php`: form New lot at the top of the card of the lots (number, drum or batch number, quantity, source, warehouse, location, note); the warehouse follows the source lot. Nine texts in six languages. No database change.
+
+**Tests (bench) - through the dispatcher.** No number: refused. Number only: registered without stock. Same number again: refused. New stock without reason: refused; 25 with reason: stock 70 to 95, lot with 25 and its location. Out of an existing lot, 10: stock unchanged, 60 and 10. More than the lot holds: refused. Lot of another item as source: refused. Account without warehouse right, item not kept by lot: refused. Pages in English and Greek without warnings; the form was looked at in a picture; the warehouse field follows the source.
+
+**Not tested.** With live cables.

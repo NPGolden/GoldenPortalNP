@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Inventory (v1.341.1): a new lot can be added on the page of an item; nothing changes for HR.',
       'Delivery notes (v1.341.0): a new form for goods sent to suppliers; nothing changes for HR.',
       'Delivery notes (v1.340.2): the return form of a delivery note was made safer; nothing changes for HR.',
       'Purchase orders (v1.340.1): Procurement and project managers are told when an order is received; nothing changes for HR.',

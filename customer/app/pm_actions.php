@@ -976,7 +976,7 @@ function pm_handle_action(string $action, string $page): bool {
         case 'pd_file_add': { require_staff(); $oid = (int)$_POST['id']; $n = pd_file_add($oid); flash('good', t('pd.files_added', ['n' => $n])); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
         case 'pd_file_link': { require_staff(); $oid = (int)$_POST['id']; pd_file_link($oid); flash('good', t('pd.files_added', ['n' => 1])); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
         case 'pd_file_remove': { require_staff(); $oid = pd_file_remove((int)$_POST['pf_id']); flash('good', t('pd.file_removed')); redirect('production_order', ['id' => $oid, '_r' => uniqid()], '#docs'); }
-        case 'lot_split': case 'lot_edit': { lot_handle_action($action); exit; }   // R97-370
+        case 'lot_split': case 'lot_edit': case 'lot_new': /* R97-429 */ { lot_handle_action($action); exit; }   // R97-370
         case 'dns_save': case 'dns_ship': case 'dns_reopen': { dns_handle_action($action); exit; }   // R97-364
         case 'drv_gp_save': case 'drv_gp_new': case 'drv_gp_cancel': { drv_handle_action($action); exit; }   // R97-411 (R97-412: the three actions were not routed here, so nothing was saved)
         case 'drv_save': case 'drv_assign': case 'drv_move': case 'drv_state': case 'drv_regular': case 'drv_mark': case 'drv_po_add': case 'drv_dn_add': case 'drv_notify': case 'drv_quick': /* R97-417 */ case 'drv_place_save': case 'drv_place_del': /* R97-425 */ { drv_handle_action($action); exit; }   // R97-358

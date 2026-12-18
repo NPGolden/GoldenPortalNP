@@ -119,10 +119,27 @@ function lot_edit_from_post(): int {
     $wh = (int)($_POST['warehouse_id'] ?? 0); if ($wh) q('UPDATE inv_lot_stock SET location = ? WHERE lot_id = ? AND warehouse_id = ?', [lot_clean($_POST['location'] ?? null, 60), (int)$l['id'], $wh]);
     cache_bump_later('inv'); return (int)$l['item_id'];
 }
+/** POST lot_new (R97-429): a lot added from the page of the item. Without quantity the number is only registered; with a quantity it is new stock that comes in (a stock entry), or it is taken out of a lot the item already has (a split). */
+function lot_new_from_post(): int {
+    require_pr_wh(); $item = (int)($_POST['item_id'] ?? 0); $it = function_exists('stk_item') ? stk_item($item) : null; if (!$it || !lot_tracked($item)) throw new RuntimeException(t('err.notfound'));
+    $no = lot_clean(is_string($_POST['lot_no'] ?? null) ? $_POST['lot_no'] : null, 40); if ($no === null) throw new RuntimeException(t('lot.new_e_no'));
+    if (scalar('SELECT id FROM inv_lots WHERE item_id = ? AND lot_no = ?', [$item, $no])) throw new RuntimeException(t('lot.e_dup', ['l' => $no]));
+    $q = round((float) str_replace(',', '.', is_string($_POST['qty'] ?? null) ? $_POST['qty'] : '0'), 3); if ($q < 0 || $q > 99999999) throw new RuntimeException(t('stk.need_qty'));
+    $ref = lot_clean(is_string($_POST['supplier_ref'] ?? null) ? $_POST['supplier_ref'] : null, 80); $loc = lot_clean(is_string($_POST['location'] ?? null) ? $_POST['location'] : null, 60); $note = lot_clean(is_string($_POST['note'] ?? null) ? $_POST['note'] : null, 255);
+    $src = is_string($_POST['src'] ?? null) ? $_POST['src'] : 'new';
+    if ($q <= 0) { lot_create($item, ['lot_no' => $no, 'ref' => $ref, 'note' => $note], 0.0); cache_bump_later('inv'); return $item; }   // the number only: it takes stock when goods are received with it
+    if (preg_match('/^(\d+):(\d+)$/', $src, $m)) {   // out of a lot the item already has, in the warehouse where that lot is
+        if (!scalar('SELECT id FROM inv_lots WHERE id = ? AND item_id = ?', [(int)$m[1], $item])) throw new RuntimeException(t('err.notfound'));
+        $_POST = ['lot_id' => (int)$m[1], 'warehouse_id' => (int)$m[2], 'qty' => (string)$q, 'lot_no' => $no, 'supplier_ref' => (string)$ref, 'location' => (string)$loc, 'item_id' => $item]; return lot_split_from_post();
+    }
+    $wh = (int)($_POST['warehouse_id'] ?? 0); if (!$wh || !scalar('SELECT id FROM inv_warehouses WHERE id = ? AND is_active = 1', [$wh])) throw new RuntimeException(t('stk.need_to_wh')); if ($note === null) throw new RuntimeException(t('lot.new_e_note'));
+    stk_tx(fn() => stk_move($item, $wh, 'in', $q, ['note' => $note, 'reason' => 'manual', 'location' => $loc, 'lots' => [['lot_no' => $no, 'ref' => $ref, 'location' => $loc, 'qty' => $q]]]));
+    cache_bump_later('inv'); return $item;
+}
 function lot_handle_action(string $action): bool {
-    if (!in_array($action, ['lot_split', 'lot_edit'], true)) return false; require_staff(); require_pr_wh(); $item = 0;
-    try { if (!lot_has()) throw new RuntimeException(t('lot.need_db')); $item = $action === 'lot_split' ? lot_split_from_post() : lot_edit_from_post(); flash('good', t('lot.saved')); }
-    catch (RuntimeException $e) { flash('bad', $e->getMessage()); $item = $item ?: (int)($_POST['item_id'] ?? 0); }
+    if (!in_array($action, ['lot_split', 'lot_edit', 'lot_new'], true)) return false; require_staff(); require_pr_wh(); $item = 0; $item0 = (int)($_POST['item_id'] ?? 0);
+    try { if (!lot_has()) throw new RuntimeException(t('lot.need_db')); $item = $action === 'lot_split' ? lot_split_from_post() : ($action === 'lot_new' ? lot_new_from_post() : lot_edit_from_post()); flash('good', t('lot.saved')); }
+    catch (RuntimeException $e) { flash('bad', $e->getMessage()); $item = $item ?: ((int)($_POST['item_id'] ?? 0) ?: $item0); }
     redirect('inventory_item', ['id' => $item, '_r' => uniqid()], '#lots'); return true;
 }
 /* ---- R97-371: categories whose items are kept by lot without anybody ticking it (the cable categories) */

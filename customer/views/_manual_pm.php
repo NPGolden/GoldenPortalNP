@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Inventory (v1.341.1): lots of cables can now be added by the warehouse on the page of the item, so the drums of your project are named correctly.',
       'Delivery notes (v1.341.0): material of your project sent to a supplier for modification or repair is issued with a Delivery note to a supplier and followed until it comes back; you see it on the delivery notes of the project.',
       'Delivery notes (v1.340.2): a return note of your project now holds only the lines the warehouse ticked, so no quantity can enter it by mistake.',
       'Purchase orders (v1.340.1): you are now told on the bell and on the phone each time an order of your project is received at the warehouse, in full or in part, also when it came by courier.',

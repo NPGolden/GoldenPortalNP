@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.341.0';
+const CP_VERSION = '1.341.1';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-429', 'version' => '1.341.1', 'date' => '2026-12-18', 'title' => 'Inventory item: a new lot added from the page of the item - number only, new stock, or out of an existing lot', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-428', 'version' => '1.341.0', 'date' => '2026-12-18', 'title' => 'Delivery notes: own form Delivery note to a supplier - return of goods, modification or repair; what goes for modification or repair comes back on the same note', 'db' => 'install/migrate_cp_r97_428_dn_supplier_purpose.sql', 'check' => 'r9dc'],
         ['ref' => 'GAS-CP-R97-427', 'version' => '1.340.2', 'date' => '2026-12-18', 'title' => 'Delivery note, return of parts: only the lines that are ticked take a quantity and are returned', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-426', 'version' => '1.340.1', 'date' => '2026-12-18', 'title' => 'Purchase orders: Procurement and the project manager are told when an order is received at the warehouse, in full or in part', 'db' => null, 'check' => null],

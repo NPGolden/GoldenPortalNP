@@ -140,6 +140,23 @@ layout_head(($it['code'] ?? t('stk.new_item')) . ' — ' . t('stk.title'), 'inve
   <?php if ($it && function_exists('lot_tracked') && lot_tracked($it)): $lotAll = !empty($_GET['lots_all']); $lotRows = lot_rows($id, $lotAll); $lotPer = 25; $lotPg = max(1, (int)($_GET['lp'] ?? 1)); $lotTot = count($lotRows); $lotCan = pr_wh(); /* R97-370: the lots (drums) of the item */ ?>
   <div class="card" id="lots"><div class="card-head"><h2>🧵 <?= tt('lot.title') ?> <span class="count"><?= $lotTot ?></span></h2><a class="btn btn--ghost btn--sm" href="<?= url('inventory_item', ['id' => $id] + ($lotAll ? [] : ['lots_all' => 1])) ?>#lots"><?= $lotAll ? tt('lot.show_stock') : tt('lot.show_all') ?></a></div>
     <p class="hint"><?= tt('lot.lede') ?></p>
+    <?php if ($lotCan): $lotSrc_ = lot_rows($id); /* R97-429: a lot added here */ ?>
+    <details id="lot-new" style="margin:0 0 12px;border:1px dashed #C9A227;border-radius:8px;padding:8px 12px;"<?= !$lotRows ? ' open' : '' ?>><summary style="cursor:pointer;font-weight:600;">+ <?= tt('lot.new') ?></summary><p class="hint" style="margin:6px 0;"><?= tt('lot.new_hint') ?></p>
+      <form method="post" action="<?= url('inventory_item', ['id' => $id]) ?>" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="lot_new"><input type="hidden" name="item_id" value="<?= $id ?>">
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+          <div class="field"><label><?= tt('lot.one') ?> *</label><input name="lot_no" maxlength="40" required autocomplete="off"></div>
+          <div class="field"><label><?= tt('lot.ref') ?></label><input name="supplier_ref" maxlength="80" autocomplete="off"></div>
+          <div class="field"><label><?= tt('stk.qty') ?> (<?= e($it['unit']) ?>)</label><input name="qty" type="number" step="0.001" min="0" autocomplete="off" placeholder="0"></div>
+          <div class="field"><label><?= tt('lot.new_src') ?></label><select name="src" id="lot-new-src" data-nosearch><option value="new"><?= tt('lot.new_src_in') ?></option><?php foreach ($lotSrc_ as $ls_): ?><option value="<?= (int)$ls_['id'] ?>:<?= (int)$ls_['warehouse_id'] ?>"><?= e(t('lot.new_src_lot', ['l' => lot_label($ls_), 'w' => (string)$ls_['wh_code'], 'q' => stk_qty((float)$ls_['qty'])])) ?></option><?php endforeach; ?></select></div>
+          <div class="field"><label><?= tt('stk.warehouse') ?></label><select name="warehouse_id" id="lot-new-wh" data-nosearch><?php foreach (stk_warehouses() as $w_): ?><option value="<?= (int)$w_['id'] ?>"<?= (int)$w_['id'] === (int)stk_default_wh() ? ' selected' : '' ?>><?= e($w_['code'] . ' — ' . $w_['name']) ?></option><?php endforeach; ?></select></div>
+          <div class="field"><label><?= tt('stk.location') ?></label><input name="location" maxlength="60" autocomplete="off"></div>
+          <div class="field field--full"><label><?= tt('prq.note') ?></label><input name="note" maxlength="255" autocomplete="off" placeholder="<?= tt('lot.new_note_ph') ?>"></div>
+        </div>
+        <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold btn--sm" type="submit"><?= tt('lot.new_btn') ?></button></div>
+      </form>
+      <script nonce="<?= csp_nonce() ?>">(function(){ var s=document.getElementById('lot-new-src'), w=document.getElementById('lot-new-wh'); if(!s||!w) return; function f(){ var m=/^\d+:(\d+)$/.exec(s.value); w.disabled=!!m; if(m) w.value=m[1]; } s.addEventListener('change',f); f(); })();</script>
+    </details>
+    <?php endif; ?>
     <?php if (!$lotRows): ?><p class="empty"><?= tt('lot.empty') ?></p><?php else: ?>
     <div class="table-scroll"><table class="tbl tbl--compact"><thead><tr><th><?= tt('lot.one') ?></th><th><?= tt('lot.ref') ?></th><th><?= tt('stk.warehouse') ?></th><th><?= tt('stk.location') ?></th><th class="num"><?= tt('stk.qty') ?> (<?= e($it['unit']) ?>)</th><th class="num"><?= tt('lot.initial') ?></th><th><?= tt('th.date') ?></th><?php if ($lotCan): ?><th data-nosort></th><?php endif; ?></tr></thead><tbody>
     <?php foreach (array_slice($lotRows, ($lotPg - 1) * $lotPer, $lotPer) as $lr): $lq = (float)($lr['qty'] ?? 0); ?><tr<?= $lq <= 0 ? ' style="opacity:.6;"' : '' ?>><td class="mono"><b><?= e((string)$lr['lot_no']) ?></b><?= $lr['note'] ? '<br><span class="hint">' . e((string)$lr['note']) . '</span>' : '' ?></td><td><?= e((string)($lr['supplier_ref'] ?? '')) ?></td><td class="mono"><?= e((string)($lr['wh_code'] ?? '—')) ?></td><td><?= e((string)($lr['location'] ?? '')) ?></td><td class="num"><b><?= e(stk_qty($lq)) ?></b></td><td class="num hint"><?= e(stk_qty((float)$lr['qty_initial'])) ?></td><td class="date"><?= e(fmt_date(substr((string)$lr['created_at'], 0, 10))) ?></td>
