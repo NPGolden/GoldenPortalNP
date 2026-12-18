@@ -1335,6 +1335,7 @@ function pm_handle_action(string $action, string $page): bool {
         }
 
         /* ------------------------------------------- timesheets (R11) */
+        case 'tsd_save': case 'tsd_run': /* R97-439 */ { tsd_handle_action($action); exit; }
         case 'ts_save': {
             $u = require_staff();
             if (!ts_has()) throw new RuntimeException(t('ts.need_r11'));

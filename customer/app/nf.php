@@ -98,6 +98,7 @@ function nf_sweep(int $every = 60, bool $force = false): int {
             nf_job('org-roles', function () { if (function_exists('co_tidy_other') && time() - (int) cp_setting('co_tidy_at', '0') >= 3600) { cp_setting_set('co_tidy_at', (string) time()); co_tidy_other(); } });   // R97-052: once an hour
             nf_job('newsletters', function () { if (function_exists('nl_sweep')) nl_sweep(); });                     // R97-039: one small batch per sweep
             nf_job('news_feeds', function () { if (function_exists('mi_sweep')) mi_sweep(); });                      // R97-027: one feed per sweep
+            $n += nf_job('ts-daily', fn() => function_exists('tsd_sweep') ? tsd_sweep() : 0);   // R97-439: who has no submitted timesheet for his working days — once a day, at the hour set
             nf_job('nf-scope', 'nf_scope_daily');   // R97-328: once a day
             nf_job('health_report', function () { if (function_exists('dh_maybe')) dh_maybe(); });                   // R97-045
             if (function_exists('perf_jobs_save')) perf_jobs_save((microtime(true) - $tS) * 1000, (string)($GLOBALS['nf_mode'] ?? 'page'));

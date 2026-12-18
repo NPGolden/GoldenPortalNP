@@ -150,6 +150,30 @@ layout_head(t('ts.title'), 'timesheets');
   </div>
 <?php endif; ?>
 
+<?php if ($view === 'all' && function_exists('tsd_can_see') && tsd_has() && tsd_can_see()): /* R97-439 — daily timesheet check */
+  $tsdRows = tsd_report(); $tsdIds = tsd_disc_ids(); $tsdOpen = count(array_filter($tsdRows, fn($r) => $r['m30'] > 0)); [$tsdPage, $tsdPager] = page_list($tsdRows, 'timesheets', ['view' => 'all'] + $keep, 'tsdp'); ?>
+<div class="card" id="tsd">
+  <details<?= isset($_GET['tsdp']) || isset($_GET['_r']) ? ' open' : '' ?>><summary style="cursor:pointer;font-weight:600;font-size:16px;">⏰ <?= tt('tsd.title') ?> <span class="count"><?= count($tsdRows) ?></span> <?= tsd_on() ? ($tsdOpen ? pill('bad', t('tsd.n_open', ['n' => $tsdOpen])) : pill('green', t('tsd.all_ok'))) : pill('mute', t('tsd.off')) ?></summary>
+  <p class="hint" style="margin:8px 0;"><?= e(t('tsd.lede', ['h' => tsd_hour(), 'n' => TSD_LOOKBACK])) ?></p>
+  <?php if (tsd_admin()): ?>
+  <form method="post" action="<?= url('timesheets', ['view' => 'all']) ?>" data-lock style="margin:0 0 12px;padding:10px 12px;border:1px dashed #C9A227;border-radius:8px;"><?= csrf_field() ?><input type="hidden" name="action" value="tsd_save">
+    <div class="form-grid" style="display:grid;gap:10px 14px;grid-template-columns:1fr 1fr;">
+      <div class="field"><label class="chk"><input type="checkbox" name="on" value="1"<?= tsd_on() ? ' checked' : '' ?>> <?= tt('tsd.f_on') ?></label></div>
+      <div class="field"><label><?= tt('tsd.f_hour') ?></label><input type="time" name="hour" value="<?= e(tsd_hour()) ?>" required style="max-width:140px;"></div>
+      <div class="field" style="grid-column:1 / -1;"><label><?= tt('tsd.f_disc') ?></label><div style="display:flex;flex-wrap:wrap;gap:6px 14px;"><?php foreach ($discs as $d_): ?><label class="chk" style="margin:0;"><input type="checkbox" name="disc[]" value="<?= (int)$d_['id'] ?>"<?= in_array((int)$d_['id'], $tsdIds, true) ? ' checked' : '' ?>> <?= e((string)$d_['name']) ?></label><?php endforeach; ?></div></div>
+    </div>
+    <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold btn--sm" type="submit"><?= tt('btn.save') ?></button><button class="btn btn--ghost btn--sm" type="submit" name="action" value="tsd_run" data-confirm="<?= tt('tsd.run_confirm') ?>">▶ <?= tt('tsd.run') ?></button></div>
+  </form>
+  <?php endif; ?>
+  <?php if (array_filter($tsdRows, fn($r) => $r['blocked'])): ?><p class="flash flash--warn" style="margin:0 0 10px;"><?= tt('tsd.blocked_hint') ?></p><?php endif; ?>
+  <?php if (!$tsdRows): ?><div class="empty"><?= tt('tsd.none') ?></div><?php else: ?>
+  <div class="table-scroll"><table class="tbl tbl--compact" data-nosort><thead><tr><th><?= tt('ll.who') ?></th><th><?= tt('disc.one') ?></th><th class="num"><?= tt('tsd.c_m30') ?></th><th class="num"><?= tt('tsd.c_l30') ?></th><th class="num"><?= e(t('tsd.c_my', ['y' => date('Y')])) ?></th><th class="num"><?= e(t('tsd.c_ly', ['y' => date('Y')])) ?></th><th><?= tt('tsd.c_days') ?></th></tr></thead><tbody>
+  <?php foreach ($tsdPage as $r_): ?><tr><td><a href="<?= url('timesheets', ['view' => 'all', 'user' => (int)$r_['id']]) ?>"><?= e($r_['name']) ?></a><?= $r_['blocked'] ? ' ' . pill('gold', t('tsd.blocked')) : '' ?></td><td class="hint"><?= e($r_['discipline']) ?></td><td class="num"><?= $r_['m30'] ? pill('bad', (string)$r_['m30']) : '0' ?></td><td class="num"><?= $r_['l30'] ? pill('gold', (string)$r_['l30']) : '0' ?></td><td class="num"><?= (int)$r_['my'] ?></td><td class="num"><?= (int)$r_['ly'] ?></td><td class="hint"><?= e(implode(', ', array_map(fn($d) => fmt_date($d), array_slice($r_['open'], -8)))) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div><?= $tsdPager ?>
+  <?php endif; ?>
+  </details>
+</div>
+<?php endif; ?>
 <div class="card">
   <?php if (!$rows): ?><div class="empty"><?= tt('ts.none') ?></div>
   <?php else: ?>

@@ -458,3 +458,104 @@ function ts_render_docx(array $d): string {
     $w->grid($out, [1500, 1700, 1300, 1500, 600, 600, 600, 700, 1140], ['border' => '9AA5B1']);
     return $w->bytes($d['doc_no'], $bd['footer'] . ' · ' . $d['doc_no']);
 }
+
+
+/* ------------------------------------------------------------ R97-439 — daily timesheet check
+ * Every day, at the hour set, the portal looks at the people of the checked disciplines (by default Electrical, Automation, Mechanical, IT, UI/UX):
+ * for each working day of the last week on which they were not on leave, is there a timesheet line of that day on a sheet that is submitted?
+ * Who has none is told by the bell and on the phone, with the days listed; the day is written in ts_daily_miss and counts for the evaluation
+ * (missing while it stays without a sheet, late when the sheet comes after the day). */
+const TSD_RX = '/electric|ηλεκτρολ|automation|αυτοματ|mechanic|μηχανολ|\bit\b|ui\s*\/?\s*u?i?x/u';
+const TSD_LOOKBACK = 7;   // days looked at again on every check
+function tsd_has(): bool { static $h = null; if ($h === null) { try { $h = ts_has() && (bool) scalar("SHOW TABLES LIKE 'ts_daily_miss'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function tsd_on(): bool { return tsd_has() && (string) cp_setting('tsd_on', '1') !== '0'; }
+function tsd_hour(): string { $v = (string) cp_setting('tsd_hour', ''); return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v : '17:30'; }
+function tsd_admin(): bool { return is_staff() && (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())); }
+/** May read the list of days without timesheet: management, administrators and HR. */
+function tsd_can_see(): bool { return tsd_admin() || (function_exists('hr_can') && hr_can()); }
+/** The disciplines that are checked: the ones ticked, or by name until somebody saves. */
+function tsd_disc_ids(): array {
+    if ((string) cp_setting('tsd_disc_saved', '') === '1') return array_values(array_unique(array_filter(array_map('intval', explode(',', (string) cp_setting('tsd_disc', ''))))));
+    $ids = []; foreach (disciplines(false) as $d) if (preg_match(TSD_RX, mb_strtolower((string)$d['name']))) $ids[] = (int)$d['id']; return $ids;
+}
+function tsd_people(): array {
+    $ids = tsd_disc_ids(); if (!$ids) return [];
+    return all("SELECT u.id, u.full_name, u.locale, u.discipline_id, d.name AS discipline, u.created_at FROM customer_users u LEFT JOIN disciplines d ON d.id = u.discipline_id WHERE u.is_active = 1 AND u.role IN ('staff','admin') AND COALESCE(u.is_demo, 0) = 0 AND u.discipline_id IN (" . implode(',', array_map('intval', $ids)) . ') ORDER BY u.full_name');
+}
+/** Where the reminder leads: the list of his timesheets when he may open it; the start page when his account works with timesheets only in the app; '' when the role of the account has no timesheets at all (he is not checked and is shown apart to the administrators). */
+function tsd_url(int $uid): string {
+    if (!function_exists('nf_may_open')) return url('timesheets', ['view' => 'mine']);
+    $u1 = url('timesheets', ['view' => 'mine']); if (nf_may_open($uid, 'ts:daily', $u1)) return $u1;
+    return nf_may_open($uid, 'ts:daily', url('timesheet', ['id' => 0])) ? url('dashboard') : '';
+}
+/** Today and now on the clock of the portal. */
+function tsd_now(): DateTime { try { return new DateTime('now', new DateTimeZone(function_exists('tz_app') ? tz_app() : date_default_timezone_get())); } catch (Throwable $e) { return new DateTime('now'); } }
+/** Is the day a day of work for the person: a working day of his calendar, and no approved leave by the day on it. */
+function tsd_due(int $uid, string $day): bool {
+    $cal = function_exists('wc_user_calendar') ? wc_user_calendar($uid) : 'GR';
+    if (function_exists('wc_day')) { if (empty(wc_day($cal, $day)['workday'])) return false; } elseif ((int) date('N', strtotime($day)) >= 6) return false;
+    try { if (function_exists('hr2_has') && hr2_has() && scalar("SELECT 1 FROM hr_requests r JOIN hr_leave_types t ON t.id = r.type_id WHERE r.user_id = ? AND r.status = 'approved' AND r.date_from <= ? AND r.date_to >= ? AND t.unit = 'day' AND t.kind <> 'remote' LIMIT 1", [$uid, $day, $day])) return false; } catch (Throwable $e) {}
+    return true;
+}
+/** 'submitted' — a line of that day on a sheet that is submitted, approved or invoiced · 'draft' — only on a sheet not yet submitted · '' — nothing. */
+function tsd_state(int $uid, string $day): string {
+    $r = all('SELECT t.status FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE t.user_id = ? AND l.work_date = ? AND l.hours > 0', [$uid, $day]); if (!$r) return '';
+    foreach ($r as $x) if (in_array($x['status'], ['submitted', 'approved', 'invoiced'], true)) return 'submitted'; return 'draft';
+}
+/** The sheet of a day that was asked has come: submitted on the day itself — the day is not counted at all; on a later day — it stays, as late. */
+function tsd_settle(int $uid, string $day, string $today): void {
+    if ($day === $today) q('DELETE FROM ts_daily_miss WHERE user_id = ? AND day = ? AND filled_at IS NULL', [$uid, $day]);
+    else q('UPDATE ts_daily_miss SET filled_at = NOW() WHERE user_id = ? AND day = ? AND filled_at IS NULL', [$uid, $day]);
+}
+/** One check. $force: run now whatever the hour and even if today was already checked (tests, the button of the administrator). Returns the number of people told. */
+function tsd_sweep(bool $force = false): int {
+    if (!tsd_on()) return 0; $now = tsd_now(); $today = $now->format('Y-m-d');
+    if (!$force) { if ($now->format('H:i') < tsd_hour() || (string) cp_setting('tsd_day', '') === $today) return 0; }
+    cp_setting_set('tsd_day', $today); $from = (string) cp_setting('tsd_from', ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) { $from = $today; cp_setting_set('tsd_from', $from); }   // nobody is blamed for days before the check existed
+    $told = 0;
+    foreach (tsd_people() as $u) { $uid = (int)$u['id']; $miss = []; $draft = false; $link = tsd_url($uid); if ($link === '') continue;   /* a role without timesheets is not blamed */ $lc = in_array((string)$u['locale'], ['en', 'el', 'it', 'bg', 'uk', 'ka'], true) ? (string)$u['locale'] : 'en';
+        for ($i = TSD_LOOKBACK - 1; $i >= 0; $i--) { $day = date('Y-m-d', strtotime($today . ' -' . $i . ' day')); if ($day < $from || $day < substr((string)$u['created_at'], 0, 10)) continue;
+            $st = tsd_state($uid, $day);
+            if ($st === 'submitted') { tsd_settle($uid, $day, $today); continue; }
+            if (!tsd_due($uid, $day)) { q('DELETE FROM ts_daily_miss WHERE user_id = ? AND day = ? AND filled_at IS NULL', [$uid, $day]); continue; }   // a leave entered afterwards: the day is no longer asked
+            q('INSERT INTO ts_daily_miss (user_id, day, told_n, told_at) VALUES (?,?,1,NOW()) ON DUPLICATE KEY UPDATE told_n = told_n + 1, told_at = NOW(), filled_at = NULL', [$uid, $day]);
+            $miss[] = $day; if ($st === 'draft') $draft = true; }
+        foreach (all('SELECT day FROM ts_daily_miss WHERE user_id = ? AND filled_at IS NULL AND day < ? ORDER BY day DESC LIMIT 60', [$uid, date('Y-m-d', strtotime($today . ' -' . (TSD_LOOKBACK - 1) . ' day'))]) as $o) {   // older days still open: closed when the sheet came, dropped when a leave was entered
+            $od = (string)$o['day']; if (tsd_state($uid, $od) === 'submitted') tsd_settle($uid, $od, $today); elseif (!tsd_due($uid, $od)) q('DELETE FROM ts_daily_miss WHERE user_id = ? AND day = ? AND filled_at IS NULL', [$uid, $od]); }
+        if (!$miss) continue;
+        $T = fn(string $k, array $v = []) => function_exists('t_in') ? t_in($k, $lc, $v) : t($k, $v);
+        $days = implode(', ', array_map(fn($d) => fmt_date($d), $miss));
+        if (function_exists('nf_push')) $told += nf_push([$uid], 'ts:daily', 'tsd:' . $uid, $T(count($miss) > 1 ? 'tsd.nf_title_n' : 'tsd.nf_title', ['n' => count($miss)]), $T($draft ? 'tsd.nf_body_draft' : 'tsd.nf_body', ['d' => $days]), $link, null, null);
+    }
+    return $told;
+}
+/** [user id => ['missing' => n, 'late' => n]] for a period; missing = still without a submitted sheet, late = the sheet came after the day. */
+function tsd_counts(string $from, string $to): array {
+    if (!tsd_has()) return []; $o = [];
+    foreach (all('SELECT user_id, SUM(filled_at IS NULL) AS missing, SUM(filled_at IS NOT NULL) AS late FROM ts_daily_miss WHERE day BETWEEN ? AND ? GROUP BY user_id', [$from, $to]) as $r) $o[(int)$r['user_id']] = ['missing' => (int)$r['missing'], 'late' => (int)$r['late']];
+    return $o;
+}
+/** Rows for the card of the administrators: every checked person, last 30 days and the year, the days still missing. */
+function tsd_report(): array {
+    $today = tsd_now()->format('Y-m-d'); $m = tsd_counts(date('Y-m-d', strtotime($today . ' -29 day')), $today); $y = tsd_counts(substr($today, 0, 4) . '-01-01', $today); $open = [];
+    foreach (all('SELECT user_id, day FROM ts_daily_miss WHERE filled_at IS NULL AND day >= ? ORDER BY day', [date('Y-m-d', strtotime($today . ' -29 day'))]) as $r) $open[(int)$r['user_id']][] = (string)$r['day'];
+    $rows = []; foreach (tsd_people() as $u) { $id = (int)$u['id']; $rows[] = ['id' => $id, 'blocked' => tsd_url($id) === '', 'name' => (string)$u['full_name'], 'discipline' => (string)($u['discipline'] ?? ''), 'm30' => $m[$id]['missing'] ?? 0, 'l30' => $m[$id]['late'] ?? 0, 'my' => $y[$id]['missing'] ?? 0, 'ly' => $y[$id]['late'] ?? 0, 'open' => $open[$id] ?? []]; }
+    usort($rows, fn($a, $b) => [$b['m30'], $b['my'], $b['l30'], $a['name']] <=> [$a['m30'], $a['my'], $a['l30'], $b['name']]); return $rows;
+}
+/** The figures of one person for a year, for the evaluation: null when he is not among the checked people and has no day written. */
+function tsd_person_year(int $uid, int $year): ?array {
+    if (!tsd_has() || !$uid) return null; $c = tsd_counts($year . '-01-01', $year . '-12-31')[$uid] ?? null;
+    if (!$c && !in_array($uid, array_map(fn($u) => (int)$u['id'], tsd_people()), true)) return null; return $c ?? ['missing' => 0, 'late' => 0];
+}
+function tsd_save_from_post(): void {
+    if (!tsd_admin()) throw new RuntimeException(t('err.noaccess')); if (!tsd_has()) throw new RuntimeException(t('tsd.need_db'));
+    $ok = array_map(fn($d) => (int)$d['id'], disciplines(false)); $ids = array_values(array_intersect(array_unique(array_map('intval', is_array($_POST['disc'] ?? null) ? $_POST['disc'] : [])), $ok));
+    $h = is_string($_POST['hour'] ?? null) ? trim($_POST['hour']) : ''; if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h)) throw new RuntimeException(t('tsd.e_hour'));
+    cp_setting_set('tsd_disc', implode(',', $ids)); cp_setting_set('tsd_disc_saved', '1'); cp_setting_set('tsd_hour', $h); cp_setting_set('tsd_on', !empty($_POST['on']) ? '1' : '0');
+}
+function tsd_handle_action(string $action): bool {
+    if (!in_array($action, ['tsd_save', 'tsd_run'], true)) return false; require_staff();
+    try { if ($action === 'tsd_save') { tsd_save_from_post(); flash('good', t('tsd.saved')); } else { if (!tsd_admin()) throw new RuntimeException(t('err.noaccess')); $n = tsd_sweep(true); flash('good', t('tsd.ran', ['n' => $n])); } }
+    catch (RuntimeException $e) { flash('bad', $e->getMessage()); }
+    redirect('timesheets', ['view' => 'all', '_r' => uniqid()], '#tsd'); return true;
+}

@@ -22,6 +22,9 @@ $aiMsg = $_SESSION['hr_ev_ai_msg'] ?? null; unset($_SESSION['hr_ev_ai_msg']); $a
 <div>
 <div class="card">
   <h2><?= tt('hr.ev_form') ?> · <?= $ey ?></h2>
+  <?php $tsdP_ = function_exists('hr_person') ? hr_person((int)$pid) : null; $tsdY_ = $tsdP_ && !empty($tsdP_['user_id']) && function_exists('tsd_person_year') ? tsd_person_year((int)$tsdP_['user_id'], (int)$ey) : null; if ($tsdY_): /* R97-439 */ ?>
+  <p style="margin:0 0 10px;">⏰ <b><?= tt('tsd.ev_title') ?> <?= (int)$ey ?>:</b> <?= pill($tsdY_['missing'] ? 'bad' : 'green', t('tsd.ev_missing', ['n' => $tsdY_['missing']])) ?> <?= pill($tsdY_['late'] ? 'gold' : 'mute', t('tsd.ev_late', ['n' => $tsdY_['late']])) ?> <span class="hint"><?= tt('tsd.ev_hint') ?></span></p>
+  <?php endif; ?>
   <?php if ($sug): ?><div class="flash flash--warn" style="margin:0 0 10px;">✨ <?= tt('hr.ev_ai_prefilled') ?><?= $sug['notes'] !== '' ? ' <span class="hint">— ' . e($sug['notes']) . '</span>' : '' ?> <form method="post" action="<?= $evUrl($ey) ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="hr_ev_ai_clear"><input type="hidden" name="pid" value="<?= $pid ?>"><input type="hidden" name="year" value="<?= $ey ?>"><?= !empty($evMgr) ? '<input type="hidden" name="back" value="mgr">' : '' ?><button class="btn btn--ghost btn--sm" type="submit"><?= tt('hr.ev_ai_discard') ?></button></form></div><?php endif; ?>
   <form method="post" action="<?= $evUrl($ey) ?>" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="hr_ev_save"><input type="hidden" name="pid" value="<?= $pid ?>"><?= !empty($evMgr) ? '<input type="hidden" name="back" value="mgr">' : '' ?>
     <div class="grid grid-3">

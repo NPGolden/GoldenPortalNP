@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.342.7';
+const CP_VERSION = '1.343.0';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-439', 'version' => '1.343.0', 'date' => '2026-12-18', 'title' => 'Daily timesheet check: Electrical, Automation, Mechanical, IT and UI/UX are reminded by the bell and on the phone when a working day has no submitted timesheet; missing and late days shown on the evaluation', 'db' => 'install/migrate_cp_r97_439_ts_daily_miss.sql', 'check' => 'r9de'],
         ['ref' => 'GAS-CP-R97-438', 'version' => '1.342.7', 'date' => '2026-12-18', 'title' => 'Employee app, My transport: a regular driver registers a transport himself, it goes straight on his run; he may cancel or delete it while nothing is collected', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-437', 'version' => '1.342.6', 'date' => '2026-12-18', 'title' => 'Corrections after the health report of 18/12/2026: In / Out, tabs Overtime and Exceptions read the punches, booked hours, overtime decisions, project codes and agreements once for the list instead of per line; the two lines of refused sign-ins of the health report count the same outcomes and addresses', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-436', 'version' => '1.342.5', 'date' => '2026-12-18', 'title' => 'HR leave tables: the heading row with the leave types and the column of names stay in view while the list scrolls', 'db' => null, 'check' => null],
@@ -963,6 +964,7 @@ function cp_migration_state(): array {
         'r9db' => $has("SHOW TABLES LIKE 'drv_places'"),   // R97-425
         'r9dc' => $has("SHOW COLUMNS FROM inv_delivery_notes LIKE 'sup_purpose'"),   // R97-428
         'r9dd' => $has("SHOW TABLES LIKE 'vessel_docs'"),   // R97-431
+        'r9de' => $has("SHOW TABLES LIKE 'ts_daily_miss'"),   // R97-439
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
