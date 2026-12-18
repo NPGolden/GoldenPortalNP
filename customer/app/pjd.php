@@ -64,7 +64,9 @@ function ts_pd_waiting(array $t): bool { return ts_pd_has() && $t['status'] === 
 
 /* ---- overtime of In / Out ---- */
 function io_pd_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'io_overtime_pd'"); } catch (Throwable $e) { $h = false; } } return $h; }
-function io_ot_pd(int $uid, string $day): ?array { if (!io_pd_has()) return null; return one('SELECT * FROM io_overtime_pd WHERE user_id = ? AND day = ?', [$uid, $day]) ?: null; }
+/** R97-437: the agreements of a period read once for a list that is only shown (the Overtime tab); io_ot_pd() answers from them for the days inside it. Never called before a change. */
+function io_ot_pd_prime(string $from, string $to): void { if (!io_pd_has()) return; $m = []; foreach (all('SELECT * FROM io_overtime_pd WHERE day BETWEEN ? AND ?', [$from, $to]) as $r) $m[(int)$r['user_id'] . '|' . $r['day']] = $r; $GLOBALS['io_pd_pre'] = ['from' => $from, 'to' => $to, 'rows' => $m]; }
+function io_ot_pd(int $uid, string $day): ?array { if (!io_pd_has()) return null; $p = $GLOBALS['io_pd_pre'] ?? null; if ($p && $day >= $p['from'] && $day <= $p['to']) return $p['rows'][$uid . '|' . $day] ?? null; return one('SELECT * FROM io_overtime_pd WHERE user_id = ? AND day = ?', [$uid, $day]) ?: null; }
 /** Must the Project Director agree before this overtime is accepted? */
 function io_ot_pd_needed(int $uid, string $day): bool { return io_pd_has() && pjd_step_for($uid) && !io_ot_pd($uid, $day); }
 function io_ot_pd_agree(int $uid, string $day, string $note): void {
