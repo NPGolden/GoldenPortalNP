@@ -6986,3 +6986,35 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented accounts) - through the dispatcher.** Account with a role ticked in the QHSE access but not named Quality: no access before the tick, access after it. Plans a training: saved. Quality Manager deletes a training of another member and one of HR: refused with the text. Engineer deletes: refused. Quality Manager and the other member each delete their own: deleted. HR deletes any: deleted. Unknown training: not found. Pages of the member: own training with the delete button, training of HR without it, menu line present, card of the person closed; HR as before.
 
 **Not tested.** With the live accounts of the QHSE team.
+
+## §713 Corrections after the health report of 18/12/2026 (GAS-CP-R97-435, v1.342.4)
+
+**Reported (daily health report 18/12/2026 07:00, v1.338.0).** 25 checks, none failed, no warning, no PHP log entry. Findings of the daily review: (1) v1.339.0 was on `main` and not deployed; (2) `dashboard` 234 statements and 3 072 ms; (3) `projects` 193 statements; (4) `inout` 2 351 statements in one page (16/12 14:51); (5) `subproject` 2 420 ms with 118 statements and `dashboard` 2 531 ms with 124, all on 17/12 between 14:54 and 15:30; (6) «Sign-ins: refused 6 … addresses 5» against «Cyber attacks: refused sign-ins 7 from 3 addresses». Confirmed by the CEO in the session of the daily review: all.
+
+**What needed no code.** (1) and (2): by the time of the confirmation v1.339.0 to v1.342.3 had been deployed (run 650 of `deploy.yml`, 18/12), so the corrections of §701 are live. (3): waits for the first report written by v1.339.0 or later, whose slow lines name the repeated statements. (5): about 20 ms per statement instead of 2 – 4 ms in one half hour, with the row lock waits and refused connections of the whole database server rising in the same day — shared host; nothing found in the code, to be looked at in Settings › System health › Slow statements if it returns.
+
+**Causes found.**
+- `app/io.php` `io_overtime_days()` (tab Overtime): `io_day()` for each person-day of the period (limit 1 500) — the punches of the day, two statements of `io_booked()` and the row of `io_overtime`. `views/inout.php` added per line `io_ot_pd()` (and again inside `io_ot_pd_needed()`), `io_ot_ts_project()`, the project code and the state of the overtime timesheet.
+- `views/inout.php`, tab Exceptions: `io_booked()` per pending punch (two statements, up to 300 lines).
+- `app/secmon.php` `sm_counts()`: «refused» counted seven outcomes, the addresses five of them (without `disabled` and `device`). `app/diag.php` `dh_build()`: the line Sign-ins left out `stepup_failed`. Two lines of the same report disagreed by design.
+
+**Code.**
+- `app/io.php`: `io_booked_many($from, $to, $users)` — the answer of `io_booked()` for every person and day of a period, two grouped statements; `io_booked_of()`. `io_day()` takes a fourth argument `$pre` (`bk`, `ot`); without it nothing changes, so `io_ot_decide()` and `io_ot_pd_agree()` read the day as before. `io_overtime_days()`: the list of person-days as before, then the punches, the booked hours and the overtime rows from the oldest listed day to the end of the period, once. `io_ot_list_pre($rows)`: project codes, timesheet states and the project of the day (`io_ot_ts_project()` grouped; when it cannot be read the line asks by itself as before).
+- `app/pjd.php`: `io_ot_pd_prime($from, $to)`; `io_ot_pd()` answers from it for the days inside the period. Called only by the view, which runs after the actions of the request.
+- `views/inout.php`: tabs Overtime and Exceptions use them.
+- `app/secmon.php`: the addresses of the same seven outcomes. `app/diag.php`: `stepup_failed` in the line Sign-ins, named «wrong code on a page that holds secrets».
+- Help: Golden, Project Manager, Staff, HR and IT & Cybersecurity handbooks. No text added to the language files. No database step.
+
+**Tests (bench copy, MariaDB 10.11.14 with the schema and the migrations of the repository, invented data: 45 people, 75 days, 6 642 punches, 1 904 timesheets, service reports with and without working time, 601 overtime rows, 318 agreements) — v1.342.3 against this version.**
+- `io_overtime_days()`, six periods (this month, 60 days, 74 days — both over the limit of 1 500 —, one day, an earlier month, a period without punches) × four sets of people (everyone, a team with an unknown id, one person, nobody): the same rows with the same values in all 24. Statements for 60 days, everyone: 6 001 → 5; this month: 2 589 → 5 after the first reading of the calendars.
+- `io_day()` without the batch, four person-days (with punches, without, with an overtime row only): the same answer.
+- Exceptions, 300 lines (132 with timesheet hours, 107 with service-report hours) and a team of four: the same booked hours; 601 → 3 statements.
+- Pages drawn by both versions as the administrator and compared: Overtime of this month (453 kB), Overtime of 74 days (1 086 kB), Exceptions (173 kB) — identical apart from the counter of statements in the footer. Overtime of this month 3 550 → 174 statements, 74 days 8 230 → 142, Exceptions 665 → 42. What remains per person is the work calendar (two statements per person, once).
+- Health report with twelve invented sign-in records of every outcome: before «refused: 9 … addresses: 6» against «refused sign-ins 10 from 3 addresses»; now 10 and 7 in both lines.
+- PHP lint of every changed file; equal key counts of the language files; manifest rebuilt.
+
+**Not tested.** The live numbers of statements and milliseconds; the tab Overtime as a manager limited to his team through the page (the function was tested with a set of people, the page as administrator); the path where the project of the day cannot be read. To check after the deployment: the next health reports should show no `inout` line with thousands of statements.
+
+**Not done.** The work calendar of each person is still read per person (two statements, once per page). `projects` and the rest of `dashboard` wait for the repeated statements of the next reports.
+
+**Security.** Lists of identifiers placed in a statement pass `intval`; periods and days are parameters. The batches read the same people the page listed before — `io_team_ids()` for a manager, everyone for HR and the Management — and `io_ot_list_pre()` only the people of the rows already shown. `io_ot_pd_prime()` is called by the view alone, never before a decision, so a decision cannot rest on a kept answer. No new page, action, setting or outside call; nothing written. Proposal, nothing changed: the GitHub repository of the portal is still public (§701) — make it private.

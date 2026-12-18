@@ -331,8 +331,19 @@ function io_booked(int $uid, string $day): array {
     try { $v = scalar("SELECT SUM(l.hours) FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.created_by = ? AND r.report_date = ? AND l.time_type = 'WT'", [$uid, $day]); $fsr = $v === null ? null : (float)$v; } catch (Throwable $e) {}
     return ['ts' => $ts['all'], 'ts_ot' => $ts['ot'], 'fsr' => $fsr];
 }
-/** One day of one person: punches, worked minutes (pairs In → Out, rejected punches left out), schedule, overtime and the cross-check. */
-function io_day(int $uid, string $day, ?array $rows = null): array {
+/** R97-435: io_booked() of every person and day of a period in two statements — ['uid|day' => ['ts', 'ts_ot', 'fsr']]; a day without hours has no key (read it with io_booked_of()). */
+function io_booked_many(string $from, string $to, ?array $users = null): array {
+    if ($users !== null && !$users) return []; $in = $users === null ? '' : ' IN (' . implode(',', array_map('intval', $users)) . ')'; $M = []; $E = ['ts' => null, 'ts_ot' => 0.0, 'fsr' => null];
+    try { foreach (all('SELECT t.user_id, l.work_date, l.hour_type, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE l.work_date BETWEEN ? AND ?' . ($in === '' ? '' : ' AND t.user_id' . $in) . (io_ot2_has() ? ' AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL)' : '') . ' GROUP BY t.user_id, l.work_date, l.hour_type', [$from, $to]) as $r) {
+            $k = (int)$r['user_id'] . '|' . $r['work_date']; $M[$k] = $M[$k] ?? $E; $M[$k]['ts'] = ($M[$k]['ts'] ?? 0) + (float)$r['h']; if ($r['hour_type'] !== 'normal') $M[$k]['ts_ot'] += (float)$r['h']; } } catch (Throwable $e) { $M = []; }
+    try { foreach (all("SELECT r.created_by, r.report_date, SUM(l.hours) h FROM fsr_lines l JOIN fsr_reports r ON r.id = l.report_id WHERE r.report_date BETWEEN ? AND ?" . ($in === '' ? '' : ' AND r.created_by' . $in) . " AND l.time_type = 'WT' GROUP BY r.created_by, r.report_date", [$from, $to]) as $r) {
+            if ($r['h'] === null) continue; $k = (int)$r['created_by'] . '|' . $r['report_date']; $M[$k] = $M[$k] ?? $E; $M[$k]['fsr'] = (float)$r['h']; } } catch (Throwable $e) {}
+    return $M;
+}
+function io_booked_of(array $many, int $uid, string $day): array { return $many[$uid . '|' . $day] ?? ['ts' => null, 'ts_ot' => 0.0, 'fsr' => null]; }
+/** One day of one person: punches, worked minutes (pairs In → Out, rejected punches left out), schedule, overtime and the cross-check.
+ *  $pre (R97-435): ['bk' => io_booked_many(), 'ot' => ['uid|day' => row of io_overtime]] read once for a period — then the day costs no statement. */
+function io_day(int $uid, string $day, ?array $rows = null, ?array $pre = null): array {
     $rows = $rows ?? all("SELECT * FROM io_entries WHERE user_id = ? AND local_day = ? ORDER BY at_utc, id", [$uid, $day]);
     $worked = 0; $open = null; $first = null; $last = null; $exc = 0; $pend = 0;
     foreach ($rows as $r) {
@@ -346,18 +357,36 @@ function io_day(int $uid, string $day, ?array $rows = null): array {
     $sched = (int) round(((float)($d['normal'] ?? 0)) * 60); $brk = (int)($d['rule']['break_min'] ?? 0); $min = (int) round($worked / 60);
     $net = $d['workday'] && $min >= 300 ? max(0, $min - $brk) : $min;   // the break is taken off a working day of five hours or more
     $ot = max(0, $net - ($d['workday'] ? $sched : 0)); if ($ot < io_ot_min()) $ot = 0;
-    $bk = io_booked($uid, $day); $mm = [];
+    $bk = $pre !== null ? io_booked_of($pre['bk'], $uid, $day) : io_booked($uid, $day); $mm = [];
     if ($bk['ts'] !== null && abs($bk['ts'] * 60 - $net) > io_diff_min()) $mm[] = 'ts';
     if ($bk['fsr'] !== null && $bk['fsr'] * 60 - $net > io_diff_min()) $mm[] = 'fsr';   // more working time on service reports than the presence shows
-    $otd = io_has() ? one('SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.user_id = ? AND o.day = ?', [$uid, $day]) : null;
+    $otd = !io_has() ? null : ($pre !== null ? ($pre['ot'][$uid . '|' . $day] ?? null) : one('SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.user_id = ? AND o.day = ?', [$uid, $day]));
     return ['day' => $day, 'rows' => $rows, 'first' => $first, 'last' => $last, 'open' => $open !== null, 'worked_min' => $min, 'net_min' => $net, 'sched_min' => $sched, 'workday' => (bool)$d['workday'], 'ot_min' => $ot, 'ot' => $otd, 'booked' => $bk, 'mismatch' => $mm, 'exceptions' => $exc, 'pending' => $pend];
+}
+/** R97-435: what the Overtime tab asked per line, read once for the list of io_overtime_days():
+ *  'pc' [project id => code] · 'ts' [timesheet id => status] · 'tsp' ['uid|day' => io_ot_ts_project()] or null when it could not be read (the line then asks itself). */
+function io_ot_list_pre(array $rows): array {
+    $P = ['pc' => [], 'ts' => [], 'tsp' => null]; if (!$rows) return $P; $ids = fn(array $a) => implode(',', array_values(array_unique(array_filter(array_map('intval', $a)))));
+    $days = array_column($rows, 'day'); $us = $ids(array_column($rows, 'uid')); $pid = []; $tid = [];
+    foreach ($rows as $x) { $o = $x['s']['ot'] ?? null; if ($o) { $pid[] = (int)($o['project_id'] ?? 0); $tid[] = (int)($o['timesheet_id'] ?? 0); } }
+    if (io_ot2_has() && $us !== '') { try { $P['tsp'] = [];
+        foreach (all('SELECT t.user_id, l.work_date, t.project_id, MAX(l.subproject_id) AS subproject_id, SUM(l.hours) h FROM timesheet_lines l JOIN timesheets t ON t.id = l.timesheet_id WHERE l.work_date BETWEEN ? AND ? AND t.user_id IN (' . $us . ') AND t.status <> "rejected" AND t.project_id IS NOT NULL AND t.id NOT IN (SELECT timesheet_id FROM io_overtime WHERE user_id = t.user_id AND timesheet_id IS NOT NULL) GROUP BY t.user_id, l.work_date, t.project_id ORDER BY h DESC, t.project_id', [min($days), max($days)]) as $r) {
+            $k = (int)$r['user_id'] . '|' . $r['work_date']; if (!isset($P['tsp'][$k])) { $P['tsp'][$k] = ['project_id' => $r['project_id'], 'subproject_id' => $r['subproject_id'], 'h' => $r['h']]; $pid[] = (int)$r['project_id']; } } } catch (Throwable $e) { $P['tsp'] = null; } }
+    if (($in = $ids($pid)) !== '') foreach (all("SELECT id, project_code FROM projects WHERE id IN ($in)") as $r) $P['pc'][(int)$r['id']] = (string)$r['project_code'];
+    if (($in = $ids($tid)) !== '') foreach (all("SELECT id, status FROM timesheets WHERE id IN ($in)") as $r) $P['ts'][(int)$r['id']] = (string)$r['status'];
+    return $P;
 }
 /** Days with overtime in a period, newest first: [uid, name, day, summary]. */
 function io_overtime_days(string $from, string $to, ?array $users = null): array {
     if (!io_has()) return []; if ($users !== null && !$users) return [];
     $w = $users === null ? '' : ' AND user_id IN (' . implode(',', array_map('intval', $users)) . ')'; $out = []; $names = io_staff();
-    foreach (all("SELECT DISTINCT user_id, local_day FROM io_entries WHERE local_day BETWEEN ? AND ?$w ORDER BY local_day DESC, user_id LIMIT 1500", [$from, $to]) as $r) {
-        $s = io_day((int)$r['user_id'], (string)$r['local_day']); if ($s['ot_min'] <= 0 && !$s['ot'] && !$s['mismatch']) continue;
+    $pairs = all("SELECT DISTINCT user_id, local_day FROM io_entries WHERE local_day BETWEEN ? AND ?$w ORDER BY local_day DESC, user_id LIMIT 1500", [$from, $to]); if (!$pairs) return [];
+    $lo = min(array_map(fn($r) => (string)$r['local_day'], $pairs));   // R97-435: the punches, the booked hours and the overtime decisions of the days listed are read once (5 statements), not four per person and day
+    $by = []; foreach (all("SELECT * FROM io_entries WHERE local_day BETWEEN ? AND ?$w ORDER BY at_utc, id", [$lo, $to]) as $e) $by[(int)$e['user_id'] . '|' . $e['local_day']][] = $e;
+    $pre = ['bk' => io_booked_many($lo, $to, $users), 'ot' => []];
+    foreach (all("SELECT o.*, d.full_name AS decided_name FROM io_overtime o LEFT JOIN customer_users d ON d.id = o.decided_by WHERE o.day BETWEEN ? AND ?" . ($users === null ? '' : ' AND o.user_id IN (' . implode(',', array_map('intval', $users)) . ')'), [$lo, $to]) as $o) $pre['ot'][(int)$o['user_id'] . '|' . $o['day']] = $o;
+    foreach ($pairs as $r) {
+        $s = io_day((int)$r['user_id'], (string)$r['local_day'], $by[(int)$r['user_id'] . '|' . $r['local_day']] ?? null, $pre); if ($s['ot_min'] <= 0 && !$s['ot'] && !$s['mismatch']) continue;
         $out[] = ['uid' => (int)$r['user_id'], 'name' => $names[(int)$r['user_id']] ?? ('#' . $r['user_id']), 'day' => (string)$r['local_day'], 's' => $s];
     }
     return $out;

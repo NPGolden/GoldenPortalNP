@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'In / Out (v1.342.4): the tabs Overtime and Exceptions open faster, most of all for a long period. The lines, the hours and the buttons to agree, accept or reject are unchanged.',
       'Training (v1.342.3): the whole QHSE team can plan trainings and record attendance and results; applications of your team are decided by you, HR or the QHSE team.',
       'Training (v1.342.2): the Quality Manager can now also plan trainings and record attendance and results; applications of your team are decided by you, HR or the Quality Manager.',
       'Delivery notes (v1.342.1): a note issued from Received per project can now name the receiving engineer, the organisation, the vessel and the kind, as on the form New delivery note.',

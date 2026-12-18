@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Version 1.342.4: nothing changes for you. The lists of In / Out that your manager and HR use open faster.',
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
       'Training (v1.342.3): trainings can be planned and recorded by HR and by the QHSE team; you apply as before, from My leave.',
       'Training (v1.342.2): trainings can now also be planned and recorded by the Quality Manager; you apply for a training as before, from My leave.',

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.342.3** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.342.4** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.342.4 | GAS-CP-R97-435 | 2026-12-18 | Corrections after the health report of 18/12/2026: In / Out, tabs Overtime and Exceptions read the punches, booked hours, overtime decisions, project codes and agreements once for the list instead of per line; the two lines of refused sign-ins of the health report count the same outcomes and addresses | — |
 | 1.342.3 | GAS-CP-R97-434 | 2026-12-18 | HR Training: open to the whole QHSE team; a member of the team may delete a training he created; the personnel file stays with HR | — |
 | 1.342.2 | GAS-CP-R97-433 | 2026-12-18 | HR Training: also open to the Quality Manager - planning, participants, attendance, results and certificate data; personnel file, cost and deletion stay with HR | — |
 | 1.342.1 | GAS-CP-R97-432 | 2026-12-18 | Received per project: the delivery note takes the fields of New delivery note - kind, receiving engineer, organisation, vessel; sub-project description copied or written into the note | — |
