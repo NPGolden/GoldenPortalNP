@@ -9,6 +9,10 @@ const HR_EVAL_CRITERIA = ['quality', 'productivity', 'technical', 'teamwork', 'i
 const HR_EVAL_AUTO = ['training_auto', 'attendance_auto'];   // R64-001: computed by the portal
 
 function hr_tr_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'hr_trainings'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** R97-433: who works in HR › Training — HR, the Owner, the General Manager, and the Quality Manager (the QHSE role: competence and training are his under ISO 9001, 7.2).
+ *  The Quality Manager plans trainings, adds people, decides applications and records attendance, results and certificate data; the personnel file (documents, the card of the person) and the deletion of a training stay with HR. */
+function hr_tr_qm(): bool { return is_staff() && function_exists('qh_role') && qh_role(); }
+function hr_tr_can(): bool { return hr_tr_has() && is_staff() && ((function_exists('hr_can') && hr_can()) || hr_tr_qm()); }
 function hr_tr_kind_pill(string $k): string { return pill(['introductory' => 'blue', 'internal' => 'navy', 'external' => 'gold'][$k] ?? 'mute', t('hr.tk_' . $k)); }
 function hr_tr_status_pill(string $s): string { return pill(['open' => 'green', 'closed' => 'mute', 'done' => 'navy', 'cancelled' => 'bad'][$s] ?? 'mute', t('hr.ts_' . $s)); }
 function hr_trm_pill(string $s): string { return pill(['applied' => 'gold', 'approved' => 'green', 'rejected' => 'bad', 'attended' => 'navy', 'absent' => 'mute'][$s] ?? 'mute', t('hr.tm_' . $s)); }
@@ -23,7 +27,7 @@ function hr_trainings(array $f = []): array {
 }
 function hr_training(int $id): ?array { return hr_tr_has() ? one('SELECT * FROM hr_trainings WHERE id = ?', [$id]) : null; }
 function hr_training_save_from_post(): int {
-    if (!hr_can() || !hr_tr_has()) throw new RuntimeException(t('err.noaccess'));
+    if (!hr_tr_can()) throw new RuntimeException(t('err.noaccess'));
     $id = (int)($_POST['id'] ?? 0); $s = fn(string $k, int $max) => mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max) ?: null; $d = fn(string $k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) ? $_POST[$k] : null;
     $title = $s('title', 160); if (!$title) throw new RuntimeException(t('hr.tr_need_title'));
     $kind = in_array($_POST['kind'] ?? '', HR_TR_KINDS, true) ? $_POST['kind'] : 'internal'; $status = in_array($_POST['status'] ?? '', HR_TR_STATUS, true) ? $_POST['status'] : 'open';
@@ -31,6 +35,7 @@ function hr_training_save_from_post(): int {
     $ids = $target === 'all' ? null : implode(',', array_unique(array_filter(array_map('intval', (array)($_POST[$target === 'disciplines' ? 'discipline_ids' : 'person_ids'] ?? [])))));
     $from = $d('date_from'); $to = $d('date_to') ?: $from; if ($from && $to && $to < $from) throw new RuntimeException(t('pl.bad_dates'));
     $v = [$kind, $title, $s('provider', 120), $s('trainer', 120), $s('location', 120), $from, $to, ($h = trim((string)($_POST['hours'] ?? ''))) === '' ? null : max(0.0, (float) str_replace(',', '.', $h)), $s('description', 8000), $target, $ids, (int)($_POST['capacity'] ?? 0) ?: null, $d('deadline'), ($c = trim((string)($_POST['cost_eur'] ?? ''))) === '' ? null : max(0.0, (float) str_replace(',', '.', $c)), (int)!empty($_POST['certificate']), $status];
+    if (!hr_can()) $v[13] = $id ? scalar('SELECT cost_eur FROM hr_trainings WHERE id = ?', [$id]) : null;   /* R97-433: the cost stays with HR — the Quality Manager neither sees nor changes it */
     if ($id) { q('UPDATE hr_trainings SET kind = ?, title = ?, provider = ?, trainer = ?, location = ?, date_from = ?, date_to = ?, hours = ?, description = ?, target = ?, target_ids = ?, capacity = ?, deadline = ?, cost_eur = ?, certificate = ?, status = ? WHERE id = ?', [...$v, $id]); return $id; }
     q('INSERT INTO hr_trainings (kind, title, provider, trainer, location, date_from, date_to, hours, description, target, target_ids, capacity, deadline, cost_eur, certificate, status, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$v, (int)(current_user()['id'] ?? 0) ?: null]);
     $id = (int) db()->lastInsertId();
@@ -49,7 +54,7 @@ function hr_training_people(?array $tr): array {
 function hr_training_members(int $id): array { return hr_tr_has() ? all('SELECT m.*, p.name_en, p.department_id, p.user_id, d.name AS doc_name FROM hr_training_members m JOIN hr_people p ON p.id = m.person_id LEFT JOIN hr_docs d ON d.id = m.cert_doc_id WHERE m.training_id = ? ORDER BY FIELD(m.status,"applied","approved","attended","absent","rejected"), p.name_en', [$id]) : []; }
 /** HR adds a person directly (introductory trainings, or on behalf of someone) — approved at once. */
 function hr_training_add_people(int $id, array $pids): int {
-    if (!hr_can() || !hr_tr_has()) throw new RuntimeException(t('err.noaccess')); $me = (int)(current_user()['id'] ?? 0); $n = 0;
+    if (!hr_tr_can()) throw new RuntimeException(t('err.noaccess')); $me = (int)(current_user()['id'] ?? 0); $n = 0;
     foreach (array_unique(array_filter(array_map('intval', $pids))) as $pid) { if (!hr_person($pid)) continue; q('INSERT INTO hr_training_members (training_id, person_id, status, applied_at, decided_by, decided_at) VALUES (?,?,?,NOW(),?,NOW()) ON DUPLICATE KEY UPDATE status = IF(status IN ("rejected","applied"), "approved", status), decided_by = VALUES(decided_by), decided_at = NOW()', [$id, $pid, 'approved', $me]); $n++; hr_audit($pid, 'training', (string)(hr_training($id)['title'] ?? ''), null, t('hr.tm_approved'), null); }
     return $n;
 }
@@ -72,7 +77,7 @@ function hr_team_of(int $uid): array {
 function hr_training_queue(): array {
     if (!hr_tr_has()) return [];
     $rows = all('SELECT m.id, m.training_id, m.person_id, m.note, m.applied_at, p.name_en, tr.title, tr.kind, tr.date_from FROM hr_training_members m JOIN hr_trainings tr ON tr.id = m.training_id JOIN hr_people p ON p.id = m.person_id WHERE m.status = "applied" AND p.is_active = 1 ORDER BY m.applied_at');
-    if (hr_can()) return $rows;
+    if (hr_tr_can()) return $rows;
     $mine = array_map(fn($p) => (int)$p['id'], hr_team_of((int)(current_user()['id'] ?? 0)));
     return array_values(array_filter($rows, fn($r) => in_array((int)$r['person_id'], $mine, true)));
 }
@@ -80,12 +85,13 @@ function hr_training_queue(): array {
 function hr_training_member_save(int $mid): void {
     $m = one('SELECT m.*, p.user_id, p.name_en FROM hr_training_members m JOIN hr_people p ON p.id = m.person_id WHERE m.id = ?', [$mid]); if (!$m) throw new RuntimeException(t('err.notfound'));
     $p = hr_person((int)$m['person_id']); $isMgr = (int)(hr_manager_of($p) ?? 0) === (int)(current_user()['id'] ?? 0);
-    if (!hr_can() && !$isMgr) throw new RuntimeException(t('err.noaccess'));
-    $status = in_array($_POST['status'] ?? '', HR_TRM_STATUS, true) ? $_POST['status'] : $m['status']; if ($isMgr && !hr_can() && !in_array($status, ['approved', 'rejected', 'applied'], true)) $status = $m['status'];   // a manager only decides applications
+    $full = hr_tr_can();   /* R97-433: HR or the Quality Manager */
+    if (!$full && !$isMgr) throw new RuntimeException(t('err.noaccess'));
+    $status = in_array($_POST['status'] ?? '', HR_TRM_STATUS, true) ? $_POST['status'] : $m['status']; if ($isMgr && !$full && !in_array($status, ['approved', 'rejected', 'applied'], true)) $status = $m['status'];   // a manager only decides applications
     $me = (int)(current_user()['id'] ?? 0); $d = fn(string $k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST[$k] ?? '')) ? $_POST[$k] : null;
     $sets = ['status = ?', 'note = ?']; $vals = [$status, mb_substr(trim((string)($_POST['note'] ?? '')), 0, 300) ?: null];
     if ($status !== $m['status'] && in_array($status, ['approved', 'rejected'], true)) { $sets[] = 'decided_by = ?'; $sets[] = 'decided_at = NOW()'; $vals[] = $me; }
-    if (hr_can()) { array_push($sets, 'score = ?', 'cert_no = ?', 'cert_issued = ?', 'cert_expiry = ?'); array_push($vals, mb_substr(trim((string)($_POST['score'] ?? '')), 0, 20) ?: null, mb_substr(trim((string)($_POST['cert_no'] ?? '')), 0, 60) ?: null, $d('cert_issued'), $d('cert_expiry')); }
+    if ($full) { array_push($sets, 'score = ?', 'cert_no = ?', 'cert_issued = ?', 'cert_expiry = ?'); array_push($vals, mb_substr(trim((string)($_POST['score'] ?? '')), 0, 20) ?: null, mb_substr(trim((string)($_POST['cert_no'] ?? '')), 0, 60) ?: null, $d('cert_issued'), $d('cert_expiry')); }
     $vals[] = $mid; q('UPDATE hr_training_members SET ' . implode(', ', $sets) . ' WHERE id = ?', $vals);
     if (hr_can() && !empty($_FILES['doc']['name'][0] ?? $_FILES['doc']['name'] ?? '')) { $before = (int) scalar('SELECT COALESCE(MAX(id),0) FROM hr_docs'); hr_docs_store_from_files((int)$m['person_id'], null, 'training', (string) scalar('SELECT title FROM hr_trainings WHERE id = ?', [(int)$m['training_id']])); $new = (int) scalar('SELECT MAX(id) FROM hr_docs WHERE person_id = ? AND id > ?', [(int)$m['person_id'], $before]); if ($new) q('UPDATE hr_training_members SET cert_doc_id = ? WHERE id = ?', [$new, $mid]); }
     if ($status !== $m['status']) { hr_audit((int)$m['person_id'], 'training', (string) scalar('SELECT title FROM hr_trainings WHERE id = ?', [(int)$m['training_id']]), t('hr.tm_' . $m['status']), t('hr.tm_' . $status), null); if ($m['user_id'] && function_exists('nf_push') && in_array($status, ['approved', 'rejected'], true)) nf_push([(int)$m['user_id']], 'hrt:' . $status, 'hrt:' . $mid . ':' . $status, t('hr.nf_tr_decided', ['t' => (string) scalar('SELECT title FROM hr_trainings WHERE id = ?', [(int)$m['training_id']]), 's' => t('hr.tm_' . $status)]), null, url('my_leave') . '#hr-training', $me ?: null, (string)(current_user()['full_name'] ?? '')); }

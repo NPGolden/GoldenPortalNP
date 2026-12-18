@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.342.1** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.342.2** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.342.2 | GAS-CP-R97-433 | 2026-12-18 | HR Training: also open to the Quality Manager - planning, participants, attendance, results and certificate data; personnel file, cost and deletion stay with HR | — |
 | 1.342.1 | GAS-CP-R97-432 | 2026-12-18 | Received per project: the delivery note takes the fields of New delivery note - kind, receiving engineer, organisation, vessel; sub-project description copied or written into the note | — |
 | 1.342.0 | GAS-CP-R97-431 | 2026-12-18 | Vessel documents: papers of the vessel uploaded on the page of the vessel - certificate of registry, class certificate and other certificates, with expiry date and visibility | `install/migrate_cp_r97_431_vessel_docs.sql` |
 | 1.341.2 | GAS-CP-R97-430 | 2026-12-18 | Customer complaints: the supplier involved chosen from the supplier list - shown on the record, the lists and the supplier, complaints per supplier | — |

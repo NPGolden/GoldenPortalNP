@@ -6964,3 +6964,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench) - through the dispatcher.** Without the new fields: note as before, customer and vessel of the project. With receiving engineer, organisation, vessel, attention and reference: all on the note. To customer without organisation: refused; with organisation: issued. To production: issued. A kind not offered: becomes To project / vessel. Unknown organisation, unknown vessel, receiver that is not staff: refused. Account without warehouse right: no access. Browser: Copy answers Copied; To the note writes the text once; organisation becomes required for To customer; no script errors. Pages in English and Greek without warnings; the card and the sub-project line were looked at in pictures.
 
 **Not tested.** With live projects; the notice on a real phone.
+
+## §711 HR Training: also open to the Quality Manager (GAS-CP-R97-433, v1.342.2)
+
+**Asked by the CEO.** The training system and its programming must also be accessible by the Quality Manager.
+
+**Before.** The page Training and its actions were allowed to HR, the Owner and the General Manager only (`hr_can()`); a manager could decide the applications of the own team.
+
+**Code.** `app/hr6.php`: `hr_tr_qm()` (the QHSE role, `qh_role()`) and `hr_tr_can()` = HR or the Quality Manager; used by `hr_training_save_from_post()`, `hr_training_add_people()`, `hr_training_queue()` and `hr_training_member_save()`; the cost is kept as it is when the person is not HR; `hr_training_delete()` and the certificate file stay with `hr_can()`. `views/hr_training.php`: gate by `hr_tr_can()`; for the Quality Manager no links to the card of the person, no cost, no delete, no file field (a mark that HR keeps the file), path from Management systems (ISO). `views/_layout.php`: menu line Training in the group Management systems (ISO) for the Quality Manager. `app/apr.php`: the applications in My approvals. One text in six languages. No database change.
+
+**Tests (bench, invented account with a role named Quality Manager) - through the dispatcher.** Plans a training: saved, a cost sent by hand ignored. HR sets the cost; the Quality Manager edits the title: cost kept. Adds two people: added. Records attended, result and certificate data: saved. Deletes the training: refused. Engineer: plan, add, record refused, page closed. Pages of the Quality Manager: list, training, edit form in English and Greek without warnings, no link to the card of the person, no cost, no delete; card of the person and HR dashboard closed. HR sees the cost as before. The training page was looked at in a picture.
+
+**Not tested.** With the live account of the Quality Manager.

@@ -38,7 +38,7 @@ function apr_waiting(): array {
     // Timesheets
     if (function_exists('ts_to_approve')) apr_try($o, fn() => array_map(fn($x) => apr_row('timesheet', (string)$x['ts_no'], fmt_date($x['period_start']) . ' – ' . fmt_date($x['period_end']) . (!empty($x['project_code']) ? ' · ' . $x['project_code'] : ''), $x['user_name'], $x['submitted_at'] ?? null, url('timesheet', ['id' => (int)$x['id']])), ts_to_approve()));
     // Training applications — HR, or the manager of the person
-    if (function_exists('hr_training_queue') && function_exists('hr_can') && (hr_can() || (function_exists('hr_is_manager') && hr_is_manager()))) apr_try($o, fn() => array_map(fn($x) => apr_row('training', '', (string)$x['title'], $x['name_en'], $x['applied_at'], url('hr_training', ['id' => (int)$x['training_id']])), hr_training_queue()));
+    if (function_exists('hr_training_queue') && function_exists('hr_can') && (hr_can() || (function_exists('hr_tr_qm') && hr_tr_qm()) /* R97-433 */ || (function_exists('hr_is_manager') && hr_is_manager()))) apr_try($o, fn() => array_map(fn($x) => apr_row('training', '', (string)$x['title'], $x['name_en'], $x['applied_at'], url('hr_training', ['id' => (int)$x['training_id']])), hr_training_queue()));
     // Purchase requisitions — Procurement, then Management when over budget
     if (function_exists('pr_admin') && function_exists('stk_has') && stk_has()) apr_try($o, function () {
         $st = []; if (pr_admin()) $st[] = 'submitted'; if (function_exists('mgmt_can') && mgmt_can()) $st[] = 'mgmt'; if (!$st) return [];
