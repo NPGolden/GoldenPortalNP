@@ -6,6 +6,7 @@ return [
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
+      'Delivery notes (v1.341.0): the warehouse has an own form for goods that go to a supplier, for return, modification or repair; material sent for modification or repair is booked back on the same note when it returns.',
       'Delivery notes (v1.340.2): on the return of parts the warehouse now ticks the lines that come back; only ticked lines take a quantity.',
       'Purchase orders (v1.340.1): when material you asked for with a requisition arrives at the warehouse, the notice now says whether the order was received in full or in part.',
       'Transport (v1.340.0): the planners can now give the pick-up and drop-off address on a quick transport, from an address book; if you are the driver, you see the addresses in My transport.',

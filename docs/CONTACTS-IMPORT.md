@@ -6904,3 +6904,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench) - through the dispatcher.** Quantities without any tick: refused. One line ticked and a stray quantity on another: only the ticked line returned. Ticked without quantity: refused with the existing message. A request without the marker (older form): as before. Browser: lines locked at the start; tick and quantity counted; a quantity forced into a locked line is not sent with the form; the wheel does not change the quantity; untick empties the line; no script errors. The form was looked at in a picture.
 
 **Not checked.** The browser of the warehouse; if quantities still appear on a ticked line, the filling of forms of that browser has to be switched off for the portal.
+
+## §706 Delivery notes: form Delivery note to a supplier (GAS-CP-R97-428, v1.341.0)
+
+**Asked by the warehouse.** An extra form, delivery note to a supplier, to issue notes only for what concerns suppliers and the modification of materials.
+
+**Before.** The general form New delivery note had the kind Return to supplier among the others; such a note could not be returned, so material sent for modification could not be booked back on it.
+
+**Code.** Migration `migrate_cp_r97_428_dn_supplier_purpose.sql`: column `sup_purpose` on `inv_delivery_notes` (key `r9dc`). `app/dn.php`: `DN_SUP`, `dn_sup_has()`, `dn_sup_back()`, `dn_kind_label()`; `dn_create_x()` stores the purpose and, from the supplier form, asks for purpose and supplier; `dn_can_return()` accepts a note to a supplier for modification or repair; `dn_item_notes()` lists such notes with the supplier. `views/delivery_notes.php`: `?new=1&sup=1` shows the same form in supplier mode (purpose in place of kind, supplier needed and only suppliers, person and vessel left out) and the button in the head of the register; the kind label through `dn_kind_label()` on the register, the note, the procurement tab, the item page and the PDF. Twelve texts in six languages.
+
+**Tests (bench, invented item) - through the dispatcher.** Supplier form without purpose, without supplier, with another kind: refused. For modification, 2 pieces: note issued, stock reduced, can be returned; return of the 2 pieces on that note: goods back in stock. Final return: issued, cannot be returned. General form with Return to supplier: as before. Account without warehouse right: no access. Pages (form in English and Greek, general form, register, note, item page) without warnings; PDF made with the kind To supplier for repair; the form was looked at in a picture.
+
+**Not tested.** With live suppliers and items kept by lot or serial number on this form.
