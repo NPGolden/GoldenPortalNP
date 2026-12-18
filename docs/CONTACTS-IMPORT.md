@@ -6998,3 +6998,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests.** Bench, through the dispatcher: employee asks a type that needs a document without it: accepted, due date 5 working days later, notice shown; HR registers such a leave for a colleague for today without document: approved directly and shown under Away today and This week of the HR dashboard and on Planning. The three apps in demo mode in a browser: the type that needs a document is sent without a file and the new answer is shown; PM app: upload button on a request without document, file handed in, answer Certificate received; no script errors.
 
 **Not tested.** On real phones and against the live service.
+
+## §714 HR leave tables: heading row and names stay in view (GAS-CP-R97-436, v1.342.5)
+
+**Reported by HR.** The top row that names the kinds of leave must stay frozen: going down to the lower names one no longer knows which kind of leave a column is.
+
+**Code.** `assets/portal.css`: class `tbl-freeze` on the scrolling frame of a table - the frame takes at most the height of the window less the bars and scrolls both ways; the heading cells stay at the top, the first column stays at the left, the corner cell stays in both; own colours in the dark theme; whole table when printed. The class is set on the entitlements table of `views/admin_hr.php`, Table 1 of `views/_hr_leave_month.php` and the matrix of `views/hr_leaves.php`. No change of data or rights.
+
+**Tests (bench, browser).** Entitlements table with 63 rows, light and dark theme, and the matrix per day: after scrolling 600 px down and 300 px sideways the heading row is still at the top of the frame and the names at its left; no script errors; looked at in pictures. Monthly status: the class is on the table, the bench had no leave of the month to show.
+
+**Not tested.** On the live tables and on a phone.

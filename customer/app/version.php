@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.342.4';
+const CP_VERSION = '1.342.5';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-436', 'version' => '1.342.5', 'date' => '2026-12-18', 'title' => 'HR leave tables: the heading row with the leave types and the column of names stay in view while the list scrolls', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-435', 'version' => '1.342.4', 'date' => '2026-12-18', 'title' => 'Leave that needs a document: the Employee, Service and PM apps no longer refuse the request without the document; it is handed in later from the request, also in the PM app', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-434', 'version' => '1.342.3', 'date' => '2026-12-18', 'title' => 'HR Training: open to the whole QHSE team; a member of the team may delete a training he created; the personnel file stays with HR', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-433', 'version' => '1.342.2', 'date' => '2026-12-18', 'title' => 'HR Training: also open to the Quality Manager - planning, participants, attendance, results and certificate data; personnel file, cost and deletion stay with HR', 'db' => null, 'check' => null],

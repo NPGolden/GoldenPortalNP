@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.342.4** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.342.5** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.342.5 | GAS-CP-R97-436 | 2026-12-18 | HR leave tables: the heading row with the leave types and the column of names stay in view while the list scrolls | — |
 | 1.342.4 | GAS-CP-R97-435 | 2026-12-18 | Leave that needs a document: the Employee, Service and PM apps no longer refuse the request without the document; it is handed in later from the request, also in the PM app | — |
 | 1.342.3 | GAS-CP-R97-434 | 2026-12-18 | HR Training: open to the whole QHSE team; a member of the team may delete a training he created; the personnel file stays with HR | — |
 | 1.342.2 | GAS-CP-R97-433 | 2026-12-18 | HR Training: also open to the Quality Manager - planning, participants, attendance, results and certificate data; personnel file, cost and deletion stay with HR | — |
