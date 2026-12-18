@@ -6986,3 +6986,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented accounts) - through the dispatcher.** Account with a role ticked in the QHSE access but not named Quality: no access before the tick, access after it. Plans a training: saved. Quality Manager deletes a training of another member and one of HR: refused with the text. Engineer deletes: refused. Quality Manager and the other member each delete their own: deleted. HR deletes any: deleted. Unknown training: not found. Pages of the member: own training with the delete button, training of HR without it, menu line present, card of the person closed; HR as before.
 
 **Not tested.** With the live accounts of the QHSE team.
+
+## §713 Leave that needs a document: the apps no longer refuse the request without it (GAS-CP-R97-435, v1.342.4)
+
+**Reported by HR (IT ticket of 16 Dec 2026).** A leave that needs a supporting document cannot be registered, because the document exists only afterwards; the employee must be able to send the request and add the document on a later day. For every type that needs a document. HR adds that a leave it entered was not shown on the daily plan.
+
+**Cause.** The server accepts such a request without the document since R97-390 (v1.324.2), and the portal page My leave says so. The three apps kept an own check on the phone (`hr.js` of `mobile`, `mobile-employee`, `mobile-pm`) that stopped the request with This type requires a document before it reached the server. The PM app also had no button to hand the document in later. The second remark - a leave entered by HR not shown in the week table - was the fault corrected in R97-420 (v1.337.2, 17 Dec 2026); checked again here.
+
+**Code.** `mobile/js/hr.js`, `mobile-employee/js/hr.js`, `mobile-pm/js/hr.js`: the check removed; the answer says that the document can follow (`hr.doc_later_s`, six languages). `mobile-pm/js/hr.js`, `mobile-pm/js/api.js`: mark and upload button on a request without its document (`hrRequestDoc`, the existing `/hr/request/doc`). Demo mode of the three apps answers the upload. Versions: Service 0.8.24, Employee 1.1.20, PM 1.0.37. No change in the portal code and no database change.
+
+**Tests.** Bench, through the dispatcher: employee asks a type that needs a document without it: accepted, due date 5 working days later, notice shown; HR registers such a leave for a colleague for today without document: approved directly and shown under Away today and This week of the HR dashboard and on Planning. The three apps in demo mode in a browser: the type that needs a document is sent without a file and the new answer is shown; PM app: upload button on a request without document, file handed in, answer Certificate received; no script errors.
+
+**Not tested.** On real phones and against the live service.

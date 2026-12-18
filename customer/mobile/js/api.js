@@ -3,7 +3,7 @@
  * Mock mode: localStorage gas.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "0.8.23";
+  const VERSION = "0.8.24";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gas.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -230,6 +230,7 @@ window.API = (() => {
       const fl = []; if (body.lat == null) fl.push("nogps"); else if (best && best.m > best.s.radius_m) fl.push("outside");
       const e = { id: 950 + (++mockState.nTs), kind: body.kind, at: now.toISOString(), day: now.toISOString().slice(0, 10), time: pad(now.getHours()) + ":" + pad(now.getMinutes()), lat: body.lat, lng: body.lng, acc: body.acc, site: best ? best.s.name : null, dist: best ? best.m : null, flags: fl, status: fl.length ? "pending" : "auto", map: body.lat == null ? "" : `https://www.google.com/maps?q=${body.lat},${body.lng}`, note: null, late_sync: false };
       M.io.entries.unshift(e); M.io.state = body.kind === "in" ? "in" : "out"; M.io.since = e.at; return delay({ status: "accepted", entry: e, state: M.io.state }); }
+    if (p === "/hr/request/doc") { const q = M.hr.requests.find((x) => x.doc_missing || x.doc_due); if (q) { q.doc = { name: "document.pdf" }; q.doc_missing = false; q.doc_due = null; } return { status: "accepted", doc: true }; }   // R97-435 (demo)
     if (p === "/hr/request") { const r = { id: "HR" + (50 + mockState.nTs), request_id: 50 + mockState.nTs, status: "accepted", record_status: "pending_mgr" }; M.hr.requests.unshift({ id: r.request_id, type_id: 2, code: "SICK", type: "Sick leave", unit: "day", date_from: today, date_to: today, days: 1, status: "pending_hr", counted: true, doc: { name: "doc" }, cancellable: true, reason: "" }); return delay(r); }
     if (p === "/files/photo") return delay({ file_id: Math.floor(Math.random() * 9000) + 1000 });
     if (p === "/devices/push-token") return delay({});

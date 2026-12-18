@@ -3,7 +3,7 @@
  * Mock mode: localStorage gpm.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "1.0.36";
+  const VERSION = "1.0.37";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gpm.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -89,6 +89,7 @@ window.API = (() => {
     requisitions: (status) => call("GET", `/requisitions?status=${encodeURIComponent(status || "open")}`), requisition: (id) => call("GET", `/requisitions/${id}`), requisitionOptions: () => call("GET", "/requisitions/options"), requisitionCreate: (body) => call("POST", "/requisitions", body), requisitionCancel: (id, note) => call("POST", `/requisitions/${id}/cancel`, { note }), requisitionDecide: (id, decision, note) => call("POST", `/requisitions/${id}/decide`, { decision, note }),   // R82-003 part ordering
 
     hr: (year) => call("GET", `/hr?year=${year || new Date().getFullYear()}`),
+    hrRequestDoc: (id, file) => { const fd = new FormData(); fd.append("request_id", String(id)); fd.append("doc", file, file.name); return call("POST", "/hr/request/doc", fd, true); },   // R97-435
     hrRequest: (p, file) => { const f = new FormData(); Object.keys(p).forEach((k) => f.append(k, p[k] == null ? "" : p[k])); if (file) f.append("doc", file, file.name); return call("POST", "/hr/request", f, true); },
     hrDocUrl: (id) => `${BASE}/hr/doc/${id}`,
     documentUrl: (id) => `${BASE}/documents/${id}`,
@@ -269,6 +270,7 @@ window.API = (() => {
         notes: M.notes.filter((n) => n.subproject_id === id), drawings: M.drawings.filter((x) => x.subproject_id === id), submittals: M.submittals.filter((x) => x.subproject_id === id), budgets: M.budgets[id] || [],
         team: STAFF.filter((x) => s.team.includes(x.id)).map((x) => ({ id: x.id, name: x.name, discipline: x.discipline, person_id: x.person_id })), absences: matrix(peopleByUsers(s.team)) }); }
     if (p === "/hr") return delay(M.hr);
+    if (p === "/hr/request/doc") { const q = M.hr.requests.find((x) => x.doc_missing || x.doc_due); if (q) { q.doc = { name: "document.pdf" }; q.doc_missing = false; q.doc_due = null; } return { status: "accepted", doc: true }; }   // R97-435 (demo)
     if (p === "/hr/request") { const id = 80 + (++mockState.n); M.hr.requests.unshift({ id, type_id: 2, code: "SICK", type: "Sick leave", unit: "day", date_from: today, date_to: today, days: 1, status: "pending_hr", counted: true, doc: { name: "doc" }, cancellable: true, reason: "" }); return delay({ id: "HR" + id, request_id: id, status: "accepted", record_status: "pending_hr" }); }
     if (p === "/files/photo") return delay({ file_id: Math.floor(Math.random() * 9000) + 1000 });
     if (p === "/devices/push-token") return delay({});
