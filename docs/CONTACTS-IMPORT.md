@@ -6928,3 +6928,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench) - through the dispatcher.** No number: refused. Number only: registered without stock. Same number again: refused. New stock without reason: refused; 25 with reason: stock 70 to 95, lot with 25 and its location. Out of an existing lot, 10: stock unchanged, 60 and 10. More than the lot holds: refused. Lot of another item as source: refused. Account without warehouse right, item not kept by lot: refused. Pages in English and Greek without warnings; the form was looked at in a picture; the warehouse field follows the source.
 
 **Not tested.** With live cables.
+
+## §708 Customer complaints: the supplier involved (GAS-CP-R97-430, v1.341.2)
+
+**Asked by QHSE.** A field Supplier on each customer complaint, chosen from the supplier list, linked to the record and visible when the record is viewed and reviewed, so that complaints can be analysed per supplier.
+
+**Before.** The complaint record had customer, vessel and project; a supplier could only be written in the text.
+
+**Code.** `app/ism.php`: `ISM_SUPLINK` and `ism_suplink()` - registers whose record may name a supplier, any number of records per supplier (the registers of `ISM_SUP` keep one record per supplier); `ism_save_from_post()` reads `supplier_id`, checks it against the supplier list and writes the change in the history; `ism_list()` filter `supplier` (a number, or -1 for none); `ism_cpl_by_supplier()`; `ism_supplier_cpl_card()`. `views/isms_rec.php`: field Supplier with the approval state of the supplier and links. `views/isms.php`: supplier under the title, filter, Complaints per supplier (pages). `app/crm3.php`, `views/_crm_complaints.php`, `views/_crm_acc_sat.php`: supplier in the CRM form and lists. `views/suppliers.php`: the card. Seventeen texts in six languages. No database change: `ism_records.supplier_id` exists since R97-083.
+
+**Tests (bench) - through the handlers of the actions.** New complaint with a supplier: saved. Without supplier: saved. A company that is not a supplier: refused, in QHSE and in the CRM. Second complaint for the same supplier: saved. Supplier added to and removed from an existing record: saved, history says supplier. Value that is not a number: ignored. Praise from the CRM with a supplier: saved. Account without the QHSE right: refused. Register, filter by supplier and Without supplier, record, CRM tab, page of the supplier with and without records, page of the supplier for an account without the right, two other registers: no warnings. The register, the record, the CRM form and the card were looked at in pictures.
+
+**Not tested.** With the live register.

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.341.1** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.341.2** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.341.2 | GAS-CP-R97-430 | 2026-12-18 | Customer complaints: the supplier involved chosen from the supplier list - shown on the record, the lists and the supplier, complaints per supplier | — |
 | 1.341.1 | GAS-CP-R97-429 | 2026-12-18 | Inventory item: a new lot added from the page of the item - number only, new stock, or out of an existing lot | — |
 | 1.341.0 | GAS-CP-R97-428 | 2026-12-18 | Delivery notes: own form Delivery note to a supplier - return of goods, modification or repair; what goes for modification or repair comes back on the same note | `install/migrate_cp_r97_428_dn_supplier_purpose.sql` |
 | 1.340.2 | GAS-CP-R97-427 | 2026-12-18 | Delivery note, return of parts: only the lines that are ticked take a quantity and are returned | — |

@@ -164,6 +164,9 @@ function ism_regs(?string $grp = null): array {
 const ISM_EVAL_CRIT = ['c_agreement', 'c_certification', 'c_access', 'c_incidents', 'c_continuity', 'c_quality'];
 /** R97-087: supplier registers and their evaluation registers; the criteria of each evaluation. */
 const ISM_SUP = ['supplier' => 'supeval', 'qsup' => 'qsupeval'];
+/** R97-430: registers whose record may name a supplier of the supplier list — any number of records for one supplier (a customer complaint traced to its supplier). */
+const ISM_SUPLINK = ['qcomplaint'];
+function ism_suplink(string $reg): bool { return in_array($reg, ISM_SUPLINK, true) && ism_has_ext(); }
 const ISM_EVAL = ['supeval' => ISM_EVAL_CRIT, 'qsupeval' => ['c_q_quality', 'c_q_delivery', 'c_q_docs', 'c_q_response', 'c_q_terms', 'c_q_hse']];
 /** The ten documents UR E27 (Rev.1) 3.1 asks for a computer-based system. */
 const ISM_E27_DOCS = [['3.1.1', 'CBS asset inventory'], ['3.1.2', 'Topology diagrams'], ['3.1.3', 'Description of security capabilities'], ['3.1.4', 'Test procedure of security capabilities'], ['3.1.5', 'Security configuration guidelines'], ['3.1.6', 'Secure development lifecycle documents'], ['3.1.7', 'Plans for maintenance and verification of the CBS'], ['3.1.8', 'Information supporting the owner\'s incident response and recovery plan'], ['3.1.9', 'Management of change plan'], ['3.1.10', 'Test reports']];
@@ -229,6 +232,7 @@ function ism_list(string $reg, array $f = []): array {
     if (($f['q'] ?? '') !== '') { $w[] = '(r.code LIKE ? OR r.title LIKE ? OR r.ref LIKE ? OR r.data LIKE ?)'; $l = '%' . $f['q'] . '%'; array_push($a, $l, $l, $l, $l); }
     [$c, $j] = ism_link_sql();
     if ($j !== '') { foreach (['vessel' => 'vessel_id', 'project' => 'project_id', 'sub' => 'subproject_id'] as $k => $col) if (!empty($f[$k])) { $w[] = "COALESCE(r.$col, pr.$col) = ?"; $a[] = (int)$f[$k]; } if (!empty($f['parent'])) { $w[] = 'r.parent_id = ?'; $a[] = (int)$f['parent']; } }
+    if (!empty($f['supplier']) && ism_has_ext()) { if ((int)$f['supplier'] < 0) $w[] = 'r.supplier_id IS NULL'; else { $w[] = 'r.supplier_id = ?'; $a[] = (int)$f['supplier']; } }   // R97-430
     $rows = all('SELECT r.*, (SELECT COUNT(*) FROM ism_files f WHERE f.record_id = r.id) AS n_files' . $c . ' FROM ism_records r' . $j . ' WHERE ' . implode(' AND ', $w) . ' ORDER BY r.sort, r.code, r.id', $a);
     $R = ism_reg($reg); $show = (string)($f['show'] ?? '');
     if ($show === 'open') $rows = array_values(array_filter($rows, fn($r) => !in_array($r['status'], $R['closed'], true)));
@@ -263,6 +267,7 @@ function ism_save_from_post(): int {
     /* R97-083: a supplier of the register is a company of the supplier list — once only; its name is the title when none is typed */
     $supId = null; if (isset(ISM_SUP[$reg]) && ism_has_ext()) { $supId = (int)($_POST['supplier_id'] ?? 0) ?: null;
         if ($supId) { $co = one('SELECT co.id, co.name FROM companies co WHERE co.id = ? AND ' . sup_where(), [$supId]); if (!$co) $supId = null; else { if ($title === '') $title = mb_substr((string)$co['name'], 0, 255); if (scalar('SELECT COUNT(*) FROM ism_records WHERE reg = ? AND supplier_id = ? AND id <> ?', [$reg, $supId, $id])) throw new RuntimeException(t('ism.e_sup_twice')); } } }
+    $supLink = ism_suplink($reg); if ($supLink) { $supId = (int)(is_scalar($_POST['supplier_id'] ?? null) ? $_POST['supplier_id'] : 0) ?: null; if ($supId && !scalar('SELECT COUNT(*) FROM companies co WHERE co.id = ? AND ' . sup_where(), [$supId])) throw new RuntimeException(t('ism.e_sup_unknown')); }   // R97-430
     if ($reg === 'qcal' && $title === '') { $pp = ism_get((int)($_POST['parent_id'] ?? ($old['parent_id'] ?? 0))); if ($pp) $title = mb_substr((string)$pp['title'], 0, 255); }
     if (isset(ISM_EVAL[$reg]) && $title === '') { $pp = ism_get((int)($_POST['parent_id'] ?? ($old['parent_id'] ?? 0))); if ($pp) $title = mb_substr((string)$pp['title'], 0, 255); }
     if ($title === '') throw new RuntimeException(t('ism.e_title'));
@@ -329,8 +334,9 @@ function ism_save_from_post(): int {
         if ((int)$old['owner_user_id'] !== $owner) $ch[] = 'owner';
         $od = ism_data($old); foreach ($R['f'] as $k => $_) if ((string)($od[$k] ?? '') !== (string)($data[$k] ?? '')) $ch[] = $k;
         if (ism_has_links()) { q('UPDATE ism_records SET parent_id = ?, project_id = ?, subproject_id = ?, vessel_id = ? WHERE id = ?', array_merge(array_values($L), [$id])); foreach (['project_id' => 'project', 'subproject_id' => 'sub-project', 'vessel_id' => 'vessel'] as $k => $lab) if (!empty($R['links']) && (int)($old[$k] ?? 0) !== (int)$L[$k]) $ch[] = $lab; if ($reg === 'mprod' && ism_eq_apply($id, (int)($old['equipment_id'] ?? 0))) $ch[] = 'serial number'; }
+        if ($supLink && (int)($old['supplier_id'] ?? 0) !== (int)$supId) $ch[] = 'supplier';
         if ($ch) ism_event($id, $old['status'] !== $status ? 'status' : 'update', implode(' · ', $ch));
-        if ($supId !== null || isset(ISM_SUP[$reg])) { if (ism_has_ext()) q('UPDATE ism_records SET supplier_id = ? WHERE id = ?', [$supId, $id]); }
+        if ($supId !== null || isset(ISM_SUP[$reg]) || $supLink) { if (ism_has_ext()) q('UPDATE ism_records SET supplier_id = ? WHERE id = ?', [$supId, $id]); }
         if ($reg === 'msw' && $old['status'] !== $status) ism_release_notify($id, $code, $title, (string)($data['version'] ?? ''), $status, $owner);
     } else {
         q('INSERT INTO ism_records (reg, code, title, status, owner_user_id, owner_name, due_date, review_date, ref, data, updated_name, created_by, created_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', array_merge([$reg], $row, [(int)($u['id'] ?? 0) ?: null, $row[9]]));
@@ -533,6 +539,27 @@ function ism_supplier_card(int $companyId): void {
     if (!$r) echo '<p class="hint">' . tt('ism.sup_card_none') . '</p><a class="btn btn--ghost btn--sm" href="' . url('isms_rec', ['reg' => 'supplier', 'supplier' => $companyId]) . '">+ ' . tt('ism.sup_card_add') . '</a>';
     else { $d = ism_data($r); $why = ism_due($r); echo '<p><a href="' . url('isms_rec', ['id' => (int)$r['id']]) . '"><b class="mono">' . e($r['code']) . '</b></a> ' . ism_status_pill('supplier', (string)$r['status']) . (isset($d['rating']) ? ' ' . pill((int)$d['rating'] >= 70 ? 'green' : ((int)$d['rating'] >= 50 ? 'gold' : 'bad'), (int)$d['rating'] . ' %') : '') . ($why ? ' ' . pill('bad', t('ism.sup_eval_due')) : '') . '</p><p class="hint">' . (!empty($d['last_review']) ? tt('ism.f_last_review') . ': ' . e(fmt_date($d['last_review'])) . ' · ' : '') . ($r['review_date'] ? tt('ism.sup_next') . ': ' . e(fmt_date($r['review_date'])) : tt('ism.sup_never')) . '</p>'; }
     echo '</div>';
+}
+/** R97-430 — customer complaints per supplier: [supplier id => name, n (complaints), open, year (complaints received this year), fb (feedback and praise)], most complaints first. */
+function ism_cpl_by_supplier(): array {
+    if (!ism_suplink('qcomplaint')) return []; $out = []; $y = date('Y');
+    foreach (all("SELECT r.supplier_id, r.status, r.data, r.created_at, co.name FROM ism_records r JOIN companies co ON co.id = r.supplier_id WHERE r.reg = 'qcomplaint' AND r.supplier_id IS NOT NULL") as $r) {
+        $d = json_decode((string)$r['data'], true) ?: []; $k = (int)$r['supplier_id']; $out[$k] ??= ['id' => $k, 'name' => (string)$r['name'], 'n' => 0, 'open' => 0, 'year' => 0, 'fb' => 0];
+        if (($d['fb_kind'] ?? 'complaint') !== 'complaint') { $out[$k]['fb']++; continue; }
+        $out[$k]['n']++; if ($r['status'] !== 'closed') $out[$k]['open']++; if (substr((string)(($d['received_on'] ?? '') ?: $r['created_at']), 0, 4) === $y) $out[$k]['year']++;
+    }
+    usort($out, fn($a, $b) => [$b['n'], $b['open'], $a['name']] <=> [$a['n'], $a['open'], $b['name']]); return $out;
+}
+/** R97-430 — card on Procurement › Suppliers: the customer complaints and feedback that name this supplier. Shown to procurement and QHSE; the record opens for QHSE only. */
+function ism_supplier_cpl_card(int $companyId): void {
+    if (!$companyId || !ism_suplink('qcomplaint') || !((function_exists('pr_can') && pr_can()) || qh_can())) return;
+    $rows = all("SELECT r.id, r.code, r.title, r.status, r.data, r.created_at, v.name AS vessel FROM ism_records r LEFT JOIN vessels v ON v.id = r.vessel_id WHERE r.reg = 'qcomplaint' AND r.supplier_id = ? ORDER BY r.id DESC LIMIT 200", [$companyId]);
+    $n = 0; $open = 0; foreach ($rows as &$r) { $d = json_decode((string)$r['data'], true) ?: []; $r['k'] = in_array($d['fb_kind'] ?? '', ['complaint', 'feedback', 'praise'], true) ? $d['fb_kind'] : 'complaint'; $r['on'] = (string)(($d['received_on'] ?? '') ?: substr((string)$r['created_at'], 0, 10)); if ($r['k'] === 'complaint') { $n++; if ($r['status'] !== 'closed') $open++; } } unset($r);
+    $qh = qh_can(); echo '<div class="card" id="complaints"><div class="card-head"><h2>💬 ' . tt('ism.supc_card') . ' <span class="count">' . count($rows) . '</span></h2>' . ($qh && $rows ? '<a class="btn btn--ghost btn--sm" href="' . url('qhse', ['std' => '9001', 'reg' => 'qcomplaint', 'supplier' => $companyId]) . '">' . tt('ism.supc_all') . ' →</a>' : '') . '</div>';
+    if (!$rows) { echo '<p class="hint">' . tt('ism.supc_none') . '</p></div>'; return; }
+    echo '<p>' . pill($open ? 'bad' : 'green', t('ism.supc_open', ['n' => $open])) . ' ' . pill('mute', t('ism.supc_total', ['n' => $n])) . '</p><div style="max-height:260px;overflow:auto;"><table class="tbl tbl--compact tbl--wrap" style="width:100%;min-width:0;"><tbody>';
+    foreach ($rows as $r) echo '<tr><td style="white-space:nowrap;">' . ($qh ? '<a class="mono" href="' . url('isms_rec', ['id' => (int)$r['id']]) . '">' . e((string)$r['code']) . '</a>' : '<span class="mono">' . e((string)$r['code']) . '</span>') . '</td><td>' . e((string)$r['title']) . '<br><span class="hint">' . tt('ism.o_' . $r['k']) . ' · ' . e(fmt_date($r['on'])) . ($r['vessel'] ? ' · ⚓ ' . e((string)$r['vessel']) : '') . '</span></td><td style="text-align:right;">' . ism_status_pill('qcomplaint', (string)$r['status']) . '</td></tr>';
+    echo '</tbody></table></div></div>';
 }
 /** HR training behind an ISO training record, with its members. */
 function ism_tr(array $r): ?array { if (!ism_has_ext() || empty($r['hr_training_id']) || !function_exists('hr_tr_has') || !hr_tr_has()) return null; $t = one('SELECT * FROM hr_trainings WHERE id = ?', [(int)$r['hr_training_id']]); if (!$t) return null; $t['members'] = all('SELECT m.person_id, m.status, p.name_en FROM hr_training_members m JOIN hr_people p ON p.id = m.person_id WHERE m.training_id = ? ORDER BY p.name_en', [(int)$t['id']]); return $t; }
