@@ -6952,3 +6952,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench) - through the dispatcher, with real uploads on a local web server.** PDF with number, date of issue and External: added. PNG with expiry in 30 days: added, marked about to expire. Expired paper: marked expired. Program text named .pdf, file .php, no kind, no file, expiry before issue, unknown vessel: refused. Staff opens PDF and PNG: sent with their type, no type guessing, sandbox. Customer of the vessel: opens the External paper, does not get the Internal one, cannot upload or remove. Paper asked under another vessel: not found. Removal: recycle bin; restore from the bin: back with its file. Tab in English and Greek and as customer: no warnings; the form and the lists were looked at in pictures.
 
 **Not tested.** With live vessels and real certificates; Word and Excel files.
+
+## §710 Received per project: the fields of New delivery note; sub-project description copied (GAS-CP-R97-432, v1.342.1)
+
+**Asked by the warehouse.** When a delivery note is issued from inside the project (Received per project), the options of the form New delivery note are wanted; and the description of the sub-project must be possible to copy and paste.
+
+**Before.** The card had date, how many notes, attention, address, carrier, reference and note; the kind was always To project / vessel, and the receiving engineer, the organisation and the vessel could not be given. The sub-project was a link, which cannot be selected easily.
+
+**Code.** `app/dn.php`: `WHR_KINDS`; `whr_create_from_post()` reads `kind`, `company_id`, `vessel_id`, `to_user_id`, checks that they exist and passes them to `dn_create()`. `views/warehouse_ready.php`: the card in the order of New delivery note; sub-project text selectable with one click, buttons Copy and To the note, arrow to the sub-project; organisation required for To customer. Seven texts in six languages. No database change.
+
+**Tests (bench) - through the dispatcher.** Without the new fields: note as before, customer and vessel of the project. With receiving engineer, organisation, vessel, attention and reference: all on the note. To customer without organisation: refused; with organisation: issued. To production: issued. A kind not offered: becomes To project / vessel. Unknown organisation, unknown vessel, receiver that is not staff: refused. Account without warehouse right: no access. Browser: Copy answers Copied; To the note writes the text once; organisation becomes required for To customer; no script errors. Pages in English and Greek without warnings; the card and the sub-project line were looked at in pictures.
+
+**Not tested.** With live projects; the notice on a real phone.

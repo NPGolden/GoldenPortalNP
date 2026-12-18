@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Delivery notes (v1.342.1): more fields on the note issued from Received per project; nothing changes for HR.',
       'Vessels (v1.342.0): papers of a vessel such as the certificate of registry and the class certificate can be uploaded on the page of the vessel; nothing changes for HR.',
       'Customer complaints (v1.341.2): a complaint record can name the supplier involved; nothing changes for HR.',
       'Inventory (v1.341.1): a new lot can be added on the page of an item; nothing changes for HR.',

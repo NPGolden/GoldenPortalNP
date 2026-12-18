@@ -704,6 +704,8 @@ function whr_release_from_post(): int {
     return $n;
 }
 /** Delivery notes from the ticked lines: one per sub-project (or one per project) and warehouse. Quantities are checked again against what is in the warehouse now. Returns the ids. */
+/** R97-432: the kinds a note made from Received per project can have. */
+const WHR_KINDS = ['project', 'customer', 'production'];
 function whr_create_from_post(): array {
     require_pr_wh(); $pick = (array)($_POST['pick'] ?? []); $qty = (array)($_POST['qty'] ?? []); $lots = (array)($_POST['lots'] ?? []); $ids = ['pr' => [], 'po' => []];
     foreach ($pick as $k => $on) { if (!$on || !preg_match('/^(pr|po)-(\d+)$/', (string)$k, $m)) continue; $ids[$m[1]][] = (int)$m[2]; }
@@ -717,7 +719,13 @@ function whr_create_from_post(): array {
         $G[$gk]['lines'][] = ['item_id' => (int)$x['item_id'], 'description' => (string)$x['description'], 'unit' => (string)$x['unit'], 'qty' => $q, 'pr_line_id' => $x['src'] === 'pr' ? (int)$x['line_id'] : 0, 'po_line_id' => $x['src'] === 'po' ? (int)$x['line_id'] : 0, 'skip_move' => !(int)$x['item_id'], 'note' => (string)$x['doc_no'], 'lots' => is_string($lots[$x['key']] ?? null) ? (string)$lots[$x['key']] : ''];   /* R97-415: the lots chosen on the line */
     }
     if (!$G) throw new RuntimeException(t('whr.need_pick'));
-    $h = ['kind' => 'project', 'issued_at' => (string)($_POST['issued_at'] ?? ''), 'address' => (string)($_POST['address'] ?? ''), 'attention' => (string)($_POST['attention'] ?? ''), 'carrier' => (string)($_POST['carrier'] ?? ''), 'ref_no' => (string)($_POST['ref_no'] ?? ''), 'note' => (string)($_POST['note'] ?? '')];
+    /* R97-432: the head of the note as on the form New delivery note — kind, receiving engineer, organisation, vessel; project, sub-project and warehouse come from the ticked lines */
+    $I = fn(string $k): int => (int)(is_scalar($_POST[$k] ?? null) ? $_POST[$k] : 0);
+    $kind = in_array($_POST['kind'] ?? '', WHR_KINDS, true) ? (string)$_POST['kind'] : 'project';
+    $cid = $I('company_id'); if ($cid && !scalar('SELECT id FROM companies WHERE id = ?', [$cid])) throw new RuntimeException(t('err.notfound'));
+    $vid = $I('vessel_id'); if ($vid && !scalar('SELECT id FROM vessels WHERE id = ? AND merged_into IS NULL', [$vid])) throw new RuntimeException(t('err.notfound'));
+    $toU = $I('to_user_id'); if ($toU && !scalar("SELECT id FROM customer_users WHERE id = ? AND role IN ('staff','admin') AND is_active = 1", [$toU])) throw new RuntimeException(t('err.notfound'));
+    $h = ['kind' => $kind, 'company_id' => $cid, 'vessel_id' => $vid, 'to_user_id' => $toU, 'issued_at' => (string)($_POST['issued_at'] ?? ''), 'address' => (string)($_POST['address'] ?? ''), 'attention' => (string)($_POST['attention'] ?? ''), 'carrier' => (string)($_POST['carrier'] ?? ''), 'ref_no' => (string)($_POST['ref_no'] ?? ''), 'note' => (string)($_POST['note'] ?? '')];
     $out = []; $pdo = db(); $own = !$pdo->inTransaction(); if ($own) $pdo->beginTransaction();
     try { foreach ($G as $g) $out[] = dn_create($h + ['project_id' => $g['project_id'], 'subproject_id' => $g['subproject_id'], 'warehouse_id' => $g['warehouse_id']], $g['lines']); if ($own) $pdo->commit(); }
     catch (Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
