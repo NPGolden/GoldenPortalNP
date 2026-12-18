@@ -6976,3 +6976,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented account with a role named Quality Manager) - through the dispatcher.** Plans a training: saved, a cost sent by hand ignored. HR sets the cost; the Quality Manager edits the title: cost kept. Adds two people: added. Records attended, result and certificate data: saved. Deletes the training: refused. Engineer: plan, add, record refused, page closed. Pages of the Quality Manager: list, training, edit form in English and Greek without warnings, no link to the card of the person, no cost, no delete; card of the person and HR dashboard closed. HR sees the cost as before. The training page was looked at in a picture.
 
 **Not tested.** With the live account of the Quality Manager.
+
+## §712 HR Training: the whole QHSE team; deletion of an own training (GAS-CP-R97-434, v1.342.3)
+
+**Decided by the CEO (answers to the open points of §711).** The Quality Manager has no access to the personnel file. The access to Training is for the whole QHSE team. He may delete a training he created.
+
+**Code.** `app/hr6.php`: `hr_tr_qm()` = the QHSE role, or a person of `qh_team()`, or an account whose staff role or discipline is in `qh_access()`; `hr_tr_can_delete()` = HR, or the creator of the training when a member of the team; `hr_training_delete()` uses it and answers with a text of its own when the training belongs to somebody else. `views/hr_training.php`: the delete button follows the same rule. One text in six languages. No database change. The personnel file was already closed and stays so.
+
+**Tests (bench, invented accounts) - through the dispatcher.** Account with a role ticked in the QHSE access but not named Quality: no access before the tick, access after it. Plans a training: saved. Quality Manager deletes a training of another member and one of HR: refused with the text. Engineer deletes: refused. Quality Manager and the other member each delete their own: deleted. HR deletes any: deleted. Unknown training: not found. Pages of the member: own training with the delete button, training of HR without it, menu line present, card of the person closed; HR as before.
+
+**Not tested.** With the live accounts of the QHSE team.

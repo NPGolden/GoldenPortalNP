@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.342.2';
+const CP_VERSION = '1.342.3';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-434', 'version' => '1.342.3', 'date' => '2026-12-18', 'title' => 'HR Training: open to the whole QHSE team; a member of the team may delete a training he created; the personnel file stays with HR', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-433', 'version' => '1.342.2', 'date' => '2026-12-18', 'title' => 'HR Training: also open to the Quality Manager - planning, participants, attendance, results and certificate data; personnel file, cost and deletion stay with HR', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-432', 'version' => '1.342.1', 'date' => '2026-12-18', 'title' => 'Received per project: the delivery note takes the fields of New delivery note - kind, receiving engineer, organisation, vessel; sub-project description copied or written into the note', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-431', 'version' => '1.342.0', 'date' => '2026-12-18', 'title' => 'Vessel documents: papers of the vessel uploaded on the page of the vessel - certificate of registry, class certificate and other certificates, with expiry date and visibility', 'db' => 'install/migrate_cp_r97_431_vessel_docs.sql', 'check' => 'r9dd'],

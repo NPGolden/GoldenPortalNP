@@ -11,7 +11,16 @@ const HR_EVAL_AUTO = ['training_auto', 'attendance_auto'];   // R64-001: compute
 function hr_tr_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW TABLES LIKE 'hr_trainings'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** R97-433: who works in HR › Training — HR, the Owner, the General Manager, and the Quality Manager (the QHSE role: competence and training are his under ISO 9001, 7.2).
  *  The Quality Manager plans trainings, adds people, decides applications and records attendance, results and certificate data; the personnel file (documents, the card of the person) and the deletion of a training stay with HR. */
-function hr_tr_qm(): bool { return is_staff() && function_exists('qh_role') && qh_role(); }
+/** R97-434: the whole QHSE team — the people named as the QHSE team, and the accounts whose staff role or discipline is a QHSE one (ticked in the QHSE access, or named QHSE / HSE / Quality). */
+function hr_tr_qm(): bool {
+    static $v = null; if ($v !== null) return $v; $u = current_user(); if (!$u || !is_staff()) return $v = false;
+    if (function_exists('qh_role') && qh_role()) return $v = true;
+    if (!function_exists('qh_team') || !function_exists('qh_access')) return $v = false;
+    if (in_array((int)$u['id'], qh_team(), true)) return $v = true; $A = qh_access();
+    return $v = (!empty($u['staff_role_id']) && in_array((int)$u['staff_role_id'], $A['roles'], true)) || (!empty($u['discipline_id']) && in_array((int)$u['discipline_id'], $A['disc'], true));
+}
+/** R97-434: HR deletes any training; a member of the QHSE team only one he created himself. */
+function hr_tr_can_delete(?array $tr): bool { if (!$tr || !hr_tr_can()) return false; if (function_exists('hr_can') && hr_can()) return true; $me = (int)(current_user()['id'] ?? 0); return $me > 0 && (int)($tr['created_by'] ?? 0) === $me; }
 function hr_tr_can(): bool { return hr_tr_has() && is_staff() && ((function_exists('hr_can') && hr_can()) || hr_tr_qm()); }
 function hr_tr_kind_pill(string $k): string { return pill(['introductory' => 'blue', 'internal' => 'navy', 'external' => 'gold'][$k] ?? 'mute', t('hr.tk_' . $k)); }
 function hr_tr_status_pill(string $s): string { return pill(['open' => 'green', 'closed' => 'mute', 'done' => 'navy', 'cancelled' => 'bad'][$s] ?? 'mute', t('hr.ts_' . $s)); }
@@ -43,7 +52,7 @@ function hr_training_save_from_post(): int {
     if ($status === 'open' && function_exists('nf_push')) { $to = array_values(array_filter(array_map(fn($p) => (int)($p['user_id'] ?? 0), hr_training_people(hr_training($id))))); if ($to) nf_push($to, 'hrt:new', 'hrt:' . $id . ':new', t('hr.nf_tr_new', ['t' => $title]), mb_substr((string)$s('description', 8000), 0, 300), url('my_leave') . '#hr-training', (int)(current_user()['id'] ?? 0) ?: null, (string)(current_user()['full_name'] ?? '')); }
     return $id;
 }
-function hr_training_delete(int $id): void { if (!hr_can() || !hr_tr_has()) throw new RuntimeException(t('err.noaccess')); q('DELETE FROM hr_trainings WHERE id = ?', [$id]); }
+function hr_training_delete(int $id): void { if (!hr_tr_has()) throw new RuntimeException(t('err.noaccess')); $tr = hr_training($id); if (!$tr) throw new RuntimeException(t('err.notfound')); if (!hr_tr_can_delete($tr)) throw new RuntimeException(t(hr_tr_can() ? 'hr.tr_del_own' : 'err.noaccess')); q('DELETE FROM hr_trainings WHERE id = ?', [$id]); }
 /** People a training is offered to. */
 function hr_training_people(?array $tr): array {
     if (!$tr) return []; $all = array_values(array_filter(hr_people(false), fn($p) => $p['is_active'])); $ids = array_map('intval', array_filter(explode(',', (string)($tr['target_ids'] ?? ''))));
