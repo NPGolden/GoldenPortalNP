@@ -290,16 +290,50 @@ function drv_save_from_post(): int {
     return $id;
 }
 /** POST drv_quick (R97-417): a transport in one line — driver, day, start time, pick-up point and drop-off point. A point that is the name of a warehouse or of a vessel is linked to it (its address is filled in); anything else is kept as typed. */
-function drv_quick_places(): array { $o = []; try { foreach ((function_exists('stk_warehouses') ? stk_warehouses() : []) as $w) $o[] = ['warehouse', (int)$w['id'], trim((string)$w['code'] . ' ' . (string)$w['name']), (string)($w['location'] ?? '')]; } catch (Throwable $e) {} if (drv_x_has()) foreach (drv_vessels() as $v) $o[] = ['vessel', (int)$v['id'], (string)$v['name'], '']; return $o; }
+/* R97-425: the address book. Every place is [kind, id, name, address]; kinds: place (saved by the planners), warehouse, vessel, customer, company (suppliers and other companies). The first name wins, so a saved place overrides the rest. */
+function drv_places_has(): bool { static $h = null; if ($h === null) { try { $h = drv_has() && (bool) scalar("SHOW TABLES LIKE 'drv_places'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function drv_quick_places(): array {
+    static $o = null; if ($o !== null) return $o; $o = []; $seen = [];
+    $add = function (string $k, int $id, string $name, string $addr) use (&$o, &$seen) { $name = trim($name); $key = mb_strtolower($name); if ($name === '' || isset($seen[$key])) return; $seen[$key] = 1; $o[] = [$k, $id, $name, trim($addr)]; };
+    $join = fn(array $r) => trim(implode(', ', array_filter([(string)($r['address'] ?? ''), trim((string)($r['postal_code'] ?? '') . ' ' . (string)($r['city'] ?? '')), (string)($r['country'] ?? '')], 'strlen')));
+    try { if (drv_places_has()) foreach (all('SELECT id, name, address FROM drv_places WHERE is_active = 1 ORDER BY name LIMIT 1000') as $r) $add('place', (int)$r['id'], (string)$r['name'], (string)$r['address']); } catch (Throwable $e) {}
+    try { foreach ((function_exists('stk_warehouses') ? stk_warehouses() : []) as $w) $add('warehouse', (int)$w['id'], trim((string)$w['code'] . ' ' . (string)$w['name']), (string)($w['location'] ?? '')); } catch (Throwable $e) {}
+    try { if (drv_x_has()) foreach (drv_vessels() as $v) $add('vessel', (int)$v['id'], (string)$v['name'], (string)($v['yard'] ?? '')); } catch (Throwable $e) {}
+    try { foreach (all("SELECT id, name, address, postal_code, city, country FROM customers WHERE is_active = 1 AND address <> '' ORDER BY name LIMIT 1500") as $r) $add('customer', (int)$r['id'], (string)$r['name'], $join($r)); } catch (Throwable $e) {}
+    try { foreach (all("SELECT id, name, address, postal_code, city, country FROM companies WHERE is_active = 1 AND address <> '' ORDER BY name LIMIT 2500") as $r) $add('company', (int)$r['id'], (string)$r['name'], $join($r)); } catch (Throwable $e) {}
+    return $o;
+}
 function drv_quick_from_post(): int {
     $from = drv_clean(is_string($_POST['q_from'] ?? null) ? $_POST['q_from'] : '', 160); $to = drv_clean(is_string($_POST['q_to'] ?? null) ? $_POST['q_to'] : '', 160);
+    $fromAddr = drv_clean(is_string($_POST['q_from_addr'] ?? null) ? $_POST['q_from_addr'] : '', 255); $toAddr = drv_clean(is_string($_POST['q_to_addr'] ?? null) ? $_POST['q_to_addr'] : '', 255);
     $driver = (int)($_POST['driver_id'] ?? 0); $plan = drv_date((string)($_POST['plan_date'] ?? '')); $start = drv_time(is_string($_POST['q_start'] ?? null) ? $_POST['q_start'] : '');
     if ($from === '' || $to === '' || !$driver || !$plan || !$start) throw new RuntimeException(t('drv.q_e_need')); if ($plan < drv_today()) throw new RuntimeException(t('drv.gp_e_past'));
     $find = function (string $s): ?array { $k = mb_strtolower($s); foreach (drv_quick_places() as $pl) if (mb_strtolower($pl[2]) === $k) return $pl; return null; }; $a = $find($from); $b = $find($to); if ($a) $from = $a[2]; if ($b) $to = $b[2];
-    $P = ['title' => mb_substr($from . ' → ' . $to, 0, 200), 'from_name' => $from, 'to_name' => $to, 'driver_id' => $driver, 'plan_date' => $plan, 'win_from' => substr($start, 0, 5), 'to_kind' => $b ? $b[0] : 'other'];
-    if ($a && $a[0] === 'warehouse') { $P['from_kind'] = 'warehouse'; $P['from_wh'] = $a[1]; } elseif ($a) { $P['from_kind'] = 'vessel'; $P['from_vessel_id'] = $a[1]; }
-    if ($b && $b[0] === 'warehouse') { $P['warehouse_id'] = $b[1]; $P['to_addr'] = $b[3]; } elseif ($b) $P['to_vessel_id'] = $b[1];
-    $_POST = $P; return drv_save_from_post();
+    if ($fromAddr === '' && $a) $fromAddr = $a[0] === 'vessel' ? '' : $a[3]; if ($toAddr === '' && $b) $toAddr = $b[0] === 'vessel' ? '' : $b[3];   /* a vessel without address typed: the last address used for it is filled in when the transport is saved */
+    $P = ['title' => mb_substr($from . ' → ' . $to, 0, 200), 'from_name' => $from, 'to_name' => $to, 'driver_id' => $driver, 'plan_date' => $plan, 'win_from' => substr($start, 0, 5), 'to_kind' => ($b && in_array($b[0], ['warehouse', 'vessel'], true)) ? $b[0] : 'other'];
+    if ($a && $a[0] === 'warehouse') { $P['from_kind'] = 'warehouse'; $P['from_wh'] = $a[1]; } elseif ($a && $a[0] === 'vessel') { $P['from_kind'] = 'vessel'; $P['from_vessel_id'] = $a[1]; }
+    if ($b && $b[0] === 'warehouse') $P['warehouse_id'] = $b[1]; elseif ($b && $b[0] === 'vessel') $P['to_vessel_id'] = $b[1];
+    if ($fromAddr !== '') $P['from_addr'] = $fromAddr; if ($toAddr !== '') $P['to_addr'] = $toAddr;
+    $keep = !empty($_POST['q_keep']) && drv_places_has() ? array_filter([!$a && $fromAddr !== '' ? [$from, $fromAddr] : null, !$b && $toAddr !== '' && mb_strtolower($to) !== mb_strtolower($from) ? [$to, $toAddr] : null]) : [];
+    $_POST = $P; $id = drv_save_from_post();
+    foreach ($keep as $k) { try { drv_place_put($k[0], $k[1]); } catch (Throwable $e) {} }
+    return $id;
+}
+const DRV_PLACES_MAX = 1000;
+/** A place into the address book; a name that exists gets the new address. Returns its id. */
+function drv_place_put(string $name, string $addr): int {
+    if (!drv_places_has()) throw new RuntimeException(t('drv.ab_need_db')); $name = drv_clean($name, 160); $addr = drv_clean($addr, 255); if ($name === '' || $addr === '') throw new RuntimeException(t('drv.ab_e_need'));
+    $u = current_user(); $old = one('SELECT id FROM drv_places WHERE name = ? ORDER BY is_active DESC, id LIMIT 1', [$name]);
+    if ($old) { q('UPDATE drv_places SET address = ?, is_active = 1 WHERE id = ?', [$addr, (int)$old['id']]); return (int)$old['id']; }
+    if ((int) scalar('SELECT COUNT(*) FROM drv_places WHERE is_active = 1') >= DRV_PLACES_MAX) throw new RuntimeException(t('drv.ab_e_many', ['n' => DRV_PLACES_MAX]));
+    q('INSERT INTO drv_places (name, address, created_by, created_name) VALUES (?,?,?,?)', [$name, $addr, (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')]); return (int) db()->lastInsertId();
+}
+function drv_place_save_from_post(): int { require_drv(); return drv_place_put(is_string($_POST['name'] ?? null) ? $_POST['name'] : '', is_string($_POST['address'] ?? null) ? $_POST['address'] : ''); }
+function drv_place_del_from_post(): string { require_drv(); if (!drv_places_has()) throw new RuntimeException(t('drv.ab_need_db')); $r = one('SELECT id, name FROM drv_places WHERE id = ? AND is_active = 1', [(int)($_POST['id'] ?? 0)]); if (!$r) throw new RuntimeException(t('err.notfound')); q('UPDATE drv_places SET is_active = 0 WHERE id = ?', [(int)$r['id']]); return (string)$r['name']; }
+/** The saved places for the settings card: search and page. */
+function drv_places_list(string $q, int $limit, int $offset, ?int &$total = null): array {
+    $total = 0; if (!drv_places_has()) return []; $w = ' FROM drv_places WHERE is_active = 1'; $a = []; $q = trim($q); if ($q !== '') { $w .= ' AND (name LIKE ? OR address LIKE ?)'; $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($q, 0, 80)) . '%'; $a = [$like, $like]; }
+    $total = (int) scalar('SELECT COUNT(*)' . $w, $a); return all('SELECT id, name, address, created_name, created_at' . $w . ' ORDER BY name, id LIMIT ' . max(1, min(100, $limit)) . ' OFFSET ' . max(0, $offset), $a);
 }
 /** POST drv_assign: ids[] + driver_id + plan_date (+ vehicle) — jobs of the pool, or of another run, given to a person and a day. */
 function drv_assign_from_post(): int {
@@ -487,7 +521,7 @@ function drv_handle_action(string $action): bool {
         } catch (RuntimeException $e) { flash('bad', $e->getMessage()); if ($action === 'drv_gp_save') redirect('drivers', ['_r' => uniqid()]); }
         redirect('transport_request', ['_r' => uniqid()]); return true;
     }
-    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify', 'drv_quick'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
+    if (!in_array($action, ['drv_save', 'drv_assign', 'drv_move', 'drv_state', 'drv_regular', 'drv_mark', 'drv_po_add', 'drv_dn_add', 'drv_notify', 'drv_quick', 'drv_place_save', 'drv_place_del'], true)) return false; require_staff(); if (!drv_has()) { flash('bad', t('drv.need_db')); redirect('dashboard'); }
     $keep = array_filter(['date' => drv_date((string)($_POST['date'] ?? '')), 'driver' => (int)($_POST['f_driver'] ?? 0) ?: null, '_r' => uniqid()]);
     try {
         if ($action === 'drv_mark') {   // the driver himself (My transport page), or the dispatcher for him
@@ -499,6 +533,9 @@ function drv_handle_action(string $action): bool {
             if (($_POST['back'] ?? '') === 'sub' && !empty($j['ps_id']) && function_exists('psa_row') && ($ps_ = psa_row((int)$j['ps_id']))) redirect('production_order', ['id' => (int)$ps_['order_id'], '_r' => uniqid()], '#subs');
             if (($_POST['back'] ?? '') === 'po' && $j['po_id']) redirect('purchase_order', ['id' => (int)$j['po_id'], '_r' => uniqid()], '#drv'); if (($_POST['back'] ?? '') === 'dn' && $j['dn_id']) redirect('delivery_note', ['id' => (int)$j['dn_id'], '_r' => uniqid()], '#drv');
             redirect('drivers', ['id' => $id, '_r' => uniqid()]); }
+        if ($action === 'drv_place_save' || $action === 'drv_place_del') {   // R97-425: the address book
+            try { if ($action === 'drv_place_save') { drv_place_save_from_post(); flash('good', t('drv.ab_saved')); } else { $nm_ = drv_place_del_from_post(); flash('good', t('drv.ab_removed', ['n' => $nm_])); } } catch (RuntimeException $e) { flash('bad', $e->getMessage()); }
+            redirect('drivers', ['ab' => 1, '_r' => uniqid()], '#ab'); }
         if ($action === 'drv_quick') { try { $id = drv_quick_from_post(); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('drivers', ['new' => 1, '_r' => uniqid()], '#quick'); } $j = drv_load($id); flash('good', t('drv.q_made', ['no' => (string)$j['job_no'], 'n' => (string)$j['driver_name']])); redirect('drivers', ['date' => (string)$j['plan_date'], '_r' => uniqid()], '#runs'); }   // R97-417
         if ($action === 'drv_assign') { $n = drv_assign_from_post(); flash('good', t('drv.assigned', ['n' => $n])); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()]); }
         if ($action === 'drv_po_add') { [$n, $b] = drv_po_add_from_post(); flash($n ? 'good' : 'bad', t('drv.po_added', ['n' => $n]) . ($b ? ' ' . t('drv.po_refused', ['n' => $b]) : '')); redirect('drivers', ['date' => drv_date((string)($_POST['plan_date'] ?? '')) ?: drv_today(), '_r' => uniqid()], (int)($_POST['driver_id'] ?? 0) ? '#runs' : '#pool'); }

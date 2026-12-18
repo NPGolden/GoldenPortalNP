@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.339.1';
+const CP_VERSION = '1.340.0';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-425', 'version' => '1.340.0', 'date' => '2026-12-18', 'title' => 'Transport and drivers: addresses on Quick transport and an address book - warehouses, vessels, customers and suppliers offered with their address, further places saved by the planners', 'db' => 'install/migrate_cp_r97_425_drv_places.sql', 'check' => 'r9db'],
         ['ref' => 'GAS-CP-R97-424', 'version' => '1.339.1', 'date' => '2026-12-18', 'title' => 'Service app, reports: the vessel of a project of the person is always offered and the project brings its vessel; System health lists active projects whose vessel cannot be chosen', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-423', 'version' => '1.339.0', 'date' => '2026-12-16', 'title' => 'Corrections after the health report of 16/12/2026: the dashboard KPI list is renewed by the clock job for every scope and its spare copy lives 7 days; dashboard sparklines in 3 statements instead of 16; a light supplier list for the drop-downs of eight pages; the slow-pages log names the statements repeated most; Users page reads devices and deletable accounts once per page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-422', 'version' => '1.338.0', 'date' => '2026-12-16', 'title' => 'Received per project: received material the project does not need is taken off the list by the warehouse, by line and quantity, and stays as stock', 'db' => 'install/migrate_cp_r97_422_po_line_released.sql', 'check' => 'r9da'],
@@ -946,6 +947,7 @@ function cp_migration_state(): array {
         'r9d8' => $has("SHOW COLUMNS FROM user_menu LIKE 'favs'"),   // R97-416
         'r9d9' => $has("SHOW TABLES LIKE 'si_pf_invoices'"),   // R97-418
         'r9da' => $has("SHOW COLUMNS FROM po_lines LIKE 'qty_released'"),   // R97-422
+        'r9db' => $has("SHOW TABLES LIKE 'drv_places'"),   // R97-425
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
