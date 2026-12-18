@@ -384,6 +384,44 @@ function drv_mark(int $id, string $what, array $p): array {
     return $j2;
 }
 /** The jobs of the signed-in person: open ones up to 14 days ahead (late ones included) and what he delivered today. */
+/* ---- R97-438: a transport the driver registers himself from the app — it goes straight on his own run; he may cancel or delete it while nothing is collected.
+ * Who: the regular drivers (Transport & drivers › Regular drivers). The office is told by the bell when one is added, cancelled or deleted. */
+const DRV_SELF_PER_DAY = 20; const DRV_SELF_DAYS_AHEAD = 14;
+function drv_self_can(): bool { $u = current_user(); return (bool)$u && is_staff() && drv_has() && in_array((int)$u['id'], drv_regular(), true); }
+function drv_self_is(array $j): bool { $u = current_user(); return (bool)$u && (int)($j['created_by'] ?? 0) === (int)$u['id'] && (int)($j['driver_id'] ?? 0) === (int)$u['id'] && (string)($j['src'] ?? '') === 'other' && empty($j['po_id']) && empty($j['dn_id']) && empty($j['ps_id']) && empty($j['chain_id']); }
+/** May he still take it back: his own, and nothing collected yet. */
+function drv_self_open(array $j): bool { return drv_self_is($j) && (string)$j['status'] === 'planned'; }
+function drv_self_today(): int { $u = current_user(); return (int) scalar("SELECT COUNT(*) FROM drv_jobs WHERE created_by = ? AND driver_id = ? AND src = 'other' AND po_id IS NULL AND dn_id IS NULL AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)", [(int)$u['id'], (int)$u['id']]); }
+/** Names offered while he types: saved places, warehouses and vessels — not the customers and suppliers. */
+function drv_self_places(): array {
+    $o = []; $seen = []; $add = function (string $n, string $a) use (&$o, &$seen) { $n = trim($n); $k = mb_strtolower($n); if ($n === '' || isset($seen[$k]) || count($o) >= 400) return; $seen[$k] = 1; $o[] = ['name' => $n, 'addr' => trim($a)]; };
+    try { if (drv_places_has()) foreach (all('SELECT name, address FROM drv_places WHERE is_active = 1 ORDER BY name LIMIT 300') as $r) $add((string)$r['name'], (string)$r['address']); } catch (Throwable $e) {}
+    try { foreach ((function_exists('stk_warehouses') ? stk_warehouses() : []) as $w) $add(trim((string)$w['code'] . ' ' . (string)$w['name']), (string)($w['location'] ?? '')); } catch (Throwable $e) {}
+    try { if (drv_x_has()) foreach (drv_vessels() as $v) $add((string)$v['name'], (string)($v['yard'] ?? '')); } catch (Throwable $e) {}
+    return $o;
+}
+function drv_self_tell(array $j, string $key): void {
+    try { $u = current_user(); $to = array_values(array_diff(array_unique(array_merge(drv_wh_ids(), function_exists('prq_proc_ids') ? prq_proc_ids() : [])), [(int)$u['id']]));
+        if ($to && function_exists('nf_push')) nf_push($to, 'drv', 'drv:self:' . (int)$j['id'] . ':' . $key, t('drv.self_nf_' . $key, ['n' => (string)$u['full_name'], 'no' => (string)$j['job_no']]), trim((string)$j['from_name'] . ' → ' . (string)$j['to_name'] . ' · ' . fmt_date((string)$j['plan_date'])), url('drivers', $key === 'deleted' ? [] : ['id' => (int)$j['id']]), (int)$u['id'], (string)$u['full_name']); } catch (Throwable $e) {}
+}
+/** A new transport of the driver himself: pick-up and drop-off (name, address), day, start time, note. Returns the id. */
+function drv_self_new(array $in): int {
+    require_staff(); if (!drv_self_can()) throw new RuntimeException(t('drv.self_noaccess')); if (drv_self_today() >= DRV_SELF_PER_DAY) throw new RuntimeException(t('drv.gp_e_day', ['n' => DRV_SELF_PER_DAY]));
+    $s = fn(string $k) => is_string($in[$k] ?? null) ? (string)$in[$k] : ''; $u = current_user();
+    $day = drv_date($s('date')) ?: drv_today(); if ($day > date('Y-m-d', strtotime('+' . DRV_SELF_DAYS_AHEAD . ' days'))) throw new RuntimeException(t('drv.self_e_far', ['n' => DRV_SELF_DAYS_AHEAD]));
+    $now = function_exists('tz_local') ? tz_local(date('Y-m-d H:i:s')) : null; $time = drv_time($s('time')) ?: ($now ? $now->format('H:i') : date('H:i')) . ':00';   // no time given: now, on the clock of the portal $note = drv_clean($s('note'), 600);
+    $_POST = ['q_from' => $s('from'), 'q_to' => $s('to'), 'q_from_addr' => $s('from_addr'), 'q_to_addr' => $s('to_addr'), 'driver_id' => (int)$u['id'], 'plan_date' => $day, 'q_start' => substr($time, 0, 5)];
+    return stk_tx(function () use ($note) { $id = drv_quick_from_post(); if ($note !== '') q('UPDATE drv_jobs SET note = ? WHERE id = ?', [$note, $id]); drv_log($id, 'self', t('drv.self_log_new')); $j = drv_load($id); drv_self_tell($j, 'new'); return $id; });
+}
+/** cancel: stays in the history as cancelled, with the reason · delete: removed, the office is told. Only his own, only while nothing is collected. */
+function drv_self_end(int $id, string $what, string $note = ''): void {
+    require_staff(); $j = drv_load($id); if (!$j || !drv_self_is($j)) throw new RuntimeException(t('err.notfound'));
+    if ((string)$j['status'] !== 'planned') throw new RuntimeException(t($j['status'] === 'collected' ? 'drv.self_e_collected' : 'drv.e_closed'));
+    $note = drv_clean($note, 300);
+    if ($what === 'cancel') { $why = t('drv.self_cancelled_by') . ($note !== '' ? ' — ' . $note : ''); if (!q("UPDATE drv_jobs SET status = 'cancelled', fail_note = ?, updated_at = NOW() WHERE id = ? AND status = 'planned'", [mb_substr($why, 0, 300), $id])->rowCount()) throw new RuntimeException(t('drv.e_closed')); drv_log($id, 'cancel', $why); drv_self_tell($j, 'cancelled'); }
+    elseif ($what === 'delete') { stk_tx(function () use ($id) { if (!q("DELETE FROM drv_jobs WHERE id = ? AND status = 'planned'", [$id])->rowCount()) throw new RuntimeException(t('drv.e_closed')); q('DELETE FROM drv_log WHERE job_id = ?', [$id]); return 1; }); drv_self_tell($j, 'deleted'); }
+    else throw new RuntimeException(t('err.notfound'));
+}
 function drv_mine(): array {
     $u = current_user(); if (!$u || !is_staff() || !drv_has()) return [];
     $rows = all(DRV_SELECT . " WHERE j.driver_id = ? AND ((j.status IN ('planned','collected') AND j.plan_date <= DATE_ADD(?, INTERVAL 14 DAY)) OR (j.status = 'delivered' AND DATE(j.delivered_at) >= DATE_SUB(?, INTERVAL 1 DAY))) ORDER BY (j.status = 'delivered'), j.plan_date, j.seq, j.id LIMIT 120", [(int)$u['id'], drv_today(), drv_today()]);

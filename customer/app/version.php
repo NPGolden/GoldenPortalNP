@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.342.6';
+const CP_VERSION = '1.342.7';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-438', 'version' => '1.342.7', 'date' => '2026-12-18', 'title' => 'Employee app, My transport: a regular driver registers a transport himself, it goes straight on his run; he may cancel or delete it while nothing is collected', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-437', 'version' => '1.342.6', 'date' => '2026-12-18', 'title' => 'Corrections after the health report of 18/12/2026: In / Out, tabs Overtime and Exceptions read the punches, booked hours, overtime decisions, project codes and agreements once for the list instead of per line; the two lines of refused sign-ins of the health report count the same outcomes and addresses', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-436', 'version' => '1.342.5', 'date' => '2026-12-18', 'title' => 'HR leave tables: the heading row with the leave types and the column of names stay in view while the list scrolls', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-435', 'version' => '1.342.4', 'date' => '2026-12-18', 'title' => 'Leave that needs a document: the Employee, Service and PM apps no longer refuse the request without the document; it is handed in later from the request, also in the PM app', 'db' => null, 'check' => null],

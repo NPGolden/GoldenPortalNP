@@ -20,18 +20,33 @@ final class PortalDrv {
                 'from_time' => $j['win_from'] ? substr((string)$j['win_from'], 0, 5) : null, 'to_time' => $j['win_to'] ? substr((string)$j['win_to'], 0, 5) : null, 'vehicle' => (string)$j['vehicle'], 'late' => in_array($j['status'], DRV_OPEN, true) && (string)$j['plan_date'] < drv_today(),
                 'from' => $side('from'), 'to' => $side('to') + ['kind' => self::tr('drv.to_' . $j['to_kind'])], 'note' => $note, 'ref' => (string)($j['po_no'] ?: ($j['dn_no'] ?: (string)($j['ref_no'] ?? ''))), 'lines' => drv_lines($j),
                 'pay' => (string)($j['pay_mode'] ?? 'none'), 'pay_amount' => isset($j['pay_amount']) && $j['pay_amount'] !== null ? (float)$j['pay_amount'] : null, 'pay_label' => $pay, 'supplier_ref' => (string)($j['ref_no'] ?? ''), 'chain' => !empty($j['chain_id']) ? (int)$j['chain_id'] : null,
-                'collected_at' => self::at($j['collected_at'] ?? null), 'delivered_at' => self::at($j['delivered_at'] ?? null)];
+                'collected_at' => self::at($j['collected_at'] ?? null), 'delivered_at' => self::at($j['delivered_at'] ?? null),
+                'own' => function_exists('drv_self_open') && drv_self_open($j)];   // R97-438: registered by the driver himself and not yet collected — he may cancel or delete it
     }
     public static function mine(): array {
         if (!function_exists('drv_has') || !drv_has()) return ['enabled' => false, 'jobs' => [], 'route' => '', 'track' => false, 'every' => 0, 'open' => 0];
         $u = current_user(); $rows = drv_mine(); $today = array_values(array_filter($rows, fn($j) => in_array($j['status'], DRV_OPEN, true) && (string)$j['plan_date'] <= drv_today()));
-        return ['enabled' => true, 'jobs' => array_map([self::class, 'job'], $rows), 'route' => drv_route_url($today), 'track' => drv_tracked((int)$u['id']), 'every' => 120, 'open' => count(array_filter($rows, fn($j) => in_array($j['status'], DRV_OPEN, true))), 'notice' => self::tr('drv.app_track')];
+        return ['enabled' => true, 'jobs' => array_map([self::class, 'job'], $rows), 'route' => drv_route_url($today), 'track' => drv_tracked((int)$u['id']), 'every' => 120, 'open' => count(array_filter($rows, fn($j) => in_array($j['status'], DRV_OPEN, true))), 'notice' => self::tr('drv.app_track'),
+            'can_new' => $can = function_exists('drv_self_can') && drv_self_can(), 'places' => $can ? drv_self_places() : [], 'today' => drv_today()];   // R97-438
     }
     /** collected | delivered | failed — only on a transport given to the caller. */
     public static function mark(int $id, string $what, array $b): array {
         if (!function_exists('drv_has') || !drv_has()) throw new ApiException(404, 'Not found'); $j = drv_load($id);
         if (!$j || !drv_is_mine($j)) throw new ApiException(404, 'Not found');   // somebody else's transport is not told apart from a missing one
         self::guard(fn() => drv_mark($id, $what, ['lat' => $b['lat'] ?? null, 'lng' => $b['lng'] ?? null, 'acc' => $b['acc'] ?? null, 'received_by' => (string)($b['received_by'] ?? ''), 'note' => (string)($b['note'] ?? '')]));
+        return self::mine();
+    }
+    /** R97-438: a transport the driver registers himself; it goes straight on his run. */
+    public static function add(array $b): array {
+        if (!function_exists('drv_self_new') || !drv_has()) throw new ApiException(404, 'Not found');
+        self::guard(fn() => drv_self_new(['from' => $b['from'] ?? '', 'from_addr' => $b['from_addr'] ?? '', 'to' => $b['to'] ?? '', 'to_addr' => $b['to_addr'] ?? '', 'date' => $b['date'] ?? '', 'time' => $b['time'] ?? '', 'note' => $b['note'] ?? '']));
+        return self::mine();
+    }
+    /** cancel | delete — only a transport he registered himself, while nothing is collected. */
+    public static function end(int $id, string $what, array $b): array {
+        if (!function_exists('drv_self_end') || !drv_has()) throw new ApiException(404, 'Not found'); $j = drv_load($id);
+        if (!$j || !drv_self_is($j)) throw new ApiException(404, 'Not found');
+        self::guard(fn() => drv_self_end($id, $what, is_string($b['note'] ?? null) ? (string)$b['note'] : ''));
         return self::mine();
     }
     public static function pos(array $b): array { return ['saved' => function_exists('drv_pos_save') && drv_pos_save($b['lat'] ?? null, $b['lng'] ?? null, $b['acc'] ?? null), 'track' => function_exists('drv_tracked') && drv_tracked((int)(current_user()['id'] ?? 0))]; }
