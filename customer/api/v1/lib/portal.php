@@ -41,8 +41,8 @@ final class Portal {
         $out = []; $defs = stage_defs();
         foreach (tm_my_subs() as $s) {
             $pid = (int)$s['project_id'];
-            if (!isset($out[$pid])) { $p = one('SELECT p.*, v.name AS vessel, v.id AS vid, c.name AS customer FROM projects p LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN customers c ON c.id = p.customer_id WHERE p.id = ?', [$pid]);
-                $out[$pid] = ['id' => $pid, 'code' => (string)($p['project_code'] ?: $p['erp_code'] ?: 'P' . $pid), 'name' => (string)$p['name'], 'vessel_id' => (int)($p['vessel_id'] ?? 0) ?: null, 'vessel' => $p['vessel'] ?? '', 'customer' => $p['customer'] ?? '', 'branch' => function_exists('br_of') ? (br_of($pid)['code'] ?? 'GAS') : 'GAS', 'pm' => $p['project_manager'] ?? '', 'subprojects' => []]; }
+            if (!isset($out[$pid])) { $p = one('SELECT p.*, COALESCE(m.name, v.name) AS vessel, COALESCE(m.id, v.id) AS vid, COALESCE(m.yard, v.yard) AS vessel_yard, c.name AS customer FROM projects p LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN vessels m ON m.id = v.merged_into LEFT JOIN customers c ON c.id = p.customer_id WHERE p.id = ?', [$pid]); $p['vessel_id'] = $p['vid'] ?? null;   /* R97-424: a vessel that was merged is given as the vessel it was merged into */
+                $out[$pid] = ['id' => $pid, 'code' => (string)($p['project_code'] ?: $p['erp_code'] ?: 'P' . $pid), 'name' => (string)$p['name'], 'vessel_id' => (int)($p['vessel_id'] ?? 0) ?: null, 'vessel' => $p['vessel'] ?? '', 'vessel_yard' => (string)($p['vessel_yard'] ?? ''), 'customer' => $p['customer'] ?? '', 'branch' => function_exists('br_of') ? (br_of($pid)['code'] ?? 'GAS') : 'GAS', 'pm' => $p['project_manager'] ?? '', 'subprojects' => []]; }
             $row = one('SELECT * FROM subprojects WHERE id = ?', [(int)$s['id']]); $stage = 'commissioning';
             foreach ($defs as $k => $d) { $v = (int)($row[$d['col']] ?? 0); if ($v >= 0 && $v < 100) { $stage = $k; break; } }
             $out[$pid]['subprojects'][] = ['id' => (int)$s['id'], 'code' => (string)$s['code'], 'name' => (string)$s['name'], 'stage' => $stage];
@@ -52,6 +52,10 @@ final class Portal {
     public static function vessels(): array {
         [$bs, $ba] = function_exists('br_scope_sql') ? br_scope_sql('p') : ['1 = 1', []];
         $rows = all("SELECT DISTINCT v.id, v.name, v.yard, c.name AS customer, c.id AS customer_id FROM vessels v LEFT JOIN customers c ON c.id = v.customer_id LEFT JOIN projects p ON p.vessel_id = v.id WHERE v.is_active = 1 AND v.merged_into IS NULL AND ({$bs} OR p.id IS NULL) ORDER BY v.name", $ba);
+        /* R97-424: the vessel of every project the person works on is always offered — also when the vessel was set inactive or merged into another one. Before, the project was in the list of the app and its vessel was not, so a report could not be started. */
+        $have = array_flip(array_map(fn($v) => (int)$v['id'], $rows)); $pids = array_values(array_unique(array_map(fn($s) => (int)$s['project_id'], function_exists('tm_my_subs') ? tm_my_subs() : [])));
+        if ($pids) { $add = false; foreach (all('SELECT DISTINCT COALESCE(m.id, v.id) AS id, COALESCE(m.name, v.name) AS name, COALESCE(m.yard, v.yard) AS yard, c.name AS customer, c.id AS customer_id FROM projects p JOIN vessels v ON v.id = p.vessel_id LEFT JOIN vessels m ON m.id = v.merged_into LEFT JOIN customers c ON c.id = COALESCE(m.customer_id, v.customer_id) WHERE p.id IN (' . implode(',', array_fill(0, count($pids), '?')) . ')', $pids) as $v) { if (isset($have[(int)$v['id']])) continue; $have[(int)$v['id']] = 1; $rows[] = $v; $add = true; }
+            if ($add) usort($rows, fn($a, $b) => strcasecmp((string)$a['name'], (string)$b['name'])); }
         return array_map(fn($v) => ['id' => (int)$v['id'], 'name' => $v['name'], 'yard' => (string)$v['yard'], 'customer' => (string)$v['customer'], 'customer_id' => (int)$v['customer_id']], $rows);
     }
     public static function tickets(array $u): array {

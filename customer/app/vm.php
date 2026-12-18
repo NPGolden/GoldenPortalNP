@@ -450,3 +450,9 @@ function vm_imp_apply(string $token, array $pick): array {
     error_log('[vm_imp] ' . (int)$u['id'] . ' filled ' . $nf . ' fields on ' . $nv . ' vessels from ' . (string)($_SESSION['vm_imp'][$token] ?? ''));
     vm_imp_drop($token); return [$nv, $nf];
 }
+
+/** R97-424: active projects whose vessel cannot be chosen where a vessel is asked for (apps, reports): no vessel linked, vessel set inactive, or vessel merged into another one. Shown on System health so that the records are put right. */
+function vm_project_vessel_gaps(): array {
+    try { return all("SELECT p.id, p.project_code, p.name, p.project_manager, v.name AS vessel, m.name AS master, CASE WHEN p.vessel_id IS NULL OR v.id IS NULL THEN 'none' WHEN v.merged_into IS NOT NULL THEN 'merged' ELSE 'inactive' END AS why
+        FROM projects p LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN vessels m ON m.id = v.merged_into WHERE p.status = 'active' AND (p.vessel_id IS NULL OR v.id IS NULL OR v.is_active = 0 OR v.merged_into IS NOT NULL) ORDER BY p.project_code LIMIT 300"); } catch (Throwable $e) { return []; }
+}

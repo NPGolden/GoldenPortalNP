@@ -23,6 +23,14 @@ layout_head(t('ph.title'), 'admin_health');
   $ser = []; foreach ($T as $day => $d) { $r = $pg !== '' ? ($d['pages'][$pg] ?? null) : $d['all']; $ser[$day] = $r ?: ['n' => 0, 'p50' => 0, 'p95' => 0, 'max' => 0, 'q' => 0, 'db' => 0]; }
   $pagesAgg = []; foreach (array_slice($T, -7, null, true) as $d) foreach ($d['pages'] as $k => $r) { $b = &$pagesAgg[$k]; $b = $b ?? ['n' => 0, 'w50' => 0, 'p95' => 0, 'max' => 0, 'q' => 0]; $b['n'] += $r['n']; $b['w50'] += $r['p50'] * $r['n']; $b['p95'] = max($b['p95'], $r['p95']); $b['max'] = max($b['max'], $r['max']); $b['q'] = max($b['q'], $r['q']); unset($b); }
   uasort($pagesAgg, fn($a, $b) => $b['w50'] <=> $a['w50']); ?>
+<?php $pvGaps = function_exists('vm_project_vessel_gaps') ? vm_project_vessel_gaps() : []; if ($pvGaps): /* R97-424 */ ?>
+<div class="card" id="pv-gaps" style="border-left:4px solid var(--cp-gold,#C9A227);">
+  <h2>⛵ <?= tt('ph.pv_h') ?> <span class="count"><?= count($pvGaps) ?></span></h2><p class="hint"><?= tt('ph.pv_hint') ?></p>
+  <div class="table-scroll" style="max-height:360px;overflow:auto;"><table class="tbl tbl--compact"><thead><tr><th><?= tt('pr.one') ?></th><th><?= tt('ph.pv_why') ?></th><th><?= tt('ph.pv_vessel') ?></th><th><?= tt('ph.pv_pm') ?></th></tr></thead><tbody>
+    <?php foreach ($pvGaps as $g): ?><tr><td><a class="mono" href="<?= url('project', ['id' => (int)$g['id']]) ?>"><?= e((string)($g['project_code'] ?: '#' . $g['id'])) ?></a> <span class="hint"><?= e((string)$g['name']) ?></span></td><td><?= pill($g['why'] === 'none' ? 'bad' : 'gold', t('ph.pv_' . $g['why'])) ?></td><td><?= e((string)($g['vessel'] ?? '')) ?><?= $g['why'] === 'merged' ? ' → ' . e((string)($g['master'] ?? '')) : '' ?></td><td><?= e((string)($g['project_manager'] ?? '')) ?></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+</div>
+<?php endif; ?>
 <?php $arOld = function_exists('ar_old_reports') ? ar_old_reports() : []; if ($arOld): /* R97-100 */ ?>
 <div class="card" id="ar-old" style="border-left:4px solid var(--red, #b3261e);">
   <div class="card-head"><h2>⚠ <?= tt('ar.old_h') ?> <span class="count"><?= count($arOld) ?></span></h2>

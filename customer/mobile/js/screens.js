@@ -15,7 +15,7 @@ window.SCREENS = (() => {
   const ctx = {};
   async function load() {
     ctx.me = (await DB.get("meta", "me")) || {}; ctx.master = (await DB.get("meta", "master")) || { sections: [], engineers: [], stages: [], calendars: {}, isr_systems: [], isr_bank: {}, activities: ["site"] };
-    ctx.projects = await DB.all("projects"); ctx.vessels = await DB.all("vessels"); ctx.equipment = await DB.all("equipment"); ctx.tickets = await DB.all("tickets");
+    ctx.projects = await DB.all("projects"); ctx.vessels = await DB.all("vessels"); ctx.projects.forEach((p) => { if (p.vessel_id && p.vessel && !ctx.vessels.some((v) => v.id === p.vessel_id)) ctx.vessels.push({ id: p.vessel_id, name: p.vessel, yard: p.vessel_yard || "", customer: p.customer || "", customer_id: null }); }); ctx.vessels.sort((a, b) => String(a.name).localeCompare(String(b.name)));   /* R97-424: the vessel of a project of mine is always in the list */ ctx.equipment = await DB.all("equipment"); ctx.tickets = await DB.all("tickets");
   }
   const vesselName = (id) => (ctx.vessels.find((v) => v.id === +id) || {}).name || "";
   const project = (id) => ctx.projects.find((p) => p.id === +id);
