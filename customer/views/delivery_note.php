@@ -109,19 +109,20 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
 <div class="card" id="dnret" style="border-left:4px solid var(--cp-gold,#C9A227);">
   <div class="card-head"><h2>⤵ <?= tt('dn.ret_title') ?></h2><span class="hint"><?= tt($isX ? 'dn.ret_hint_x' : 'dn.ret_hint') ?></span></div>
   <?php if (!$retLeft_): ?><div class="empty"><?= tt('dn.ret_all_back') ?></div><?php else: ?>
-  <form method="post" action="<?= $self ?>" data-lock data-confirm="<?= tt('dn.ret_confirm') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="dn_return"><input type="hidden" name="id" value="<?= $id ?>">
-  <div class="table-scroll"><table class="tbl tbl--wrap" data-nosort><thead><tr><th>#</th><th><?= tt('prq.item') ?></th><th><?= tt('prq.desc') ?></th><th class="num"><?= tt('dn.ret_c_del') ?></th><th class="num"><?= tt('dn.ret_c_back') ?></th><th class="num" style="width:130px;"><?= tt('dn.ret_c_now') ?></th></tr></thead><tbody>
-  <?php foreach ($L as $l): $rd_ = (float)($retDone_[(int)$l['id']] ?? 0); $lf_ = round((float)$l['qty'] - $rd_, 3); $sns_ = $l['move_id'] ? ($retSn_[(int)$l['move_id']] ?? []) : []; ?><tr><td><?= (int)$l['seq'] ?></td><td class="mono"><?= $l['item_id'] ? e((string)$l['item_code']) : '<span class="hint">' . tt('prq.free_text') . '</span>' ?></td><td><?= e($l['description']) ?>
+  <form method="post" action="<?= $self ?>" id="dnret-f" autocomplete="off" data-lock data-confirm="<?= tt('dn.ret_confirm') ?>"><?= csrf_field() ?><input type="hidden" name="action" value="dn_return"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="rpick_on" value="1">
+  <div class="table-scroll"><table class="tbl tbl--wrap" data-nosort><thead><tr><th style="width:34px;" title="<?= tt('dn.ret_c_pick') ?>">✓</th><th>#</th><th><?= tt('prq.item') ?></th><th><?= tt('prq.desc') ?></th><th class="num"><?= tt('dn.ret_c_del') ?></th><th class="num"><?= tt('dn.ret_c_back') ?></th><th class="num" style="width:130px;"><?= tt('dn.ret_c_now') ?></th></tr></thead><tbody>
+  <?php foreach ($L as $l): $rd_ = (float)($retDone_[(int)$l['id']] ?? 0); $lf_ = round((float)$l['qty'] - $rd_, 3); $sns_ = $l['move_id'] ? ($retSn_[(int)$l['move_id']] ?? []) : []; ?><tr><td><?php if ($lf_ > 0.0005): ?><input type="checkbox" class="ret-pick" name="rpick[<?= (int)$l['id'] ?>]" value="1" autocomplete="off" aria-label="<?= tt('dn.ret_c_pick') ?> <?= (int)$l['seq'] ?>" style="width:17px;height:17px;"><?php endif; ?></td><td><?= (int)$l['seq'] ?></td><td class="mono"><?= $l['item_id'] ? e((string)$l['item_code']) : '<span class="hint">' . tt('prq.free_text') . '</span>' ?></td><td><?= e($l['description']) ?>
       <?php if ($sns_ && $lf_ > 0.0005): ?><details style="margin-top:4px;"><summary style="cursor:pointer;color:#9A6B00;">🔢 <?= tt('dn.ret_sn') ?></summary><div style="max-height:140px;overflow:auto;border:1px solid #E3E7EE;border-radius:6px;padding:4px 8px;"><?php foreach ($sns_ as $sx_): ?><label class="chk" style="display:block;"><input type="checkbox" name="retsn[<?= (int)$l['id'] ?>][]" value="<?= e($sx_) ?>"> <span class="mono"><?= e($sx_) ?></span></label><?php endforeach; ?></div></details><?php endif; ?></td>
     <td class="num"><?= e(stk_qty((float)$l['qty'])) ?> <?= e($l['unit']) ?></td><td class="num"><?= $rd_ > 0 ? '<b>' . e(stk_qty($rd_)) . '</b>' : '<span class="hint">—</span>' ?></td>
-    <td class="num"><?php if ($lf_ > 0.0005): ?><input type="number" name="ret[<?= (int)$l['id'] ?>]" min="0" max="<?= e((string)$lf_) ?>" step="any" inputmode="decimal" placeholder="0" style="width:110px;text-align:right;"><?php else: ?><span class="hint">✓</span><?php endif; ?></td></tr><?php endforeach; ?>
+    <td class="num"><?php if ($lf_ > 0.0005): ?><input type="number" class="ret-qty" name="ret[<?= (int)$l['id'] ?>]" min="0" max="<?= e((string)$lf_) ?>" step="any" inputmode="decimal" autocomplete="off" placeholder="<?= e(stk_qty($lf_)) ?>" style="width:110px;text-align:right;"><?php else: ?><span class="hint">✓</span><?php endif; ?></td></tr><?php endforeach; ?>
   </tbody></table></div>
   <div class="grid grid-3" style="margin-top:10px;">
     <div class="field"><label><?= tt('dn.ret_wh') ?> *</label><select name="to_warehouse_id" required data-nosearch><option value="">—</option><?php foreach (stk_warehouses() as $w_): if ($isX && (int)$w_['id'] === (int)$d['to_warehouse_id']) continue; ?><option value="<?= (int)$w_['id'] ?>"><?= e($w_['code'] . ' — ' . $w_['name']) ?></option><?php endforeach; ?></select></div>
     <div class="field"><label><?= tt('th.date') ?></label><input type="date" name="issued_at" value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>"></div>
-    <div class="field"><label><?= tt('dn.ret_from') ?></label><input name="attention" maxlength="120" placeholder="<?= tt('dn.ret_from_ph') ?>"></div>
+    <div class="field"><label><?= tt('dn.ret_from') ?></label><input name="attention" maxlength="120" autocomplete="off" placeholder="<?= tt('dn.ret_from_ph') ?>"></div>
   </div>
-  <div class="field"><label><?= tt('prq.note') ?></label><input name="note" maxlength="500" placeholder="<?= tt('dn.ret_note_ph') ?>"></div>
+  <div class="field"><label><?= tt('prq.note') ?></label><input name="note" maxlength="500" autocomplete="off" placeholder="<?= tt('dn.ret_note_ph') ?>"></div>
+  <p class="hint" id="dnret-sum" data-t="<?= tt('dn.ret_sum') ?>" data-none="<?= tt('dn.ret_sum_none') ?>" style="margin:8px 0 0;font-weight:600;"></p>
   <?php if ($retHasPr_): ?><label class="chk"><input type="checkbox" name="rereserve" value="1"> <?= tt('dn.ret_rereserve') ?></label><?php endif; ?>
   <?php if ($d['kind'] === 'test'): /* R97-305: after testing — stay in stock, or on to a project or to production with a new note */ $nxP_ = all("SELECT id, project_code, name FROM projects WHERE status IN ('active','quoted','onhold','planned') OR id = ? ORDER BY project_code DESC LIMIT 400", [(int)$d['project_id']]); $nxS_ = all("SELECT sp.id, sp.project_id, sp.code, sp.name FROM subprojects sp WHERE sp.status IN ('active','quoted','onhold') OR sp.id = ? ORDER BY sp.sort_order, sp.code LIMIT 1500", [(int)$d['subproject_id']]); ?>
   <div class="grid grid-3" style="margin-top:6px;">
@@ -131,7 +132,12 @@ layout_head($d['dn_no'] . ' · ' . t('dn.title'), 'inventory');
   </div><p class="hint"><?= tt('dn.next_hint') ?></p>
   <?php endif; ?>
   <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold" type="submit">⤵ <?= tt('dn.ret_btn') ?></button></div>
-  </form><?php endif; ?>
+  </form>
+  <script nonce="<?= csp_nonce() ?>">(function(){ var f=document.getElementById('dnret-f'); if(!f) return; var sum=document.getElementById('dnret-sum');   /* R97-427: only the ticked lines can take a quantity, so nothing (the browser filling the form, the mouse wheel) can put a quantity on another line */
+    function row(c){ var tr=c.closest('tr'), q=tr.querySelector('.ret-qty'), on=c.checked; tr.querySelectorAll('.ret-qty, input[name^="retsn["]').forEach(function(i){ i.disabled=!on; if(!on){ if(i.type==='checkbox') i.checked=false; else i.value=''; } }); tr.style.background=on?'rgba(201,162,39,.10)':''; return q; }
+    function total(){ if(!sum) return; var n=0; f.querySelectorAll('.ret-pick:checked').forEach(function(c){ var q=c.closest('tr').querySelector('.ret-qty'); if(q&&parseFloat(q.value)>0) n++; }); sum.textContent=n?sum.dataset.t.replace('{n}',n):sum.dataset.none; }
+    f.querySelectorAll('.ret-pick').forEach(function(c){ row(c); c.addEventListener('change',function(){ var q=row(c); if(c.checked&&q){ try{ q.focus(); }catch(e){} } total(); }); });
+    f.addEventListener('input',total); f.addEventListener('wheel',function(e){ var t=e.target; if(t&&t.type==='number'&&document.activeElement===t) t.blur(); },{passive:true}); total(); })();</script><?php endif; ?>
 </div>
 <?php endif; ?>
 <?php if ($ev): /* R97-279: the log of the note */ $evTone = ['ship_edit' => 'gold', 'shipped' => 'green', 'ship_ready' => 'gold', 'transport' => 'navy', 'issued' => 'mute', 'sent' => 'gold', 'accepted' => 'green', 'paper' => 'green', 'received' => 'green', 'disputed' => 'bad', 'cancelled' => 'mute']; ?>

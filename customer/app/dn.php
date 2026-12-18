@@ -297,6 +297,7 @@ function dn_test_ask_back(int $id, string $note): void {
 }
 function dn_return_from_post(): int {
     $id = (int)($_POST['id'] ?? 0); $pick = []; foreach ((array)($_POST['ret'] ?? []) as $k => $v) $pick[(int)$k] = (string)$v; $sn = []; foreach ((array)($_POST['retsn'] ?? []) as $k => $v) $sn[(int)$k] = array_slice((array)$v, 0, 500);
+    if (!empty($_POST['rpick_on'])) { $on = []; foreach ((array)($_POST['rpick'] ?? []) as $k => $v) if ($v) $on[(int)$k] = true; $pick = array_intersect_key($pick, $on); $sn = array_intersect_key($sn, $on); if (!$on) throw new RuntimeException(t('dn.ret_need_pick')); }   /* R97-427: only the lines the person ticked are returned, whatever else the form carries */
     return dn_return($id, (int)($_POST['to_warehouse_id'] ?? 0), $pick, $sn, ['issued_at' => (string)($_POST['issued_at'] ?? ''), 'attention' => (string)($_POST['attention'] ?? ''), 'carrier' => (string)($_POST['carrier'] ?? ''), 'note' => (string)($_POST['note'] ?? ''), 'rereserve' => !empty($_POST['rereserve']), 'next' => (string)($_POST['next'] ?? ''), 'next_project_id' => (int)($_POST['next_project_id'] ?? 0), 'next_subproject_id' => (int)($_POST['next_subproject_id'] ?? 0)]);
 }
 function dn_of_receipt(int $receiptId): array { return dn_has() ? all(dn_select() . ' WHERE d.receipt_id = ? ORDER BY d.id', [$receiptId]) : []; }

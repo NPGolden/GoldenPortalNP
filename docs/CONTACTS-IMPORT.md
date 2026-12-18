@@ -6892,3 +6892,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented order) - through the dispatcher.** Receipt of 4 of 10 by the warehouse: order partly received; notice Partly received to the maker of the order, the project manager and Procurement. Receipt of the rest by a person of Procurement: order received; notice Received in full to the maker and the project manager, not to the person who booked it.
 
 **Not tested.** The push on a phone; an order without project.
+
+## §705 Delivery note: quantities appearing on other lines of the return form (GAS-CP-R97-427, v1.340.2)
+
+**Reported by the warehouse.** On the return of parts of a delivery note, with the lines to return marked, typing the reason in Note selects further items and puts quantities on them by itself.
+
+**What was found.** The return form (`views/delivery_note.php`, card `dnret`) had no script at all and `assets/portal.js` holds nothing that writes into number fields or restores earlier entries, so the portal does not fill the form. The fields were ordinary inputs without `autocomplete`, every line was open, and the server (`dn_return_from_post()`) returned every line that carried a quantity. A browser that fills forms with earlier entries, or a wheel turned over a focused number field, could therefore put a quantity on a line and it would be returned. The exact cause on the computer of the warehouse was not seen.
+
+**Code.** `views/delivery_note.php`: tick per line (`rpick[<line>]`), marker `rpick_on`, `autocomplete="off"` on the form and its fields, quantity and serial numbers locked until the line is ticked and emptied when unticked, the count of lines to return under the note, wheel on a focused quantity leaves the field. `app/dn.php` `dn_return_from_post()`: with the marker, only ticked lines are passed on; none ticked is refused. Hint texts changed in English, Greek and Italian; four new texts in six languages. No database change.
+
+**Tests (bench) - through the dispatcher.** Quantities without any tick: refused. One line ticked and a stray quantity on another: only the ticked line returned. Ticked without quantity: refused with the existing message. A request without the marker (older form): as before. Browser: lines locked at the start; tick and quantity counted; a quantity forced into a locked line is not sent with the form; the wheel does not change the quantity; untick empties the line; no script errors. The form was looked at in a picture.
+
+**Not checked.** The browser of the warehouse; if quantities still appear on a ticked line, the filling of forms of that browser has to be switched off for the portal.

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.340.1** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.340.2** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.340.2 | GAS-CP-R97-427 | 2026-12-18 | Delivery note, return of parts: only the lines that are ticked take a quantity and are returned | — |
 | 1.340.1 | GAS-CP-R97-426 | 2026-12-18 | Purchase orders: Procurement and the project manager are told when an order is received at the warehouse, in full or in part | — |
 | 1.340.0 | GAS-CP-R97-425 | 2026-12-18 | Transport and drivers: addresses on Quick transport and an address book - warehouses, vessels, customers and suppliers offered with their address, further places saved by the planners | `install/migrate_cp_r97_425_drv_places.sql` |
 | 1.339.1 | GAS-CP-R97-424 | 2026-12-18 | Service app, reports: the vessel of a project of the person is always offered and the project brings its vessel; System health lists active projects whose vessel cannot be chosen | — |
