@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Purchase orders (v1.340.1): you are now told on the bell and on the phone each time an order of your project is received at the warehouse, in full or in part, also when it came by courier.',
       'Transport (v1.340.0): a quick transport now carries the pick-up and drop-off address, chosen from the address book (warehouses, vessels, customers, suppliers and saved places) or typed.',
       'Projects and vessels (v1.339.1): link every active project to its vessel; the engineers need the vessel to start a report in the Service app. The administrator sees on System health the active projects without a usable vessel.',
       'Faster pages (v1.339.0): the dashboard list KPIs needing attention is prepared in the background every 30 minutes during the day, for all projects and for each branch; the trend lines of the dashboard and the supplier drop-downs of purchase orders, requisitions and bills of materials open with fewer readings. What you see is unchanged. If the KPI list of the dashboard ever differs from the KPIs page for more than half an hour, tell IT.',

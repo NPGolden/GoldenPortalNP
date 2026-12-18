@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Purchase orders (v1.340.1): Procurement and project managers are told when an order is received; nothing changes for HR.',
       'Transport (v1.340.0): addresses and an address book on Quick transport; nothing changes for HR.',
       'Service app (v1.339.1): the vessel of a project is always offered in the reports; nothing changes for HR.',
       'Received per project (v1.338.0): the warehouse can keep unneeded received material as stock; nothing changes for HR.',

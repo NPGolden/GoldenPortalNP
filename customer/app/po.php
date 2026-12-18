@@ -721,7 +721,12 @@ function po_receive_from_post_x(): int {
     po_expected_update($oid); po_delivered_sync($oid); po_progress_apply($o['subproject_id'] ? (int)$o['subproject_id'] : null);
     // notify the requesters whose lines arrived
     $reqs = array_values(array_unique(array_map('intval', array_column(all('SELECT DISTINCT r.requester_id FROM po_lines l JOIN pr_lines pl ON pl.id = l.pr_line_id JOIN pr_requests r ON r.id = pl.request_id WHERE l.order_id = ?', [$oid]), 'requester_id'))));
-    if ($reqs && function_exists('nf_push')) { try { nf_push($reqs, 'work:po_received', 'po:' . $oid . ':gr:' . $rid, t('po.nf_received', ['no' => $o['po_no']]), $o['supplier'] . ($o['sub_code'] ? ' · ' . $o['sub_code'] : ''), url('purchase_order', ['id' => $oid]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {} }
+    /* R97-426: Procurement and the project manager are told too — whoever brought the goods (driver or courier) — and the notice says whether the order is now received in full or in part */
+    $to = $reqs; try { if (function_exists('prq_proc_ids')) $to = array_merge($to, prq_proc_ids()); $to[] = (int)($o['created_by'] ?? 0);
+        if (!empty($o['project_id'])) $to[] = (int) scalar('SELECT pm_user_id FROM projects WHERE id = ?', [(int)$o['project_id']]); } catch (Throwable $e) {}
+    $to = array_values(array_unique(array_filter(array_map('intval', $to))));
+    if ($to && function_exists('nf_push')) { try { $whC = (string) (scalar('SELECT code FROM inv_warehouses WHERE id = ?', [(int)$wh]) ?: '');
+        nf_push($to, 'work:po_received', 'po:' . $oid . ':gr:' . $rid, t($open ? 'po.nf_received_part' : 'po.nf_received_full', ['no' => $o['po_no']]), implode(' · ', array_filter([(string)$o['supplier'], (string)($o['project_code'] ?? ''), (string)($o['sub_code'] ?? ''), $no, count($todo) . ' ' . t('prq.lines'), $whC, $ncr ? $ncr . ' NCR' : ''], 'strlen')), url('purchase_order', ['id' => $oid]), (int)$u['id'], $u['full_name']); } catch (Throwable $e) {} }
     cache_bump_later('inv'); cache_bump_later('eng'); return $rid;
 }
 /** NCR follow-up: closed with the outcome (returned / replaced — replacement received as a new receipt — / credited). */

@@ -6880,3 +6880,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented places) - through the dispatcher.** Address book: add, no address refused, same name replaces the address, account that is not a planner refused, remove and remove again. Quick transport: warehouse to saved place takes the address of the book; company to vessel takes the address of the company and the typed address of the berth; two new places with addresses are saved when the box is ticked and not when it is not; without addresses it works as before. Browser: a place of the book and a company fill the address, an unknown place clears a filled address, a typed address is kept; no script errors. Pages in English, Greek and Italian without warnings; the form and the card were looked at in pictures.
 
 **Not tested.** With the live customers and suppliers (the size of the list), and the address on the phone of a driver.
+
+## §704 Purchase orders: notice when an order is received at the warehouse (GAS-CP-R97-426, v1.340.1)
+
+**Asked.** Apart from the orders our drivers collect, orders arrive straight at the warehouse by courier. Purchasing and the project managers want a notice when a purchase order is received at the warehouse, in full (Received) or in part (Partly received).
+
+**Before.** `po_receive_from_post_x()` told only the people who had asked for the material with a requisition, with the title Goods received.
+
+**Code.** `app/po.php`: after the receipt is booked the notice goes to the requesters, to `prq_proc_ids()` (Procurement), to the person who made the order and to the project manager of the project (`projects.pm_user_id`); the title is `po.nf_received_full` or `po.nf_received_part` by the state of the order after the receipt; the text gives supplier, project, sub-project, receipt number, lines, warehouse and NCR count. Kind and link are unchanged (`work:po_received`, the purchase order), so the rules of `nf_push()` hold: not to the person who acted, not to a person who may not open the page. Two texts in six languages. No database change.
+
+**Tests (bench, invented order) - through the dispatcher.** Receipt of 4 of 10 by the warehouse: order partly received; notice Partly received to the maker of the order, the project manager and Procurement. Receipt of the rest by a person of Procurement: order received; notice Received in full to the maker and the project manager, not to the person who booked it.
+
+**Not tested.** The push on a phone; an order without project.

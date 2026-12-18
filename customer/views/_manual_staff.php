@@ -6,6 +6,7 @@ return [
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
+      'Purchase orders (v1.340.1): when material you asked for with a requisition arrives at the warehouse, the notice now says whether the order was received in full or in part.',
       'Transport (v1.340.0): the planners can now give the pick-up and drop-off address on a quick transport, from an address book; if you are the driver, you see the addresses in My transport.',
       'Service app (v1.339.1): when you choose the project in a Field Service Report or an Inspection report, the vessel, the customer and the place are filled in, and the vessel of your projects is always in the list. If the app says the project has no vessel in the portal, ask the project manager to link it.',
       'Received per project (v1.338.0): received material that will not be used can be taken off the list by the warehouse and kept as stock, with a reason; no delivery note is made for it.',

@@ -13685,6 +13685,8 @@
 "{no} changed (R{r}) — payment request {req} waits for approval": "{no} შეიცვალა (R{r}) — გადახდის მოთხოვნა {req} დამტკიცებას ელის",
 "{no} discarded": "{no} გაუქმდა",
 "{no} done by {u} — {t}": "{no} შეასრულა {u} — {t}",
+"{no} partly received at the warehouse": "{no} ნაწილობრივ მიღებულია საწყობში",
+"{no} received in full at the warehouse": "{no} სრულად მიღებულია საწყობში",
 "{no} sent back to the warehouse": "{no} დაუბრუნდა საწყობს",
 "{no} sent to Procurement: {why}": "{no} გაიგზავნა შესყიდვებში: {why}",
 "{no} was deleted with {r} goods receipt(s), {i} invoice(s) and {p} payment(s). It is kept in the list of deleted documents.": "{no} წაიშალა {r} საქონლის მიღებით, {i} ინვოისითა და {p} გადახდით. ის ინახება წაშლილი დოკუმენტების სიაში.",
