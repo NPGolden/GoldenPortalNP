@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.341.2';
+const CP_VERSION = '1.342.0';
 const CP_BUILD   = '2026-12-18';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-431', 'version' => '1.342.0', 'date' => '2026-12-18', 'title' => 'Vessel documents: papers of the vessel uploaded on the page of the vessel - certificate of registry, class certificate and other certificates, with expiry date and visibility', 'db' => 'install/migrate_cp_r97_431_vessel_docs.sql', 'check' => 'r9dd'],
         ['ref' => 'GAS-CP-R97-430', 'version' => '1.341.2', 'date' => '2026-12-18', 'title' => 'Customer complaints: the supplier involved chosen from the supplier list - shown on the record, the lists and the supplier, complaints per supplier', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-429', 'version' => '1.341.1', 'date' => '2026-12-18', 'title' => 'Inventory item: a new lot added from the page of the item - number only, new stock, or out of an existing lot', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-428', 'version' => '1.341.0', 'date' => '2026-12-18', 'title' => 'Delivery notes: own form Delivery note to a supplier - return of goods, modification or repair; what goes for modification or repair comes back on the same note', 'db' => 'install/migrate_cp_r97_428_dn_supplier_purpose.sql', 'check' => 'r9dc'],
@@ -954,6 +955,7 @@ function cp_migration_state(): array {
         'r9da' => $has("SHOW COLUMNS FROM po_lines LIKE 'qty_released'"),   // R97-422
         'r9db' => $has("SHOW TABLES LIKE 'drv_places'"),   // R97-425
         'r9dc' => $has("SHOW COLUMNS FROM inv_delivery_notes LIKE 'sup_purpose'"),   // R97-428
+        'r9dd' => $has("SHOW TABLES LIKE 'vessel_docs'"),   // R97-431
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

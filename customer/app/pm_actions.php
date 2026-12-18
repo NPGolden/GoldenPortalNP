@@ -872,6 +872,7 @@ function pm_handle_action(string $action, string $page): bool {
         }
 
         /* -------------------------------------------- vessels (staff) */
+        case 'vdoc_add': case 'vdoc_del': /* R97-431 */ { vd_handle_action($action); exit; }
         case 'vessel_save': {
             require_staff();
             $id   = (int)($_POST['id'] ?? 0);

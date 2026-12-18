@@ -6940,3 +6940,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench) - through the handlers of the actions.** New complaint with a supplier: saved. Without supplier: saved. A company that is not a supplier: refused, in QHSE and in the CRM. Second complaint for the same supplier: saved. Supplier added to and removed from an existing record: saved, history says supplier. Value that is not a number: ignored. Praise from the CRM with a supplier: saved. Account without the QHSE right: refused. Register, filter by supplier and Without supplier, record, CRM tab, page of the supplier with and without records, page of the supplier for an account without the right, two other registers: no warnings. The register, the record, the CRM form and the card were looked at in pictures.
 
 **Not tested.** With the live register.
+
+## §709 Vessel documents: papers of the vessel uploaded on the page of the vessel (GAS-CP-R97-431, v1.342.0)
+
+**Asked by the CEO.** The tab Documents of a vessel only showed what other pages hold; let us enter documents such as the registry and the class certificate.
+
+**Before.** The tab collected the files of the projects, the ticket attachments and the delivery notes of the vessel. A vessel without projects had an empty tab and no way to add a file.
+
+**Code.** Migration `migrate_cp_r97_431_vessel_docs.sql`: table `vessel_docs` (key `r9dd`). `app/vd.php`: group `vessel-papers` first in `VD_GROUPS`; `vd_collect()` adds the papers (staff all, customer only External) with the expiry state; `VD_KINDS`, `VD_EXT`, `vd_docs_has()`, `vd_dir()` (storage/vessel_docs), `vd_can_edit()`, `vd_file_ok()` (first bytes against the ending), `vd_doc_add_from_post()`, `vd_doc_del_from_post()` (recycle bin), `vd_doc_send()`, `vd_handle_action()` with the actions `vdoc_add` and `vdoc_del`, routed in `app/pm_actions.php`. `views/vessel_view.php`: `?vdoc=` sends the file; form Add a paper of the vessel on the tab; expiry mark and bin button in the list. Thirty-one texts in six languages.
+
+**Tests (bench) - through the dispatcher, with real uploads on a local web server.** PDF with number, date of issue and External: added. PNG with expiry in 30 days: added, marked about to expire. Expired paper: marked expired. Program text named .pdf, file .php, no kind, no file, expiry before issue, unknown vessel: refused. Staff opens PDF and PNG: sent with their type, no type guessing, sandbox. Customer of the vessel: opens the External paper, does not get the Internal one, cannot upload or remove. Paper asked under another vessel: not found. Removal: recycle bin; restore from the bin: back with its file. Tab in English and Greek and as customer: no warnings; the form and the lists were looked at in pictures.
+
+**Not tested.** With live vessels and real certificates; Word and Excel files.

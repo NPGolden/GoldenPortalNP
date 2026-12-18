@@ -13,6 +13,7 @@ $h = vessel_history($id, $pid);
 if ($h && $pid && empty($h['only_project'])) { $pid = null; $h = vessel_history($id); }
 $allProjects = $h ? all('SELECT id, project_code, name FROM projects WHERE vessel_id = ? ORDER BY project_code, name', [$id]) : [];
 if (!$h) { http_response_code(404); layout_head(t('err.notfound'), 'vessels'); echo '<h1>' . tt('err.notfound') . '</h1>'; layout_foot(); return; }
+if (!empty($_GET['vdoc']) && function_exists('vd_doc_send')) { vd_doc_send($id, (int)$_GET['vdoc']); exit; }   // R97-431: a paper of the vessel
 $v = $h['vessel']; $s = $h['stats']; $staff = is_staff();
 $tab = (string)($_GET['tab'] ?? 'overview');
 if (!in_array($tab, ['overview', 'history', 'services', 'parts', 'people', 'tickets', 'equipment', 'invoicing', 'documents'], true)) $tab = 'overview';
@@ -261,22 +262,39 @@ layout_head($v['name'], 'vessels');
       <div class="field" style="margin:0;"><label><?= tt('vd.year') ?></label><select name="year" data-nosearch data-js-submit="1"><option value=""><?= tt('vd.all_years') ?></option><?php foreach ($vd['years'] as $y => $n): ?><option value="<?= $y ?>"<?= $vdF['year'] === (int)$y ? ' selected' : '' ?>><?= $y ?> (<?= $n ?>)</option><?php endforeach; ?></select></div>
       <div class="field" style="margin:0;"><label><?= tt('vd.search') ?></label><input name="q" value="<?= e($vdF['q']) ?>" placeholder="<?= tt('vd.search_ph') ?>" style="min-width:220px;"></div>
       <button class="btn btn--sm"><?= tt('btn.apply') ?></button></form></div>
+  <?php if ($staff && function_exists('vd_can_edit') && vd_can_edit() && vd_docs_has()): /* R97-431 */ ?>
+  <details id="vdoc-new" style="margin:0 0 12px;border:1px dashed #C9A227;border-radius:8px;padding:8px 12px;"<?= isset($_GET['add']) ? ' open' : '' ?>><summary style="cursor:pointer;font-weight:600;">+ <?= tt('vd.add') ?></summary><p class="hint" style="margin:6px 0;"><?= tt('vd.add_hint') ?></p>
+    <form method="post" action="<?= url('vessel', ['id' => $id, 'tab' => 'documents']) ?>" enctype="multipart/form-data" data-lock autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="vdoc_add"><input type="hidden" name="vessel_id" value="<?= $id ?>">
+      <div class="form-grid" style="display:grid;gap:10px 14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+        <div class="field"><label><?= tt('vd.kind') ?> *</label><select name="kind" required data-nosearch><option value="">—</option><?php foreach (VD_KINDS as $k_): ?><option value="<?= $k_ ?>"><?= tt('vd.k_' . $k_) ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label><?= tt('vd.f_title') ?></label><input name="title" maxlength="190" placeholder="<?= tt('vd.f_title_ph') ?>"></div>
+        <div class="field"><label><?= tt('vd.f_no') ?></label><input name="doc_no" maxlength="80"></div>
+        <div class="field"><label><?= tt('vd.f_file') ?> *</label><input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx"></div>
+        <div class="field"><label><?= tt('vd.f_issued') ?></label><input type="date" name="issued_on" max="2100-12-31"></div>
+        <div class="field"><label><?= tt('vd.f_expires') ?></label><input type="date" name="expires_on" max="2100-12-31"></div>
+        <div class="field"><label><?= tt('vis.label') ?></label><select name="visibility" data-nosearch><option value="internal"><?= tt('vis.internal') ?></option><option value="external"><?= tt('vis.external') ?></option></select></div>
+        <div class="field"><label><?= tt('vd.f_note') ?></label><input name="note" maxlength="255"></div>
+      </div>
+      <div class="btn-row" style="margin-top:8px;"><button class="btn btn--gold btn--sm" type="submit">⤒ <?= tt('vd.add_btn') ?></button></div>
+    </form>
+  </details>
+  <?php endif; ?>
   <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px;">
     <a class="pill <?= $vdF['group'] === '' ? 'pill--navy' : 'pill--mute' ?>" href="<?= url('vessel', array_filter(['id' => $id, 'tab' => 'documents', 'project' => $pid, 'q' => $vdF['q'], 'year' => $vdF['year'] ?: null])) ?>"><?= tt('vd.all') ?> <?= $vd['total'] ?></a>
     <?php foreach (VD_GROUPS as $g): if (empty($vd['groups'][$g])) continue; ?><a class="pill <?= $vdF['group'] === $g ? 'pill--navy' : 'pill--mute' ?>" href="<?= url('vessel', array_filter(['id' => $id, 'tab' => 'documents', 'project' => $pid, 'g' => $g, 'q' => $vdF['q'], 'year' => $vdF['year'] ?: null])) ?>"><?= vd_group_icon($g) ?> <?= e(vd_group_label($g)) ?> <?= $vd['groups'][$g] ?></a><?php endforeach; ?>
   </div>
-  <?php if (!$vd['items']): ?><div class="empty"><?= tt('vd.none') ?></div><?php else:
+  <?php if (!$vd['items']): ?><div class="empty"><?= tt($staff && function_exists('vd_docs_has') && vd_docs_has() && !$vdTotal ? 'vd.none_add' : 'vd.none') ?></div><?php else:
     $byGroup = []; foreach ($vd['items'] as $it) $byGroup[$it['group']][] = $it;
     foreach (VD_GROUPS as $g): if (empty($byGroup[$g])) continue; $list = $byGroup[$g]; ?>
     <details class="vd-group" open style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:600;padding:6px 0;"><?= vd_group_icon($g) ?> <?= e(vd_group_label($g)) ?> <span class="count"><?= count($list) ?></span></summary>
     <div class="table-scroll"><table class="tbl">
       <thead><tr><th><?= tt('vd.document') ?></th><th><?= tt('vd.doc_no') ?></th><th><?= tt('vd.kind') ?></th><th><?= tt('vd.project') ?></th><th><?= tt('th.date') ?></th><th><?= tt('th.by') ?></th><?= $staff ? '<th>' . tt('vis.label') . '</th>' : '' ?></tr></thead>
       <tbody><?php foreach ($list as $it): ?>
-        <tr><td><a href="<?= e($it['url']) ?>" target="_blank" rel="noopener"><b><?= e($it['title']) ?></b></a><?= $it['file'] !== '' && $it['file'] !== $it['title'] ? '<br><span class="hint">' . e($it['file']) . ($it['size'] ? ' · ' . number_format($it['size'] / 1024) . ' KB' : '') . '</span>' : ($it['size'] ? '<br><span class="hint">' . number_format($it['size'] / 1024) . ' KB</span>' : '') ?></td>
+        <tr><td><a href="<?= e($it['url']) ?>" target="_blank" rel="noopener"><b><?= e($it['title']) ?></b></a><?php if (!empty($it['exp_state'])): ?> <?= pill(['expired' => 'bad', 'soon' => 'gold', 'valid' => 'green'][$it['exp_state']], t('vd.exp_' . $it['exp_state'], ['d' => fmt_date($it['expires'])])) ?><?php endif; ?><?= $it['file'] !== '' && $it['file'] !== $it['title'] ? '<br><span class="hint">' . e($it['file']) . ($it['size'] ? ' · ' . number_format($it['size'] / 1024) . ' KB' : '') . '</span>' : ($it['size'] ? '<br><span class="hint">' . number_format($it['size'] / 1024) . ' KB</span>' : '') ?></td>
           <td class="mono"><?= e($it['doc_no'] ?: '—') ?><?= $it['ctx'] ? ' <a class="hint" href="' . e($it['ctx']) . '" title="' . tt('vd.open_source') . '">↗</a>' : '' ?></td>
           <td><?= e($it['kind']) ?></td><td><?= e($it['project']) ?><?= $it['sub'] !== '' ? '<br><span class="hint">' . e($it['sub']) . '</span>' : '' ?></td>
           <td class="date"><?= e(fmt_date(substr($it['date'], 0, 10))) ?></td><td><?= e($it['by'] ?: '—') ?></td>
-          <?= $staff ? '<td><span class="vis-tag ' . e($it['visibility']) . '">' . tt('vis.' . $it['visibility']) . '</span></td>' : '' ?></tr>
+          <?php if ($staff): ?><td><span class="vis-tag <?= e($it['visibility']) ?>"><?= tt('vis.' . $it['visibility']) ?></span><?php if (!empty($it['vdoc']) && vd_can_edit()): ?> <form method="post" action="<?= url('vessel', ['id' => $id, 'tab' => 'documents']) ?>" class="inline" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="vdoc_del"><input type="hidden" name="vessel_id" value="<?= $id ?>"><input type="hidden" name="id" value="<?= (int)$it['vdoc'] ?>"><button class="btn btn--ghost btn--sm" type="submit" data-confirm="<?= tt('vd.del_confirm') ?>" title="<?= tt('btn.delete') ?>">🗑</button></form><?php endif; ?></td><?php endif; ?></tr>
       <?php endforeach; ?></tbody></table></div></details>
   <?php endforeach; endif; ?>
 </div>

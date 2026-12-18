@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.341.2** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.342.0** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.342.0 | GAS-CP-R97-431 | 2026-12-18 | Vessel documents: papers of the vessel uploaded on the page of the vessel - certificate of registry, class certificate and other certificates, with expiry date and visibility | `install/migrate_cp_r97_431_vessel_docs.sql` |
 | 1.341.2 | GAS-CP-R97-430 | 2026-12-18 | Customer complaints: the supplier involved chosen from the supplier list - shown on the record, the lists and the supplier, complaints per supplier | — |
 | 1.341.1 | GAS-CP-R97-429 | 2026-12-18 | Inventory item: a new lot added from the page of the item - number only, new stock, or out of an existing lot | — |
 | 1.341.0 | GAS-CP-R97-428 | 2026-12-18 | Delivery notes: own form Delivery note to a supplier - return of goods, modification or repair; what goes for modification or repair comes back on the same note | `install/migrate_cp_r97_428_dn_supplier_purpose.sql` |
