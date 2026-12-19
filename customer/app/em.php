@@ -74,7 +74,7 @@ function em_card_html(array $o): string {
     $h .= '<div class="field"><label>' . tt('em.text') . '</label><textarea name="body" rows="' . (int)($o['rows'] ?? 8) . '">' . e($tx['body']) . '</textarea></div>';
     if ($o['atts']) {
         $h .= '<div class="em-atts"><label class="em-l">' . tt('em.atts') . '</label>';
-        foreach ($o['atts'] as $i => [$k, $label]) $h .= '<label class="chk em-a"><input type="checkbox" name="att[]" value="' . e($k) . '"' . ($i === 0 || !empty($o['atts_all']) ? ' checked' : '') . '> 📎 ' . e($label) . '</label>';
+        foreach ($o['atts'] as $i => [$k, $label]) $h .= '<label class="chk em-a"><input type="checkbox" name="att[]" value="' . e($k) . '"' . (empty($o['atts_none']) && ($i === 0 || !empty($o['atts_all'])) ? ' checked' : '') . '> 📎 ' . e($label) . '</label>';
         $h .= '</div>';
     }
     $snd = em_can_send();   // R97-023: send straight from the sender's own Microsoft 365 mailbox
@@ -94,6 +94,11 @@ function em_addresses(string $s): array {
 function em_attachment(string $key): ?array {
     $p = explode(':', $key);
     switch ($p[0]) {
+        case 'tk':   // R97-441: a file of a ticket the signed-in person can open
+            if (!is_staff() || !function_exists('tk_load')) return null;
+            $f = one('SELECT * FROM ticket_files WHERE id = ?', [(int)($p[1] ?? 0)]); if (!$f || !tk_load((int)$f['ticket_id'])) return null;
+            $path = cp_storage() . '/' . basename((string)$f['stored_name']); if (!is_file($path) || filesize($path) > 20 * 1024 * 1024) return null;
+            return [(string) file_get_contents($path), (string)$f['original_name'], (string)($f['mime_type'] ?: 'application/octet-stream')];
         case 'f':
             $f = one('SELECT f.*, p.customer_id FROM sp_files f JOIN projects p ON p.id = f.project_id WHERE f.id = ?', [(int)($p[1] ?? 0)]); if (!$f) return null;
             $b = cp_file_bytes((int)$f['id']); if ($b === null) return null;
@@ -182,6 +187,7 @@ function em_post_parts(): array {
 function em_after(array $to, string $subject): void {
     if (!empty($_POST['crm_survey']) && function_exists('crm_sat_mailed')) { try { crm_sat_mailed((int)$_POST['crm_survey'], (string)($_POST['action'] ?? '') === 'em_send' ? 'sent' : ((string)($_POST['action'] ?? '') === 'em_odraft' ? 'outlook' : 'file')); } catch (Throwable $e) {} }   // R97-405: the satisfaction questionnaire counts as sent
     if (!empty($_POST['crm_offer_rem']) && function_exists('crm_offer_reminded')) { try { crm_offer_reminded((int)$_POST['crm_offer_rem'], (string)($_POST['action'] ?? '') === 'em_send' ? 'sent' : ((string)($_POST['action'] ?? '') === 'em_odraft' ? 'outlook' : 'file')); } catch (Throwable $e) { error_log('[crm] reminder: ' . $e->getMessage()); } }   // R97-407
+    if (!empty($_POST['tk_mail']) && function_exists('tk_mail_logged')) { try { tk_mail_logged((int)$_POST['tk_mail'], $to, $subject, (string)($_POST['body'] ?? ''), (string)($_POST['action'] ?? '') === 'em_send' ? 'sent' : ((string)($_POST['action'] ?? '') === 'em_odraft' ? 'outlook' : 'file')); } catch (Throwable $e) { error_log('[tk] mail: ' . $e->getMessage()); } }   // R97-441: the reply by e-mail is written on the ticket
     if (!empty($_POST['proforma']) && function_exists('pi_mark_sent')) pi_mark_sent((int)$_POST['proforma']);   // R44-003
     if (!empty($_POST['po_id']) && !empty($_POST['rfq_sup']) && function_exists('rfo_mark_sent') && po_admin()) { try { rfo_mark_sent((int)$_POST['po_id'], (int)$_POST['rfq_sup'], $to); } catch (Throwable $e) {} }   // R88-001: RFO to this invited supplier
     elseif (!empty($_POST['po_id']) && function_exists('po_mark_sent') && po_admin()) { try { po_mark_sent((int)$_POST['po_id'], $to); } catch (Throwable $e) {} }   // R80-003: the PO / RFQ counts as sent once the draft is prepared

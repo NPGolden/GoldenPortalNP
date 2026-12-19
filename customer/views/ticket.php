@@ -14,7 +14,7 @@ $fileRow = function (array $f): string {
     $img = str_starts_with($f['mime_type'], 'image/');
     return '<a class="tk-file" href="' . url('tfile', ['id' => $f['id']]) . '" target="_blank">' . ($img ? '🖼' : '📎') . ' ' . e($f['original_name']) . ' <span class="hint">' . number_format((int)$f['size_bytes'] / 1024, 0) . ' KB</span></a>' . (function_exists('ft_btn') ? ' ' . ft_btn('ticket_files', $f) : '');   // R97-190
 };
-$ev = ['imported' => t('tk.ev_imported'), 'created' => t('tk.ev_created'), 'edited' => t('tk.ev_edited'), 'assigned' => t('tk.ev_assigned'), 'unassigned' => t('tk.ev_unassigned'), 'customer_replied' => t('tk.ev_customer_replied'),
+$ev = ['emailed' => t('tk.ev_emailed'), /* R97-441 */ 'imported' => t('tk.ev_imported'), 'created' => t('tk.ev_created'), 'edited' => t('tk.ev_edited'), 'assigned' => t('tk.ev_assigned'), 'unassigned' => t('tk.ev_unassigned'), 'customer_replied' => t('tk.ev_customer_replied'),
        'status_open' => t('tk.ev_reopened'), 'status_in_progress' => t('tk.ev_started'), 'status_waiting_customer' => t('tk.ev_waiting'), 'status_resolved' => t('tk.ev_resolved'), 'status_closed' => t('tk.ev_closed'), 'jo_linked' => t('tk.ev_jo_linked'), 'fsr_linked' => t('tk.ev_fsr_linked'), 'project_set' => t('tk.ev_project_set'), 'vessel_set' => t('tk.ev_vessel_set'), 'rs_session' => t('rs.ev_session'), 'project_cleared' => t('tk.ev_project_cleared')];
 $back = url('tickets');
 layout_head($t['ticket_no'] . ' · ' . $t['title'], 'tickets');
@@ -156,6 +156,10 @@ layout_head($t['ticket_no'] . ' · ' . $t['title'], 'tickets');
         <?php foreach ($t['jos'] as $j): ?><div class="rowitem"><span class="ico">🛠</span><span class="tx"><b><?= e($j['jo_no']) ?> · <?= e($j['title']) ?></b><span><?= tt('jo.one') ?> · <?= tt('jo.st_' . $j['status']) ?></span></span><a class="btn btn--ghost btn--sm" href="<?= url('jo', ['id' => $j['id']]) ?>"><?= tt('fsr.open') ?></a></div><?php endforeach; ?>
         <?php foreach ($t['fsrs'] as $f): ?><div class="rowitem"><span class="ico">📋</span><span class="tx"><b><?= e($f['report_no']) ?></b><span><?= tt('fsr.one') ?> · <?= e(fmt_date($f['report_date'])) ?> · <?= tt('fsr.st_' . $f['status']) ?></span></span><a class="btn btn--ghost btn--sm" href="<?= url('fsr', ['id' => $f['id']]) ?>"><?= tt('fsr.open') ?></a></div><?php endforeach; ?>
       </div>
+    <?php endif; ?>
+
+    <?php if ($staff && function_exists('em_card_html') && function_exists('tk_mail_people')): $tkP_ = tk_mail_people($t); /* R97-441: reply by e-mail through the e-mail card */ ?>
+    <div id="tk-mail"><?= em_card_html(['kind' => 'contacts', 'text' => tk_mail_text($t, $tkP_), 'title' => t('tk.mail_title'), 'note' => t('tk.mail_note'), 'open' => isset($_SESSION['em_odraft']), 'ctx' => [], 'people' => $tkP_, 'atts' => tk_mail_atts($t), 'atts_none' => true, 'rows' => 10, 'company_id' => 0, 'hidden' => '<input type="hidden" name="tk_mail" value="' . $id . '">', 'back' => url('ticket', ['id' => $id]) . '#tk-mail']) ?></div>
     <?php endif; ?>
 
     <details class="card card--details">

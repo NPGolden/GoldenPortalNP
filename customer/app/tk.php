@@ -367,3 +367,29 @@ function tk_card_html(int $projectId, ?string $newUrl, int $limit = 6): string {
     $h .= '</ul>' . ($n > $limit ? '<p class="hint" style="margin:6px 0 0;"><a href="' . $allUrl . '">' . e(t('tk.more_open', ['n' => $n - $limit])) . ' ›</a></p>' : '') . '</div>';
     return $h;
 }
+
+
+/* ------------------------------------------------------------ R97-441 — reply to a ticket by e-mail, through the e-mail card of the portal (own mailbox: send, Outlook draft, .eml, mail app) */
+/** People offered in To: the person of the website enquiry and the customer who opened the ticket are ticked; the contacts of the vessel and the portal accounts of the customer are offered. */
+function tk_mail_people(array $t): array {
+    $extra = []; $pref = [];
+    if (function_exists('web_ticket_origin')) { $wo = web_ticket_origin((int)$t['id']); if ($wo && filter_var((string)$wo['email'], FILTER_VALIDATE_EMAIL)) { $extra[] = [(string)$wo['name'], (string)$wo['email'], t('web.tk_from')]; $pref[] = strtolower((string)$wo['email']); } }
+    if ((string)$t['created_side'] === 'customer' && (int)$t['created_by']) { $cu = one("SELECT full_name, email FROM customer_users WHERE id = ? AND role = 'customer' AND is_active = 1", [(int)$t['created_by']]); if ($cu && filter_var((string)$cu['email'], FILTER_VALIDATE_EMAIL)) { $extra[] = [(string)$cu['full_name'], (string)$cu['email'], t('tk.raised_by')]; $pref[] = strtolower((string)$cu['email']); } }
+    $P = em_people((int)($t['vessel_id'] ?? 0) ?: null, (int)($t['customer_id'] ?? 0) ?: null, $extra, $pref ?: ['-']);
+    if (!$pref) foreach ($P as &$p) $p['on'] = false; unset($p);   // nobody is known as the one who asked: the sender ticks
+    usort($P, fn($a, $b) => (int)$b['on'] <=> (int)$a['on']); return $P;
+}
+/** Subject and text the card starts with. */
+function tk_mail_text(array $t, array $people): array {
+    $u = current_user(); $first = ''; foreach ($people as $p) if ($p['on']) { $first = (string)$p['name']; break; }
+    return ['subject' => mb_substr('Re: ' . (string)$t['title'], 0, 170) . ' [' . (string)$t['ticket_no'] . ']',
+            'body' => t('tk.mail_body', ['n' => $first !== '' ? $first : t('tk.mail_sir'), 'no' => (string)$t['ticket_no'], 't' => (string)$t['title'], 'u' => (string)($u['full_name'] ?? '')])];
+}
+/** The files of the ticket that can go with the message: [[key, label]]. */
+function tk_mail_atts(array $t): array { $o = []; foreach (array_slice($t['files'] ?? [], 0, 20) as $f) $o[] = ['tk:' . (int)$f['id'], (string)$f['original_name'] . ' (' . number_format(max(1, (int) ceil((int)$f['size_bytes'] / 1024)), 0, ',', '.') . ' KB)']; return $o; }
+/** Written on the ticket when a reply by e-mail is sent or prepared: always a line in the trail; when it was sent from the portal, the text too, as an internal note. */
+function tk_mail_logged(int $id, array $to, string $subject, string $body, string $how): void {
+    if (!is_staff() || !tk_load($id)) return; $list = mb_substr(implode(', ', $to), 0, 300);
+    tk_event($id, 'emailed', mb_substr(t('tk.mail_how_' . $how) . ' → ' . $list . ' — ' . $subject, 0, 500));
+    if ($how === 'sent' && trim($body) !== '') { try { tk_comment($id, mb_substr('✉ ' . t('tk.mail_how_sent') . ' → ' . $list . "\n" . $subject . "\n\n" . trim($body), 0, 7900), null, 'internal'); } catch (Throwable $e) {} }
+}

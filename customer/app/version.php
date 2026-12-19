@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.343.1';
+const CP_VERSION = '1.343.2';
 const CP_BUILD   = '2026-12-19';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-441', 'version' => '1.343.2', 'date' => '2026-12-19', 'title' => 'Tickets: reply by e-mail from the ticket page, through the e-mail card (own mailbox, Outlook draft, .eml), written in the trail of the ticket', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-440', 'version' => '1.343.1', 'date' => '2026-12-19', 'title' => 'Website enquiry turned into a ticket: the person is kept as a contact and shown on the ticket with e-mail and phone', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-439', 'version' => '1.343.0', 'date' => '2026-12-18', 'title' => 'Daily timesheet check: Electrical, Automation, Mechanical, IT and UI/UX are reminded by the bell and on the phone when a working day has no submitted timesheet; missing and late days shown on the evaluation', 'db' => 'install/migrate_cp_r97_439_ts_daily_miss.sql', 'check' => 'r9de'],
         ['ref' => 'GAS-CP-R97-438', 'version' => '1.342.7', 'date' => '2026-12-18', 'title' => 'Employee app, My transport: a regular driver registers a transport himself, it goes straight on his run; he may cancel or delete it while nothing is collected', 'db' => null, 'check' => null],
