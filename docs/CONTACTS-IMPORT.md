@@ -7064,3 +7064,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people and sheets).** Disciplines found by name: the five. Hour not reached: nothing; hour reached: one run; same day again: nothing. Person with a submitted sheet for all days: not told. Person with a draft only: told, with the text for a draft. Person with nothing: told with the days of the week, not the weekend. Person on approved leave today: today not asked, earlier days asked, notice in Greek for a Greek account. Sheet submitted the same day: day removed; sheet for an older open day: late; leave entered for an older open day: dropped. Role of the IT department: skipped, marked. Dispatcher: settings and Check now refused to an engineer, bad hour refused, unknown discipline left out, switched off: no run. Pages: card for an administrator in English and Greek without warnings, not shown to an engineer; evaluation form shows the figures for a checked person and nothing for another. Card looked at in a picture.
 
 **Not tested.** With the live people and timesheets; the notice on a real phone.
+
+## §718 Website enquiry turned into a ticket: the person kept as a contact and shown on the ticket (GAS-CP-R97-440, v1.343.1)
+
+**Reported by the CEO.** A web lead was turned into a ticket and the e-mail of the person was lost, because no contact was made for the person who opened it.
+
+**Found.** `web_make_ticket()` wrote the name, e-mail and phone only as the last line of the description and marked the enquiry done; no contact was made and the ticket showed no person. Nothing was deleted: the enquiry stays in the Website inbox (state Done) with all its fields. The button Create or link contact existed only for the contact form.
+
+**Code.** `app/web.php`: `web_inquiry_to_contact()` accepts every kind of enquiry except a career application; `web_make_ticket()` calls it after the ticket is written (existing contact by e-mail linked, else a new one, organisation only when it exists; a fault never stops the ticket); `web_ticket_origin()`; action `web_inq_contact` returns to the ticket when asked from it. `views/ticket.php`: frame From the website for staff. `views/web_inbox.php`: the button for every kind. Two texts in six languages. No database change.
+
+**Tests (bench) - through the handler of the actions.** Contact form with a new person and an unknown company: ticket and new contact for review, no organisation made. Support request with a company of the list: contact linked to it. Access request with an e-mail that is already a contact: that contact linked, none made. Career application: no contact. Same enquiry again: no second ticket or contact. Engineer: refused. Older ticket without contact: frame with the button; pressed: contact made, back on the ticket, button gone. Ticket not from the website: no frame. Pages in English and Greek without warnings; the frame was looked at in pictures.
+
+**Not tested.** With the live enquiries.

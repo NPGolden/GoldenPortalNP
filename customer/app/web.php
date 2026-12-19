@@ -123,7 +123,8 @@ function web_inquiry_match(int $id): ?int {
 function web_inquiry_to_contact(int $id, string $role = '', bool $makeOrg = true): int {
     if (!kym_has() || !function_exists('ct_manage')) throw new RuntimeException(t('err.noaccess')); $i = web_inquiry($id); if (!$i) throw new RuntimeException(t('err.notfound'));
     if (!is_staff() || !(ct_manage() || web_can_convert())) throw new RuntimeException(t('err.noaccess'));
-    if ($i['kind'] !== 'contact' || (string)$i['system_kind'] === 'careers') throw new RuntimeException(t('web.ct_not_careers'));
+    if ((string)$i['system_kind'] === 'careers') throw new RuntimeException(t('web.ct_not_careers'));   /* R97-440: every kind of enquiry (contact form, support request, access request) can become a contact — only a career application never does */
+    if (trim((string)$i['email']) === '' && trim((string)$i['name']) === '') throw new RuntimeException(t('err.notfound'));
     $site = web_site_of($i); $email = mb_strtolower(trim((string)$i['email'])); $coName = trim((string)$i['company']); $coId = null; $cuId = null;
     if ($coName !== '') {
         if (function_exists('org_find')) { try { $m = org_find($coName); if ($m) { $coId = (int)($m['company_id'] ?? 0) ?: null; $cuId = (int)($m['customer_id'] ?? 0) ?: null; } } catch (Throwable $e) {} }
@@ -160,6 +161,15 @@ function web_can_convert(): bool {
        || (bool) scalar('SELECT can_works FROM customer_users WHERE id = ?', [(int)(current_user()['id'] ?? 0)]);
     return $v;
 }
+/** R97-440 — the website enquiry a ticket came from, with the person who wrote and the linked contact (null when the ticket did not come from the website). Staff only. */
+function web_ticket_origin(int $ticketId): ?array {
+    if (!$ticketId || !is_staff() || !web_inbox_has()) return null;
+    try { $i = one('SELECT id, ref, kind, name, company, email, phone, location, system_kind, site' . (kym_has() ? ', contact_id' : ', NULL AS contact_id') . ' FROM web_inquiries WHERE ticket_id = ? ORDER BY id LIMIT 1', [$ticketId]); } catch (Throwable $e) { return null; }
+    if (!$i) return null; $i['contact'] = null;
+    if ((int)($i['contact_id'] ?? 0)) { try { $i['contact'] = one('SELECT id, full_name FROM contacts WHERE id = ?' . (function_exists('ct_lock_sql') ? ct_lock_sql('contacts') : ''), [(int)$i['contact_id']]) ?: null; } catch (Throwable $e) {} }
+    $i['can_contact'] = !(int)($i['contact_id'] ?? 0) && (string)$i['system_kind'] !== 'careers' && kym_has() && function_exists('ct_manage') && (ct_manage() || web_can_convert());
+    return $i;
+}
 /** Default ticket category per inquiry kind. */
 function web_default_category(string $kind): string { return ['ticket' => 'fault', 'contact' => 'question', 'access' => 'other'][$kind] ?? 'other'; }
 /**
@@ -183,6 +193,8 @@ function web_make_ticket(int $id, int $vesselId, string $category = '', string $
     if (function_exists('tk_event')) tk_event($tid, 'created', t('web.from_site') . ' ' . $i['ref']);
     if ($v && function_exists('rs_has') && rs_has() && function_exists('rs_cover_ticket')) rs_cover_ticket($tid, (int) $v['id']);
     q('UPDATE web_inquiries SET ticket_id = ?, status = "done", handled_by = ?, handled_at = NOW() WHERE id = ?', [$tid, (int) $u['id'], $id]);
+    /* R97-440: the person who wrote is kept as a contact — the existing one with that e-mail is linked, otherwise a new one is made (marked for review; an organisation is linked only when it already exists). A fault here never stops the ticket. */
+    if (!(int)($i['contact_id'] ?? 0) && (string)$i['system_kind'] !== 'careers') { try { if (kym_has() && function_exists('ct_manage')) web_inquiry_to_contact($id, '', false); } catch (Throwable $e) {} }
     return $tid;
 }
 
@@ -194,7 +206,9 @@ function web_handle_action(string $action): bool {
         q('DELETE FROM web_inquiries WHERE id = ?', [$id]); q("DELETE FROM notifications WHERE ref_key = ?", ['web:' . $id]);
         flash('good', t('web.deleted', ['ref' => $i['ref']])); redirect('web_inbox', ['site' => web_site_of($i)]);
     }
-    if ($action === 'web_inq_contact') { require_staff(); $id = (int)($_POST['id'] ?? 0); $cid = web_inquiry_to_contact($id, (string)($_POST['role'] ?? ''), !empty($_POST['make_org'])); flash('good', t('web.ct_done')); redirect('contact', ['id' => $cid, '_r' => uniqid()]); }   // R97-050
+    if ($action === 'web_inq_contact') { require_staff(); $id = (int)($_POST['id'] ?? 0); $cid = web_inquiry_to_contact($id, (string)($_POST['role'] ?? ''), !empty($_POST['make_org'])); flash('good', t('web.ct_done'));
+        $bt = (int)($_POST['back_ticket'] ?? 0); if ($bt && (int) scalar('SELECT ticket_id FROM web_inquiries WHERE id = ?', [$id]) === $bt) redirect('ticket', ['id' => $bt, '_r' => uniqid()]);   /* R97-440: asked from the ticket — back to the ticket */
+        redirect('contact', ['id' => $cid, '_r' => uniqid()]); }   // R97-050
     if ($action === 'web_purge') { require_cp_admin(); $st = kym_site($_POST['site'] ?? 'golden'); $n = web_purge($st, (int)($_POST['months'] ?? 24), !empty($_POST['careers'])); flash('good', t('web.purged', ['n' => $n])); redirect('web_inbox', ['site' => $st, '_r' => uniqid()]); }
     if ($action === 'kym_auto_save') {   // R97-054: the KYMA mark follows the role
         require_cp_admin(); if (!kym_has()) throw new RuntimeException(t('err.noaccess')); cp_setting_set('kym_auto', !empty($_POST['kym_auto']) ? '1' : '0');

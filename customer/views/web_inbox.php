@@ -56,7 +56,7 @@ layout_head(t('web.inbox'), 'web_sales');
       <button class="btn btn--gold">🎫 <?= tt('web.create_ticket') ?></button>
       <p class="hint" style="flex-basis:100%;margin:0;"><?= tt('web.convert_hint') ?></p></form>
     <?php endif; ?>
-    <?php if ($ks && $cur['kind'] === 'contact' && (string)$cur['system_kind'] !== 'careers' && !(int)($cur['contact_id'] ?? 0) && function_exists('ct_manage') && (ct_manage() || web_can_convert())): $gr = web_guess_role($cur); ?>
+    <?php if ($ks && (string)$cur['system_kind'] !== 'careers' && !(int)($cur['contact_id'] ?? 0) && function_exists('ct_manage') && (ct_manage() || web_can_convert())): $gr = web_guess_role($cur); ?>
     <form method="post" class="card" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:10px 12px;margin:0;width:100%;" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="web_inq_contact"><input type="hidden" name="id" value="<?= (int)$cur['id'] ?>">
       <div class="field" style="margin:0;"><label><?= tt('web.ct_role') ?></label><select name="role" data-nosearch><?php foreach (co_kinds() as $rk => $rl): ?><option value="<?= e($rk) ?>"<?= $rk === $gr ? ' selected' : '' ?>><?= e($rl) ?></option><?php endforeach; ?></select></div>
       <label class="chk" style="margin:0 0 8px;"><input type="checkbox" name="make_org" value="1" checked> <?= e(t('web.ct_make_org', ['c' => (string)$cur['company'] ?: '—'])) ?></label>

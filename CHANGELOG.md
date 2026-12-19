@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.343.0** (build 2026-12-18). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.343.1** (build 2026-12-19). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.343.1 | GAS-CP-R97-440 | 2026-12-19 | Website enquiry turned into a ticket: the person is kept as a contact and shown on the ticket with e-mail and phone | — |
 | 1.343.0 | GAS-CP-R97-439 | 2026-12-18 | Daily timesheet check: Electrical, Automation, Mechanical, IT and UI/UX are reminded by the bell and on the phone when a working day has no submitted timesheet; missing and late days shown on the evaluation | `install/migrate_cp_r97_439_ts_daily_miss.sql` |
 | 1.342.7 | GAS-CP-R97-438 | 2026-12-18 | Employee app, My transport: a regular driver registers a transport himself, it goes straight on his run; he may cancel or delete it while nothing is collected | — |
 | 1.342.6 | GAS-CP-R97-437 | 2026-12-18 | Corrections after the health report of 18/12/2026: In / Out, tabs Overtime and Exceptions read the punches, booked hours, overtime decisions, project codes and agreements once for the list instead of per line; the two lines of refused sign-ins of the health report count the same outcomes and addresses | — |
