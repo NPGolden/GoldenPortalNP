@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.343.2** (build 2026-12-19). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.343.3** (build 2026-12-23). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.343.3 | GAS-CP-R97-442 | 2026-12-23 | Service app: the planned work fills vessel, project and sub-project of a new service report also when they are not in the lists of the phone; report on a planned work always accepted | — |
 | 1.343.2 | GAS-CP-R97-441 | 2026-12-19 | Tickets: reply by e-mail from the ticket page, through the e-mail card (own mailbox, Outlook draft, .eml), written in the trail of the ticket | — |
 | 1.343.1 | GAS-CP-R97-440 | 2026-12-19 | Website enquiry turned into a ticket: the person is kept as a contact and shown on the ticket with e-mail and phone | — |
 | 1.343.0 | GAS-CP-R97-439 | 2026-12-18 | Daily timesheet check: Electrical, Automation, Mechanical, IT and UI/UX are reminded by the bell and on the phone when a working day has no submitted timesheet; missing and late days shown on the evaluation | `install/migrate_cp_r97_439_ts_daily_miss.sql` |

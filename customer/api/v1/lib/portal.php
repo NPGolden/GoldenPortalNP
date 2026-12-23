@@ -37,6 +37,8 @@ final class Portal {
 
     /* ------------------------------------------------------------------ read model */
     /** Sub-projects the engineer works on (team scope, branch scope) grouped by project; stage = first stage below 100 %. */
+    /** R97-442 — the works the signed-in person is planned for, a week back to a week ahead (pl_works_me). */
+    private static function plannedWorks(): array { static $c = null; if ($c === null) { $c = []; try { if (function_exists('pl_works_me')) $c = pl_works_me((int)(current_user()['id'] ?? 0)); } catch (Throwable $e) { $c = []; } } return $c; }
     public static function projects(): array {
         $out = []; $defs = stage_defs();
         foreach (tm_my_subs() as $s) {
@@ -47,6 +49,16 @@ final class Portal {
             foreach ($defs as $k => $d) { $v = (int)($row[$d['col']] ?? 0); if ($v >= 0 && $v < 100) { $stage = $k; break; } }
             $out[$pid]['subprojects'][] = ['id' => (int)$s['id'], 'code' => (string)$s['code'], 'name' => (string)$s['name'], 'stage' => $stage];
         }
+        /* R97-442: the works the person is planned for (a week back to a week ahead) are always in the list with their project and sub-project — also when the project is not active, the sub-project is completed, the project is of another branch or the person is not in its team. Before, the planned work was offered on a new service report and could not fill vessel and project. */
+        foreach (self::plannedWorks() as $w) {
+            $pid = (int)$w['project_id']; if (!$pid) continue;
+            if (!isset($out[$pid])) { $p = one('SELECT p.*, COALESCE(m.name, v.name) AS vessel, COALESCE(m.id, v.id) AS vid, COALESCE(m.yard, v.yard) AS vessel_yard, c.name AS customer FROM projects p LEFT JOIN vessels v ON v.id = p.vessel_id LEFT JOIN vessels m ON m.id = v.merged_into LEFT JOIN customers c ON c.id = p.customer_id WHERE p.id = ?', [$pid]); if (!$p) continue;
+                $out[$pid] = ['id' => $pid, 'code' => (string)($p['project_code'] ?: $p['erp_code'] ?: 'P' . $pid), 'name' => (string)$p['name'], 'vessel_id' => (int)($w['vessel_id'] ?? 0) ?: ((int)($p['vid'] ?? 0) ?: null), 'vessel' => (string)(($w['vessel'] ?? '') ?: ($p['vessel'] ?? '')), 'vessel_yard' => (string)($p['vessel_yard'] ?? ''), 'customer' => $p['customer'] ?? '', 'branch' => function_exists('br_of') ? (br_of($pid)['code'] ?? 'GAS') : 'GAS', 'pm' => $p['project_manager'] ?? '', 'subprojects' => []]; }
+            $sid = (int)($w['subproject_id'] ?? 0); if (!$sid || in_array($sid, array_column($out[$pid]['subprojects'], 'id'), true)) continue;
+            $row = one('SELECT * FROM subprojects WHERE id = ? AND project_id = ?', [$sid, $pid]); if (!$row) continue; $stage = 'commissioning';
+            foreach ($defs as $k => $d) { $v = (int)($row[$d['col']] ?? 0); if ($v >= 0 && $v < 100) { $stage = $k; break; } }
+            $out[$pid]['subprojects'][] = ['id' => $sid, 'code' => (string)$row['code'], 'name' => (string)$row['name'], 'stage' => $stage];
+        }
         return array_values($out);
     }
     public static function vessels(): array {
@@ -56,6 +68,9 @@ final class Portal {
         $have = array_flip(array_map(fn($v) => (int)$v['id'], $rows)); $pids = array_values(array_unique(array_map(fn($s) => (int)$s['project_id'], function_exists('tm_my_subs') ? tm_my_subs() : [])));
         if ($pids) { $add = false; foreach (all('SELECT DISTINCT COALESCE(m.id, v.id) AS id, COALESCE(m.name, v.name) AS name, COALESCE(m.yard, v.yard) AS yard, c.name AS customer, c.id AS customer_id FROM projects p JOIN vessels v ON v.id = p.vessel_id LEFT JOIN vessels m ON m.id = v.merged_into LEFT JOIN customers c ON c.id = COALESCE(m.customer_id, v.customer_id) WHERE p.id IN (' . implode(',', array_fill(0, count($pids), '?')) . ')', $pids) as $v) { if (isset($have[(int)$v['id']])) continue; $have[(int)$v['id']] = 1; $rows[] = $v; $add = true; }
             if ($add) usort($rows, fn($a, $b) => strcasecmp((string)$a['name'], (string)$b['name'])); }
+        /* R97-442: and the vessel of every work the person is planned for */
+        $pv = array_values(array_unique(array_filter(array_map(fn($w) => (int)($w['vessel_id'] ?? 0), self::plannedWorks()), fn($i) => $i > 0 && !isset($have[$i]))));
+        if ($pv) { foreach (all('SELECT v.id, v.name, v.yard, c.name AS customer, c.id AS customer_id FROM vessels v LEFT JOIN customers c ON c.id = v.customer_id WHERE v.id IN (' . implode(',', array_fill(0, count($pv), '?')) . ')', $pv) as $v) $rows[] = $v; usort($rows, fn($a, $b) => strcasecmp((string)$a['name'], (string)$b['name'])); }
         return array_map(fn($v) => ['id' => (int)$v['id'], 'name' => $v['name'], 'yard' => (string)$v['yard'], 'customer' => (string)$v['customer'], 'customer_id' => (int)$v['customer_id']], $rows);
     }
     public static function tickets(array $u): array {

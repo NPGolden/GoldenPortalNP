@@ -95,11 +95,16 @@ function pl_api_me(int $uid): array {
     }
     return ['enabled' => true, 'from' => $from, 'to' => $to, 'days' => $days, 'works' => pl_works_me($uid)];
 }
+/** R97-442 — is the person planned for a work of this project (and sub-project, when given) from a week back to a week ahead? The planning made by the office is what allows the service report of that work. */
+function pl_planned_for(int $uid, int $pid, ?int $sid = null): bool {
+    if (!pl_has() || $uid <= 0 || $pid <= 0) return false;
+    try { return (bool) scalar("SELECT COUNT(*) FROM plan_entries e WHERE e.user_id = ? AND e.kind = 'work' AND e.project_id = ? AND e.plan_date BETWEEN CURDATE() - INTERVAL 7 DAY AND CURDATE() + INTERVAL 7 DAY" . ($sid ? ' AND (e.subproject_id = ? OR e.subproject_id IS NULL)' : ''), $sid ? [$uid, $pid, $sid] : [$uid, $pid]); } catch (Throwable $e) { return false; }
+}
 /** R97-308 — the works a person is planned for, from a week back to a week ahead, one per project / sub-project (the nearest day first): ready choices for a new service report. */
 function pl_works_me(int $uid): array {
     if (!pl_has() || $uid <= 0) return []; $o = []; $today = date('Y-m-d'); $loc = pl_loc_has() ? ', e.loc_name, e.loc_lat, e.loc_lng' : ', NULL AS loc_name, NULL AS loc_lat, NULL AS loc_lng';
-    try { foreach (all("SELECT e.plan_date, e.project_id, e.subproject_id, p.project_code, p.name AS project_name, s.code AS sub_code, s.name AS sub_name, COALESCE(e.vessel_id, p.vessel_id) AS vid, v.name AS vessel, v.yard, c.name AS customer{$loc}
-            FROM plan_entries e JOIN projects p ON p.id = e.project_id LEFT JOIN subprojects s ON s.id = e.subproject_id LEFT JOIN vessels v ON v.id = COALESCE(e.vessel_id, p.vessel_id) LEFT JOIN customers c ON c.id = p.customer_id
+    try { foreach (all("SELECT e.plan_date, e.project_id, e.subproject_id, p.project_code, p.name AS project_name, s.code AS sub_code, s.name AS sub_name, COALESCE(m.id, v.id) AS vid, COALESCE(m.name, v.name) AS vessel, COALESCE(m.yard, v.yard) AS yard, c.name AS customer{$loc}
+            FROM plan_entries e JOIN projects p ON p.id = e.project_id LEFT JOIN subprojects s ON s.id = e.subproject_id LEFT JOIN vessels v ON v.id = COALESCE(e.vessel_id, p.vessel_id) LEFT JOIN vessels m ON m.id = v.merged_into LEFT JOIN customers c ON c.id = p.customer_id
             WHERE e.user_id = ? AND e.kind = 'work' AND e.plan_date BETWEEN CURDATE() - INTERVAL 7 DAY AND CURDATE() + INTERVAL 7 DAY ORDER BY ABS(DATEDIFF(e.plan_date, CURDATE())), e.plan_date DESC, e.id LIMIT 200", [$uid]) as $r) {
         $k = (int)$r['project_id'] . ':' . (int)$r['subproject_id']; if (isset($o[$k])) { if ((string)$r['plan_date'] === $today) $o[$k]['today'] = true; continue; } if (count($o) >= 12) continue;
         $o[$k] = ['date' => (string)$r['plan_date'], 'today' => (string)$r['plan_date'] === $today, 'project_id' => (int)$r['project_id'], 'subproject_id' => (int)$r['subproject_id'] ?: null, 'code' => (string)$r['project_code'], 'project' => (string)$r['project_name'], 'sub' => trim((string)$r['sub_code'] . ' ' . (string)$r['sub_name']),
