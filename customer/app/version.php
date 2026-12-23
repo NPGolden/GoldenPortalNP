@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.343.3';
+const CP_VERSION = '1.343.4';
 const CP_BUILD   = '2026-12-23';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-443', 'version' => '1.343.4', 'date' => '2026-12-23', 'title' => 'HR leave: annual leave asked for the next year is taken first from what is left of the running year (carry-over counted before the roll-over)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-442', 'version' => '1.343.3', 'date' => '2026-12-23', 'title' => 'Service app: the planned work fills vessel, project and sub-project of a new service report also when they are not in the lists of the phone; report on a planned work always accepted', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-441', 'version' => '1.343.2', 'date' => '2026-12-19', 'title' => 'Tickets: reply by e-mail from the ticket page, through the e-mail card (own mailbox, Outlook draft, .eml), written in the trail of the ticket', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-440', 'version' => '1.343.1', 'date' => '2026-12-19', 'title' => 'Website enquiry turned into a ticket: the person is kept as a contact and shown on the ticket with e-mail and phone', 'db' => null, 'check' => null],

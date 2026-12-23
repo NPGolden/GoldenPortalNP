@@ -170,10 +170,21 @@ function hr_balance_compute(array $p, int $tid, int $year): array {
     if ($t && $t['rule_key'] === 'annual') { foreach (hr_types() as $x) if ($x['consumes_annual'] && $x['unit'] === 'hour') { $h = hr_req_sum($pid, (int)$x['id'], $year, 'approved', 'hours', true, $cfR); $taken += floor($h / HR_HOURS_PER_DAY); $accH += fmod($h, HR_HOURS_PER_DAY); $pend += hr_req_sum($pid, (int)$x['id'], $year, 'pending', 'hours', false) / HR_HOURS_PER_DAY; } }
     $cap = $t && $t['max_year'] !== null ? (float)$t['max_year'] : null; $counts = $t && ($t['counts'] || $cap !== null);
     if (function_exists('hr_is_contractor') && hr_is_contractor($p)) { $counts = false; $cap = null; }   // R55-002: contractors — agreed by the manager, no balances
+    /* R97-443: annual leave asked for the next year is taken first from what is left of this year. Until the year is rolled over the year has no carry-over of its own, so a request of January was taken
+       straight from the new entitlement and the days left of the year before looked untouched. While no carry-over is recorded, the carry-over is the remaining of the year before as it stands today
+       (within the limit of the rules, as the roll-over writes it): for a coming year, and for the running year while it has no row and the year before has one. A carry-over recorded by HR or by the roll-over is never replaced. */
+    $carryStored = $carry; $carryOpen = false; static $inPrev = false;
+    if (!$inPrev && $counts && $carry <= 0 && $t && ($t['rule_key'] ?? '') === 'annual' && function_exists('hr4_has') && hr4_has() && function_exists('hr_rules')) {
+        $nowY = (int)date('Y'); $ok = $year > $nowY && $year <= $nowY + 1; if (!$ok && $year === $nowY && !$e) $ok = hr_ent_row($pid, $uid, $tid, $year - 1) !== null;
+        if ($ok) { $inPrev = true; try { $pb = hr_balance_compute($p, $tid, $year - 1); } catch (Throwable $x) { $pb = null; } finally { $inPrev = false; }
+            $left = $pb && $pb['available'] !== null ? (float)$pb['available'] : 0.0; $lim = (float)(hr_rules()['carry_max'] ?? 0);
+            if ($left > 0 && $lim > 0) { $carry = round(min($lim, $left), 2); $carryOpen = true; } }
+    }
     $total = $cap !== null && $ent <= 0 && $mode === 'none' ? $cap : $ent + $carry;
     $via = false; $avail = $counts ? round($total - $open - $taken - $pend, 2) : null;
     if ($t && $t['unit'] === 'hour' && $t['consumes_annual'] && ($ann = hr_annual_type_id()) && $ann !== $tid) { $ab = hr_balance($p, $ann, $year); $via = true; $counts = true; $total = 0.0; $avail = $ab['available'] === null ? null : round($ab['available'] * HR_HOURS_PER_DAY, 2); }   // early leave: the annual balance expressed in hours
-    return ['type' => $t, 'entitled' => $ent, 'carry' => $carry, 'opening' => $open, 'taken' => $taken, 'pending' => $pend, 'counts' => $counts, 'total' => $total, 'available' => $avail, 'unit' => $t['unit'] ?? 'day', 'via_annual' => $via, 'mode' => $mode, 'statutory' => $st, 'acc_hours' => $accH];
+    return ['type' => $t, 'entitled' => $ent, 'carry' => $carry, 'opening' => $open, 'taken' => $taken, 'pending' => $pend, 'counts' => $counts, 'total' => $total, 'available' => $avail, 'unit' => $t['unit'] ?? 'day', 'via_annual' => $via, 'mode' => $mode, 'statutory' => $st, 'acc_hours' => $accH,
+            'carry_open' => $carryOpen, 'carry_stored' => $carryStored, 'carry_used' => $counts ? round(max(0.0, min($carry, $open + $taken + $pend)), 2) : 0.0];   // R97-443
 }
 /** R77-013: every figure behind a balance — so HR can see why the available days are what they are. */
 function hr_balance_breakdown(array $p, int $tid, int $year): array {

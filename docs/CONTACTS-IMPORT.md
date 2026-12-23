@@ -7100,3 +7100,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Invented engineer with a team elsewhere, planned today on a completed project with a completed sub-project whose vessel was merged: the planned work gives the new vessel; the project with its sub-project and the vessel are in the lists sent to the phone, the old vessel is not; an account that is not planned gets nothing more. Report on that work through `fsr_save_from_post()`: saved; with the planning moved 20 days back: refused with the message of the team rule. App in demo mode in a browser, planning with a work whose vessel, project and sub-project are not in the lists: the form opens with all five fields filled; another planned work chosen and back: filled each time; no script error.
 
 **Not tested.** On a real phone; with the live planning and the project of the reported case.
+
+## §721 HR leave: annual leave of the next year taken first from what is left of the running year (GAS-CP-R97-443, v1.343.4)
+
+**Reported by HR.** The requests of 2027 are not taken from the balance that already exists; they are taken directly from 2027.
+
+**Found.** `hr_balance_compute()` works per year: entitlement + carry-over - opening - taken - pending, where the carry-over is the figure stored on the row of the year (`hr_entitlements.carry`). That figure is written only by the year roll-over or by HR (button Transfer, form of the year). Before the roll-over the coming year has no carry-over, so a leave of January reduced the new entitlement and what was left of the running year stayed apart.
+
+**Code.** `app/hr2.php` `hr_balance_compute()`: for the annual type, when the carry-over of the year is 0 and (the year is the coming one, or it is the running year without an entitlement row while the year before has a row), the carry-over is `min(carry_max, available of the year before)`, worked out with one step back only (guard against a chain of years); new keys `carry_open`, `carry_stored`, `carry_used` (leave is counted first against the carry-over). `views/hr_person.php`: sign of an approximate value on the carry-over of the year, note in the breakdown (`hr.carry_open`, `hr.carry_used`), the form of the year shows the stored figure and a note with what is counted now (`hr.carry_open_f`) so that saving the card does not fix it by accident. Texts in six languages. No change to the database.
+
+**Tests (bench, invented person).** Running year 22 days, 15 taken, limit 5: coming year shows carry-over 5 (7 left, limit 5). 3 days in January: available of the coming year down by 3, of which 3 from the carry-over; running year unchanged. 4 more days in December: carry-over of the coming year follows to 3. Row of the coming year with 22 days and carry-over 0: 22 + 3 - 3 = 22. Carry-over 2 recorded on the row: 2 is used, not replaced. The year after the coming one: nothing counted. Card of the person, tab Entitlements, looked at in a picture.
+
+**Not tested.** With the live balances and the live carry-over limit; the balance shown in the apps for a request of the next year; the turn of the year itself.
