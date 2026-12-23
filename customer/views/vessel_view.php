@@ -41,7 +41,7 @@ layout_head($v['name'], 'vessels');
 <div class="page-head">
   <div>
     <h1>⚓ <?= e($v['name']) ?></h1>
-    <p class="lede" style="margin-bottom:0;"><?= $v['imo'] ? 'IMO ' . e($v['imo']) . ' · ' : '' ?><?= $v['yard'] ? e($v['yard']) . ' · ' : '' ?><?= !empty($v['class_society']) ? e(t('v.class') . ' ' . $v['class_society']) . ' · ' : '' ?><?= !empty($v['flag']) ? e(t('v.flag') . ' ' . $v['flag']) . ' · ' : '' ?><?= $staff ? e($v['customer_name'] ?: t('v.unassigned')) : tt('vh.lede') ?></p>
+    <p class="lede" style="margin-bottom:0;"><?php if (!function_exists('vm_ident')): ?><?= $v['imo'] ? 'IMO ' . e($v['imo']) . ' · ' : '' ?><?= $v['yard'] ? e($v['yard']) . ' · ' : '' ?><?= !empty($v['class_society']) ? e(t('v.class') . ' ' . $v['class_society']) . ' · ' : '' ?><?= !empty($v['flag']) ? e(t('v.flag') . ' ' . $v['flag']) . ' · ' : '' ?><?php endif; /* R97-447: these are in the ID card below */ ?><?= $staff ? e($v['customer_name'] ?: t('v.unassigned')) : tt('vh.lede') ?></p>
     <?php if ($staff && function_exists('vm_url_block')) echo vm_url_block($v, true);   // R97-016 / R97-017: preview of the vessel's web link ?>
   </div>
   <div class="btn-row">
@@ -65,6 +65,13 @@ layout_head($v['name'], 'vessels');
     <?php if ($staff): ?><a class="btn btn--ghost btn--sm" href="<?= url('vessel_edit', ['id' => $id]) ?>">✎ <?= tt('btn.edit') ?></a><?php endif; ?>
   </div>
 </div>
+<?php if (function_exists('vm_ident')): $vid_ = vm_ident($v); /* R97-447: the identification of the vessel, always in the same order */ ?>
+<div class="card v-id" id="v-id">
+  <div class="v-id-h"><span class="v-id-t">ID</span><span class="hint"><?= tt('v.id_title') ?></span></div>
+  <div class="v-id-g"><?php foreach ($vid_ as $ik => [$il, $iv]): ?><div class="v-id-c"><span class="v-id-l"><?= e($il) ?></span><span class="v-id-v<?= $iv === '' ? ' is-empty' : '' ?>"><?= $iv === '' ? '—' : e($iv) ?></span></div><?php endforeach; ?></div>
+</div>
+<style>.v-id{padding:12px 16px}.v-id-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.v-id-t{font-weight:800;letter-spacing:.08em;background:var(--navy,#1F3A5F);color:#fff;border-radius:6px;padding:2px 10px;border-bottom:2px solid var(--gold,#C9A227)}.v-id-e{margin-left:auto}.v-id-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.v-id-c{display:flex;flex-direction:column;gap:2px;border-left:3px solid var(--gold,#C9A227);padding:2px 0 2px 10px;min-width:0}.v-id-l{font-size:.72em;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#6b7280)}.v-id-v{font-weight:700;font-size:1.05em;overflow-wrap:anywhere}.v-id-v.is-empty{color:var(--muted,#9aa3af);font-weight:400}@media (max-width:820px){.v-id-g{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{.v-id-e{display:none}}</style>
+<?php endif; ?>
 
 <div class="kpi kpi--6" style="margin-bottom:16px;">
   <a class="stat" href="<?= url('projects', ['vessel' => $id]) ?>"><b><?= $s['projects'] ?><span class="sub">/ <?= $s['subs'] ?></span></b><?= tt('vh.k_projects') ?></a>

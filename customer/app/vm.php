@@ -366,7 +366,13 @@ function vm_imo_ok(string $imo): bool {
 }
 const VM_IMP_MAX = 3 * 1048576;   // the particulars workbook
 const VM_IMP_ROWS = 2000;
-const VM_IMP_FIELDS = ['imo' => 16, 'class_society' => 80, 'flag' => 80, 'yard' => 120, 'info_url' => 500];
+const VM_IMP_FIELDS = ['imo' => 16, 'class_society' => 80, 'flag' => 80, 'yard' => 120, 'year_built' => 4, 'info_url' => 500];
+/** R97-447: year of build on the vessel record. */
+function vm_yb_col(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM vessels LIKE 'year_built'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** A year of build as typed: '' = none, null = not a plausible year (1850 … next year + 5). */
+function vm_year_clean(string $v): ?string { $v = trim($v); if ($v === '') return ''; if (!preg_match('/^(\d{4})(?:\.0+)?$/', $v, $m)) return null; $y = (int)$m[1]; return $y >= 1850 && $y <= (int)date('Y') + 6 ? (string)$y : null; }
+/** The identification of a vessel, in the order shown: [key => [label, value]] - IMO, class, flag, year of build, shipyard. */
+function vm_ident(array $v): array { return ['imo' => [t('v.imo'), trim((string)($v['imo'] ?? ''))], 'class' => [t('v.class'), trim((string)($v['class_society'] ?? ''))], 'flag' => [t('v.flag'), trim((string)($v['flag'] ?? ''))], 'year' => [t('v.year_built'), !empty($v['year_built']) ? (string)(int)$v['year_built'] : ''], 'yard' => [t('v.shipyard'), trim((string)($v['yard'] ?? ''))]]; }
 function vm_imp_dir(): string { $d = cp_storage() . '/vmimp'; if (!is_dir($d)) @mkdir($d, 0750, true); return $d; }
 function vm_imp_path(string $token): ?string { if (!preg_match('/^[a-f0-9]{32}$/', $token) || empty($_SESSION['vm_imp'][$token])) return null; $p = vm_imp_dir() . '/' . $token . '.xlsx'; return is_file($p) ? $p : null; }
 /** Keep the uploaded workbook for the review step (administrators; session-bound random name; files older than a day are removed). */
@@ -399,6 +405,7 @@ function vm_imp_plan(string $path): array {
         elseif (!isset($col['class_society']) && preg_match('/^class/u', $h)) $col['class_society'] = $i;
         elseif (!isset($col['flag']) && preg_match('/^flag/u', $h)) $col['flag'] = $i;
         elseif (!isset($col['yard']) && preg_match('/^(yard|builder|shipyard)/u', $h)) $col['yard'] = $i;
+        elseif (!isset($col['year_built']) && preg_match('/^(year|built|build|delivered|delivery year)/u', $h)) $col['year_built'] = $i;   // R97-447
         elseif (!isset($col['info_url']) && preg_match('/^(link|url|web ?link|web)/u', $h)) $col['info_url'] = $i;
         elseif (!isset($col['conf']) && preg_match('/^confidence/u', $h)) $col['conf'] = $i;
         elseif (!isset($col['note']) && preg_match('/^(note|remark)/u', $h)) $col['note'] = $i;
@@ -406,7 +413,7 @@ function vm_imp_plan(string $path): array {
     if (!isset($col['name'])) throw new RuntimeException(t('vi.no_name_col'));
     if (count($rows) > VM_IMP_ROWS) throw new RuntimeException(t('vi.too_many', ['n' => VM_IMP_ROWS]));
     $cf = vm_cf_col(); $uc = vm_url_col(); $byName = []; $byNorm = [];
-    foreach (all('SELECT id, name, imo, yard, ' . ($cf ? 'class_society, flag' : 'NULL AS class_society, NULL AS flag') . ', ' . ($uc ? 'info_url' : 'NULL AS info_url') . ' FROM vessels' . (vm_has() ? ' WHERE merged_into IS NULL' : '')) as $v) {
+    $yb = vm_yb_col(); foreach (all('SELECT id, name, imo, yard, ' . ($yb ? 'year_built' : 'NULL AS year_built') . ', ' . ($cf ? 'class_society, flag' : 'NULL AS class_society, NULL AS flag') . ', ' . ($uc ? 'info_url' : 'NULL AS info_url') . ' FROM vessels' . (vm_has() ? ' WHERE merged_into IS NULL' : '')) as $v) {
         $byName[mb_strtolower(trim((string)$v['name']))] = $v; $k = function_exists('vm_norm') ? vm_norm((string)$v['name']) : ''; if ($k !== '') $byNorm[$k][] = $v;
     }
     $out = []; $n = ['rows' => 0, 'matched' => 0, 'unmatched' => 0, 'fill' => 0, 'nothing' => 0, 'bad' => 0]; $seen = [];
@@ -419,9 +426,10 @@ function vm_imp_plan(string $path): array {
         if (!$v) { $n['unmatched']++; $out[] = $row; continue; }
         $n['matched']++; if (isset($seen[(int)$v['id']])) { $row['warn'][] = t('vi.w_twice'); $out[] = $row; continue; } $seen[(int)$v['id']] = 1;
         foreach (VM_IMP_FIELDS as $f => $max) {
-            if (!isset($col[$f]) || (!$cf && ($f === 'class_society' || $f === 'flag')) || (!$uc && $f === 'info_url')) continue;
+            if (!isset($col[$f]) || (!$cf && ($f === 'class_society' || $f === 'flag')) || (!$uc && $f === 'info_url') || (!$yb && $f === 'year_built')) continue;
             $new = vm_imp_val($r[$col[$f]] ?? '', $max); if ($new === '') continue; $cur = trim((string)($v[$f] ?? ''));
             if ($f === 'imo') { $new = preg_replace('/\D/', '', $new); if (!vm_imo_ok($new)) { $row['warn'][] = t('vi.w_imo', ['v' => mb_substr((string)($r[$col[$f]] ?? ''), 0, 20)]); $n['bad']++; continue; } }
+            if ($f === 'year_built') { $yv = vm_year_clean($new); if ($yv === null || $yv === '') { $row['warn'][] = t('vi.w_year', ['v' => mb_substr($new, 0, 12)]); $n['bad']++; continue; } $new = $yv; if ((int)$cur === 0) $cur = ''; }
             if ($f === 'info_url') { $u = vm_url_clean($new); if ($u === null || $u === '') { $row['warn'][] = t('vi.w_url'); $n['bad']++; continue; } $new = $u; }
             if ($cur !== '') { if ($f === 'imo' && $cur !== $new) $row['warn'][] = t('vi.w_imo_diff', ['a' => $cur, 'b' => $new]); continue; }   // filled fields stay
             $row['set'][$f] = $new;

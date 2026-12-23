@@ -7,6 +7,7 @@ return [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
       'Version 1.342.6: nothing changes for you. The lists of In / Out that your manager and HR use open faster.',
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
+      'Vessels (v1.345.0): the page of a vessel starts with the ID card - IMO, class, flag, year of build and shipyard. A dash means the value is not recorded; tell the office or press Edit to complete it.',
       'Offers and parts (v1.344.0): on a free line, if the part is not in the inventory the form offers to create it; on an inventory line you may tick another code and description for the customer; when the offer is approved, the card Parts to Procurement sends the parts you tick to Procurement as a request for quotation or a purchase order request.',
       'Offers (v1.343.6): on a free line, type part of the code or of the description and choose the item of the inventory from the list under the field. With the assistant switched on, Propose part suggests the part from the inventory, from online sources or from other makers; check every proposal before you add the line.',
       'My leave (v1.343.5): a leave that needs a supporting document must be followed by the document. If it is not handed in, HR may charge the leave to your annual leave from the third day after it was registered; you are told by notification and you see the change on the entry in My leave.',

@@ -3,7 +3,7 @@
 require __DIR__ . '/_layout.php';
 $u = require_cp_admin(); $token = (string)($_GET['t'] ?? ''); $path = $token !== '' ? vm_imp_path($token) : null; $P = null; $err = null;
 if ($token !== '' && !$path) $err = t('vi.expired'); elseif ($path) { try { $P = vm_imp_plan($path); } catch (Throwable $e) { $err = $e->getMessage(); } }
-$lab = ['imo' => t('v.imo'), 'class_society' => t('v.class'), 'flag' => t('v.flag'), 'yard' => t('v.yard'), 'info_url' => t('vi.link')];
+$lab = ['imo' => t('v.imo'), 'class_society' => t('v.class'), 'flag' => t('v.flag'), 'yard' => t('v.yard'), 'year_built' => t('v.year_built'), 'info_url' => t('vi.link')];
 layout_head(t('vi.title'), 'vessels');
 ?>
 <p class="eyebrow"><a href="<?= url('vessels') ?>"><?= tt('nav.vessels') ?></a> › <?= tt('vi.title') ?></p>

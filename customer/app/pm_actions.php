@@ -880,6 +880,7 @@ function pm_handle_action(string $action, string $page): bool {
             $id   = (int)($_POST['id'] ?? 0);
             $name = (string)$str('name', 120);
             if ($name === '') throw new RuntimeException(t('v.need_name'));
+            if (isset($_POST['year_built']) && function_exists('vm_year_clean') && vm_year_clean((string)$_POST['year_built']) === null) throw new RuntimeException(t('v.year_bad'));   // R97-447: checked before anything is written
             $cid  = (int)($_POST['customer_id'] ?? 0) ?: null;
             if (function_exists('vm_has') && vm_has()) {                                          // R30-001: canonical name, one record per hull
                 $name = vm_canonical($name);
@@ -898,6 +899,7 @@ function pm_handle_action(string $action, string $page): bool {
                 foreach (preg_split('/[\r\n;]+/', (string)($_POST['aliases'] ?? '')) as $al) if (trim($al) !== '') vm_alias_add($id, trim($al), 'manual');
             }
             if (function_exists('vm_cf_col') && vm_cf_col() && (isset($_POST['class_society']) || isset($_POST['flag']))) q('UPDATE vessels SET class_society = ?, flag = ? WHERE id = ?', [$str('class_society', 80) ?: null, $str('flag', 80) ?: null, $id]);   // R97-025
+            if (function_exists('vm_yb_col') && vm_yb_col() && isset($_POST['year_built'])) { $yb = vm_year_clean((string)$_POST['year_built']); if ($yb === null) throw new RuntimeException(t('v.year_bad')); q('UPDATE vessels SET year_built = ? WHERE id = ?', [$yb !== '' ? (int)$yb : null, $id]); }   // R97-447
             if (function_exists('vm_url_col') && vm_url_col() && isset($_POST['info_url'])) { $iu = vm_url_clean((string)$_POST['info_url']); if ($iu === null) throw new RuntimeException(t('v.url_bad')); $wasU = (string) scalar('SELECT info_url FROM vessels WHERE id = ?', [$id]); q('UPDATE vessels SET info_url = ? WHERE id = ?', [$iu !== '' ? $iu : null, $id]);
                 if (function_exists('vm_prev_col') && vm_prev_col() && ($wasU !== $iu || ($iu !== '' && !scalar('SELECT info_checked_at FROM vessels WHERE id = ?', [$id])))) { try { vm_url_preview_store($id, true); } catch (Throwable $e) {} } }   // R97-016 / R97-017: the preview is read once, when the link changes
             if (function_exists('vo_sync')) vo_sync($id);   // R95-005: a changed customer becomes an ownership period
