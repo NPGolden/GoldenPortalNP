@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.345.0';
+const CP_VERSION = '1.346.0';
 const CP_BUILD   = '2026-12-23';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-448', 'version' => '1.346.0', 'date' => '2026-12-23', 'title' => 'Parts of an offer to Procurement: always as request for quotation; Procurement edits a submitted requisition (quantity, price, needed-by date, lines); cancelled or deleted requisition frees the offer lines; Procurement told of every new RFQ and PO', 'db' => 'install/migrate_cp_r97_448_pr_line_price_fixed.sql', 'check' => 'r9dh'],
         ['ref' => 'GAS-CP-R97-447', 'version' => '1.345.0', 'date' => '2026-12-23', 'title' => 'Vessels: identification of the vessel - IMO, class, flag, year of build and shipyard - shown as the ID card at the top of the vessel page; year of build added to the record, form, import and export', 'db' => 'install/migrate_cp_r97_447_vessel_year_built.sql', 'check' => 'r9dg'],
         ['ref' => 'GAS-CP-R97-446', 'version' => '1.344.0', 'date' => '2026-12-23', 'title' => 'Offers and parts: a part not in the inventory is proposed to be created from the line; another code and description for the customer on an inventory line; parts of an approved offer sent to Procurement as RFQ or PO request', 'db' => 'install/migrate_cp_r97_446_offer_parts.sql', 'check' => 'r9df'],
         ['ref' => 'GAS-CP-R97-445', 'version' => '1.343.6', 'date' => '2026-12-23', 'title' => 'Offers: the free line searches the inventory while typing (part of the code, maker part number, description); assistant proposes the part from the inventory, online sources or other makers', 'db' => null, 'check' => null],
@@ -975,6 +976,7 @@ function cp_migration_state(): array {
         'r9de' => $has("SHOW TABLES LIKE 'ts_daily_miss'"),   // R97-439
         'r9df' => $has("SHOW COLUMNS FROM offer_lines LIKE 'alias_on'"),   // R97-446
         'r9dg' => $has("SHOW COLUMNS FROM vessels LIKE 'year_built'"),   // R97-447
+        'r9dh' => $has("SHOW COLUMNS FROM pr_lines LIKE 'price_fixed'"),   // R97-448
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

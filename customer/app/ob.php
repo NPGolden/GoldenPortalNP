@@ -434,6 +434,8 @@ function ob_item_new(array $o, array $d): int {
 }
 /** The offer is approved (or won): its parts can go to Procurement. */
 function ob_proc_can(array $o): bool { return ob_can() && ob_alias_has() && function_exists('prq_has') && prq_has() && function_exists('of_activating_statuses') && in_array((string)$o['status'], of_activating_statuses(), true); }
+/** R97-448: the line is on a live requisition - the requisition line still exists and neither it nor its requisition is cancelled or rejected. A deleted requisition leaves the line free. */
+function ob_proc_sent(array $l): bool { return !empty($l['pr_line_id']) && !empty($l['pr_id']) && !in_array((string)$l['pr_status'], ['cancelled', 'rejected'], true) && (string)$l['pr_line_status'] !== 'cancelled'; }
 /** Inventory lines of the offer with what was already sent: [line + pr_no, pr_status, pr_id, free]. */
 function ob_proc_lines(int $offerId): array {
     if (!ob_alias_has()) return [];
@@ -444,9 +446,9 @@ function ob_proc_lines(int $offerId): array {
 function ob_to_procurement_from_post(array $o): int {
     if (!ob_proc_can($o)) throw new RuntimeException(t(ob_can() ? 'ob.proc_not_approved' : 'err.noaccess'));
     $oid = (int)$o['id']; $pid = (int)$o['project_id']; if (!$pid) throw new RuntimeException(t('prq.need_project'));
-    $sid = (int)($o['subproject_id'] ?? 0) ?: null; $wanted = ($_POST['wanted'] ?? '') === 'po' ? 'po' : 'rfq';
+    $sid = (int)($o['subproject_id'] ?? 0) ?: null; $wanted = 'rfq';   /* R97-448: always a request for quotation - Procurement decides the order */
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['line'] ?? []))))); if (!$ids) throw new RuntimeException(t('ob.proc_none'));
-    $rows = []; foreach (ob_proc_lines($oid) as $l) { if (!in_array((int)$l['id'], $ids, true)) continue; if (!empty($l['pr_line_id']) && !in_array((string)$l['pr_status'], ['cancelled', 'rejected'], true) && (string)$l['pr_line_status'] !== 'cancelled') throw new RuntimeException(t('ob.proc_sent_already', ['c' => (string)$l['item_code'], 'no' => (string)$l['pr_no']]));
+    $rows = []; foreach (ob_proc_lines($oid) as $l) { if (!in_array((int)$l['id'], $ids, true)) continue; if (ob_proc_sent($l)) throw new RuntimeException(t('ob.proc_sent_already', ['c' => (string)$l['item_code'], 'no' => (string)$l['pr_no']]));
         $qty = round((float) str_replace(',', '.', (string)($_POST['qty'][(int)$l['id']] ?? $l['qty'])), 2); if ($qty <= 0 || $qty > 1000000) throw new RuntimeException(t('prq.need_qty')); $rows[] = [$l, $qty]; }
     if (!$rows) throw new RuntimeException(t('ob.proc_none'));
     $need = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['need_date'] ?? '')) ? (string)$_POST['need_date'] : null; $prio = in_array($_POST['priority'] ?? '', PRQ_PRIORITIES, true) ? (string)$_POST['priority'] : 'normal';

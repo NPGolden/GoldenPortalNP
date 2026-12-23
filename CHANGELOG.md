@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.345.0** (build 2026-12-23). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.346.0** (build 2026-12-23). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.346.0 | GAS-CP-R97-448 | 2026-12-23 | Parts of an offer to Procurement: always as request for quotation; Procurement edits a submitted requisition (quantity, price, needed-by date, lines); cancelled or deleted requisition frees the offer lines; Procurement told of every new RFQ and PO | `install/migrate_cp_r97_448_pr_line_price_fixed.sql` |
 | 1.345.0 | GAS-CP-R97-447 | 2026-12-23 | Vessels: identification of the vessel - IMO, class, flag, year of build and shipyard - shown as the ID card at the top of the vessel page; year of build added to the record, form, import and export | `install/migrate_cp_r97_447_vessel_year_built.sql` |
 | 1.344.0 | GAS-CP-R97-446 | 2026-12-23 | Offers and parts: a part not in the inventory is proposed to be created from the line; another code and description for the customer on an inventory line; parts of an approved offer sent to Procurement as RFQ or PO request | `install/migrate_cp_r97_446_offer_parts.sql` |
 | 1.343.6 | GAS-CP-R97-445 | 2026-12-23 | Offers: the free line searches the inventory while typing (part of the code, maker part number, description); assistant proposes the part from the inventory, online sources or other makers | — |

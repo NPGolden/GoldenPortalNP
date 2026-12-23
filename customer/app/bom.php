@@ -536,7 +536,7 @@ function bom_to_po(int $bid, int $fallback = 0): array {
         $no = po_number('po', $br);
         q('INSERT INTO po_orders (kind, po_no, branch_id, supplier_id, project_id, subproject_id, title, currency, incoterms, terms_days, advance_pct, warehouse_id, vat_pct, supplier_email, internal_note, created_by, created_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
           ['po', $no, $br, (int)$sup, (int)$b['project_id'], (int)$b['subproject_id'], mb_substr(t('bom.po_title', ['r' => $rev, 't' => $b['title'] ?: $b['sub_name']]), 0, 160), (string)(($S['sup_currency'] ?? '') ?: 'EUR'), $S['incoterms'] ?? null, $S['terms_days'] ?? null, $S['advance_pct'] ?? null, stk_default_wh(), 0, $S['email'] ?? null, t('bom.from_bom', ['r' => $rev]), (int)$u['id'], $u['full_name']]);
-        $oid = (int) db()->lastInsertId(); $seq = 0;
+        $oid = (int) db()->lastInsertId(); if (function_exists('po_nf_new')) po_nf_new($oid);   /* R97-448 */ $seq = 0;
         foreach ($g['lines'] as $l) {
             $price = null; $origin = null; $it = $l['item_id'] ? stk_item((int)$l['item_id']) : null;
             $useBom = ($b['price_src'] ?? 'last') === 'bom' && ($l['bom_price'] ?? null) !== null;   // R97-137

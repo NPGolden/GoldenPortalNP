@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Procurement (v1.346.0): requisitions from offers always ask for a quotation, Procurement edits submitted requisitions and is told of new orders; nothing changes for HR.',
       'Vessels (v1.345.0): the page of a vessel shows its identification (IMO, class, flag, year of build, shipyard); nothing changes for HR.',
       'Offers and parts (v1.344.0): new item from an offer line, wording for the customer and parts to Procurement; nothing changes for HR.',
       'Offers (v1.343.6): the free line of an offer searches the inventory and the assistant can propose parts; nothing changes for HR.',

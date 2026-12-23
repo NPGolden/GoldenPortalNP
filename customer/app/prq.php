@@ -59,7 +59,16 @@ function prq_can_view(array $r): bool {
     if ((int)$r['requester_id'] === (int)$u['id']) return true;
     return prq_is_pm((int)$r['project_id']);
 }
-function prq_can_edit(array $r): bool { $u = current_user(); return $u && in_array($r['status'], ['draft'], true) && ((int)$r['requester_id'] === (int)$u['id'] || pr_admin()); }
+function prq_can_edit(array $r): bool { $u = current_user(); if (!$u) return false; if ($r['status'] === 'draft') return (int)$r['requester_id'] === (int)$u['id'] || pr_admin();
+    return $r['status'] === 'submitted' && pr_admin();   /* R97-448: Procurement completes a submitted requisition before it decides - quantity, estimated price, needed-by date, lines */ }
+/** R97-448: the offer lines that were sent with this requisition are free again (requisition cancelled or deleted), so Sales can send them once more. */
+function prq_offer_release(int $rid, string $why): void {
+    try { if (!function_exists('ob_alias_has') || !ob_alias_has()) return; $r = one('SELECT pr_no, offer_id FROM pr_requests WHERE id = ?', [$rid]);
+        $n = q('UPDATE offer_lines SET pr_line_id = NULL WHERE pr_line_id IN (SELECT id FROM pr_lines WHERE request_id = ?)', [$rid])->rowCount();
+        if ($r && !empty($r['offer_id']) && function_exists('of_event')) of_event((int)$r['offer_id'], 'edited', t('ob.ev_proc_back', ['no' => (string)$r['pr_no'], 'w' => $why]));
+        if ($n && $r && !empty($r['offer_id']) && function_exists('nf_push')) { $by = (int) scalar('SELECT requester_id FROM pr_requests WHERE id = ?', [$rid]); $u = current_user(); if ($by) nf_push([$by], 'work:prq_offer_back', 'prq:' . $rid . ':back', t('ob.nf_proc_back', ['no' => (string)$r['pr_no'], 'w' => $why]), null, url('offer', ['id' => (int)$r['offer_id']]) . '#ob-proc', (int)($u['id'] ?? 0) ?: null, $u['full_name'] ?? null); }
+    } catch (Throwable $e) { error_log('[prq] offer release: ' . $e->getMessage()); }
+}
 function prq_mgmt_ids(): array { try { return array_values(array_unique(array_merge(function_exists('hr_owner_ids') ? hr_owner_ids() : [], array_map('intval', array_column(all("SELECT cu.id FROM customer_users cu JOIN staff_roles r ON r.id = cu.staff_role_id WHERE cu.is_active = 1 AND LOWER(TRIM(r.name)) IN ('general manager','managing director')"), 'id'))))); } catch (Throwable $e) { return []; } }
 function prq_proc_ids(): array { try { return array_map('intval', array_column(all("SELECT id FROM customer_users WHERE is_active = 1 AND role IN ('staff','admin') AND can_procurement = 1"), 'id')); } catch (Throwable $e) { return []; } }
 function prq_pill(string $s): string { return pill(PRQ_TONE[$s] ?? 'mute', t('prq.s_' . $s)); }
@@ -125,8 +134,10 @@ function prq_budget(?int $sid, int $excludeReq = 0): array {
     if ($out['parts_budget'] !== null) $out['available'] = $out['parts_budget'] - $out['committed'] - $out['actual'];
     return $out;
 }
+function prq_fix_has(): bool { static $h = null; if ($h === null) { try { $h = prq_has() && (bool) scalar("SHOW COLUMNS FROM pr_lines LIKE 'price_fixed'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** Estimate of a line: the pricing rule of Settings › Procurement on the item's price history, else the last price. Free-text lines carry what the requester typed. */
 function prq_line_estimate(array $l, string $src = 'last'): array {
+    if (!empty($l['price_fixed']) && isset($l['est_price']) && $l['est_price'] !== null) return ['price' => (float)$l['est_price'], 'origin' => t('prq.est_fixed')];   // R97-448: typed by Procurement on the line - it stays
     $bp = isset($l['bom_price']) && $l['bom_price'] !== null ? (float)$l['bom_price'] : null;   // R97-137: the unit price of the BOM file
     if ($src === 'bom' && $bp !== null) return ['price' => $bp, 'origin' => t('prq.est_bom')];
     if (!empty($l['item_id'])) { $it = stk_item((int)$l['item_id']); if ($it) { $p = stk_price_proposal($it); if ($p['price'] !== null) return ['price' => $p['price'], 'origin' => mb_substr($p['origin'], 0, 160)]; if ($it['last_price'] !== null) return ['price' => (float)$it['last_price'], 'origin' => t('stk.rule_last')]; } }
@@ -197,12 +208,20 @@ function prq_line_save_from_post(): int {
         q('INSERT INTO pr_lines (request_id, seq, item_id, description, maker, part_no, unit, qty, est_price, need_date, note) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$rid, $seq, $itemId, $desc, $maker, $pn, $unit, $qty, $est, $need, $note]);
         $lid = (int) db()->lastInsertId();
     }
+    if (prq_fix_has()) {   // R97-448: on an inventory line a price typed by Procurement that differs from the pricing rule is kept; emptied or equal to the rule = the rule again
+        $fix = 0; if ($it && $est !== null && pr_admin()) { $rule = prq_line_estimate(['item_id' => $itemId, 'est_price' => null, 'bom_price' => function_exists('bom_price_has') && bom_price_has() ? scalar('SELECT bom_price FROM pr_lines WHERE id = ?', [$lid]) : null, 'price_fixed' => 0], function_exists('bom_price_has') && bom_price_has() ? (string) scalar('SELECT price_src FROM pr_requests WHERE id = ?', [$rid]) : 'last')['price']; $fix = $rule === null || abs((float)$rule - $est) > 0.00005 ? 1 : 0; }
+        q('UPDATE pr_lines SET price_fixed = ?' . ($fix ? ', est_price = ?' : '') . ' WHERE id = ?', $fix ? [1, $est, $lid] : [0, $lid]);
+    }
     prq_recalc($rid);
+    if ($r['status'] === 'submitted') prq_event($rid, 'edit', mb_substr(t('prq.ev_line_proc', ['d' => $desc, 'q' => rtrim(rtrim(number_format($qty, 3, '.', ''), '0'), '.')]), 0, 250));   // R97-448: a change after submission is written in the history
     return $lid;
 }
 function prq_line_delete(int $rid, int $lid): void {
     require_prq(); $r = prq_load($rid); if (!$r || !prq_can_edit($r)) throw new RuntimeException(t('err.noaccess'));
+    $was = (string) scalar('SELECT description FROM pr_lines WHERE id = ? AND request_id = ?', [$lid, $rid]);
+    if (function_exists('ob_alias_has') && ob_alias_has()) q('UPDATE offer_lines SET pr_line_id = NULL WHERE pr_line_id = ?', [$lid]);   // R97-448: the offer line can be sent again
     q('DELETE FROM pr_lines WHERE id = ? AND request_id = ?', [$lid, $rid]); prq_recalc($rid);
+    if ($r['status'] === 'submitted' && $was !== '') prq_event($rid, 'edit', mb_substr(t('prq.ev_line_proc_del', ['d' => $was]), 0, 250));
 }
 function prq_notify(array $ids, int $rid, string $kind, string $title, ?string $body = null): void {
     if (!function_exists('nf_push') || !$ids) return; $u = current_user();
@@ -397,6 +416,7 @@ function prq_cancel_x(int $rid, string $note): void {
     foreach (all("SELECT * FROM pr_lines WHERE request_id = ? AND qty_reserved > 0", [$rid]) as $l) prq_rsv_take($l, (float)$l['qty_reserved']);   // R97-215: from every warehouse that holds it
     q("UPDATE pr_lines SET qty_reserved = 0, status = 'cancelled' WHERE request_id = ? AND status NOT IN ('issued')", [$rid]);
     q('UPDATE pr_requests SET status = ? WHERE id = ?', ['cancelled', $rid]); prq_event($rid, 'cancel', $note ?: null);
+    prq_offer_release($rid, t('prq.s_cancelled'));   // R97-448
     if (!$own) prq_notify([(int)$r['requester_id']], $rid, 'prq_cancelled', t('prq.nf_cancelled', ['no' => $r['pr_no']]), $note ?: null);
     cache_bump_later('inv');
 }
