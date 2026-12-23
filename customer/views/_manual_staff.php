@@ -7,6 +7,7 @@ return [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
       'Version 1.342.6: nothing changes for you. The lists of In / Out that your manager and HR use open faster.',
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
+      'Offers (v1.343.6): on a free line, type part of the code or of the description and choose the item of the inventory from the list under the field. With the assistant switched on, Propose part suggests the part from the inventory, from online sources or from other makers; check every proposal before you add the line.',
       'My leave (v1.343.5): a leave that needs a supporting document must be followed by the document. If it is not handed in, HR may charge the leave to your annual leave from the third day after it was registered; you are told by notification and you see the change on the entry in My leave.',
       'My leave (v1.343.4): when you ask for annual leave in the next year, the days you still have from this year are counted first, up to the limit the company allows to be carried over. Your balance of the next year shows them as carried over.',
       'Service app - new service report (v1.343.3): choose the planned work at the top and the vessel, customer, place, project and sub-project are filled, also when you do not otherwise see that project in your lists. If the vessel or the project of a planned work is still wrong, close and open the app once so that it takes its new files, and tell the office.',

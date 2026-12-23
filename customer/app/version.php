@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.343.5';
+const CP_VERSION = '1.343.6';
 const CP_BUILD   = '2026-12-23';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-445', 'version' => '1.343.6', 'date' => '2026-12-23', 'title' => 'Offers: the free line searches the inventory while typing (part of the code, maker part number, description); assistant proposes the part from the inventory, online sources or other makers', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-444', 'version' => '1.343.5', 'date' => '2026-12-23', 'title' => 'HR leave: a leave whose supporting document is missing for 3 days is charged to the annual leave by HR with one press (type changed, employee told, logged)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-443', 'version' => '1.343.4', 'date' => '2026-12-23', 'title' => 'HR leave: annual leave asked for the next year is taken first from what is left of the running year (carry-over counted before the roll-over)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-442', 'version' => '1.343.3', 'date' => '2026-12-23', 'title' => 'Service app: the planned work fills vessel, project and sub-project of a new service report also when they are not in the lists of the phone; report on a planned work always accepted', 'db' => null, 'check' => null],
