@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.343.6';
+const CP_VERSION = '1.344.0';
 const CP_BUILD   = '2026-12-23';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-446', 'version' => '1.344.0', 'date' => '2026-12-23', 'title' => 'Offers and parts: a part not in the inventory is proposed to be created from the line; another code and description for the customer on an inventory line; parts of an approved offer sent to Procurement as RFQ or PO request', 'db' => 'install/migrate_cp_r97_446_offer_parts.sql', 'check' => 'r9df'],
         ['ref' => 'GAS-CP-R97-445', 'version' => '1.343.6', 'date' => '2026-12-23', 'title' => 'Offers: the free line searches the inventory while typing (part of the code, maker part number, description); assistant proposes the part from the inventory, online sources or other makers', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-444', 'version' => '1.343.5', 'date' => '2026-12-23', 'title' => 'HR leave: a leave whose supporting document is missing for 3 days is charged to the annual leave by HR with one press (type changed, employee told, logged)', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-443', 'version' => '1.343.4', 'date' => '2026-12-23', 'title' => 'HR leave: annual leave asked for the next year is taken first from what is left of the running year (carry-over counted before the roll-over)', 'db' => null, 'check' => null],
@@ -971,6 +972,7 @@ function cp_migration_state(): array {
         'r9dc' => $has("SHOW COLUMNS FROM inv_delivery_notes LIKE 'sup_purpose'"),   // R97-428
         'r9dd' => $has("SHOW TABLES LIKE 'vessel_docs'"),   // R97-431
         'r9de' => $has("SHOW TABLES LIKE 'ts_daily_miss'"),   // R97-439
+        'r9df' => $has("SHOW COLUMNS FROM offer_lines LIKE 'alias_on'"),   // R97-446
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

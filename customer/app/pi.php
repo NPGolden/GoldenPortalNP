@@ -68,7 +68,7 @@ function oc_convert(int $offerId, int $sid): int {
     $nid = (int) db()->lastInsertId();
     if ($ob && function_exists('ob_delivery_has') && ob_delivery_has()) q('UPDATE offers SET delivery_parts = ?, delivery_labour = ? WHERE id = ?', [$o['delivery_parts'] ?? null, $o['delivery_labour'] ?? null, $nid]);   // R97-036: the firm offer keeps the delivery times
     if ($ob) {
-        foreach (ob_lines($offerId) as $l) q('INSERT INTO offer_lines (offer_id, seq, kind, rate_item_id, erp_code, description, unit, zone, qty, unit_price, discount_pct, line_total, notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$nid, $l['seq'], $l['kind'], $l['rate_item_id'], $l['erp_code'], $l['description'], $l['unit'], $l['zone'], $l['qty'], $l['unit_price'], $l['discount_pct'], $l['line_total'], $l['notes']]);
+        foreach (ob_lines($offerId) as $l) (q('INSERT INTO offer_lines (offer_id, seq, kind, rate_item_id, erp_code, description, unit, zone, qty, unit_price, discount_pct, line_total, notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$nid, $l['seq'], $l['kind'], $l['rate_item_id'], $l['erp_code'], $l['description'], $l['unit'], $l['zone'], $l['qty'], $l['unit_price'], $l['discount_pct'], $l['line_total'], $l['notes']]) || true) && function_exists('ob_line_copy_extra') && ob_line_copy_extra($l, (int) db()->lastInsertId());   /* R97-446: the firm offer keeps the inventory item and the wording for the customer */
         try { foreach (all('SELECT * FROM offer_blocks WHERE offer_id = ?', [$offerId]) as $b) q('INSERT INTO offer_blocks (offer_id, block_key, seq, title, body) VALUES (?,?,?,?,?)', [$nid, $b['block_key'], $b['seq'], $b['title'], $b['body']]); } catch (Throwable $e) {}
         try { ob_recalc($nid); } catch (Throwable $e) {}
     }

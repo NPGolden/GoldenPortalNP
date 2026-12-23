@@ -171,6 +171,7 @@ function ob_line_save_from_post(array $o): int {
     $price = of_parse_amount((string)($_POST['unit_price'] ?? '0'));
     $desc = mb_substr(trim((string)($_POST['description'] ?? '')), 0, 400); $unit = mb_substr(trim((string)($_POST['unit'] ?? '')), 0, 20); $erp = mb_substr(trim((string)($_POST['erp_code'] ?? '')), 0, 30);
     $notes = mb_substr(trim((string)($_POST['notes'] ?? '')), 0, 255) ?: null; $itemId = null;
+    if (!empty($_POST['new_item']) && in_array($kind, ['free', 'item'], true) && empty($_POST['item_id'])) { $_POST['item_id'] = ob_item_new($o, ['code' => $_POST['new_code'] ?? '', 'description' => $desc, 'maker' => $_POST['new_maker'] ?? '', 'part_no' => $_POST['new_part_no'] ?? '', 'unit' => $unit ?: 'pcs', 'category_id' => $_POST['new_category_id'] ?? 0]); $kind = 'item'; }   // R97-446: the part is not in the inventory - created from the offer, the line becomes an inventory item
     if ($kind === 'rate' && ($rid = (int)($_POST['rate_item_id'] ?? 0))) {
         $it = rl_item($rid); if (!$it) throw new RuntimeException(t('err.notfound'));
         $itemId = $rid; $erp = $erp ?: (string)$it['erp_code']; $desc = $desc ?: (string)$it['description']; $unit = $unit ?: (string)$it['unit'];
@@ -185,20 +186,24 @@ function ob_line_save_from_post(array $o): int {
         if ((empty($_POST['unit_price']) || $price <= 0) && $cost !== null) $price = round($cost * (1 + $margin / 100), 2);
     }
     if ($desc === '') throw new RuntimeException(t('ob.need_desc'));
+    $al = ob_alias_has() ? ob_alias_clean($kind === 'item' && !empty($_POST['alias_on']), (string)($_POST['alias_code'] ?? ''), (string)($_POST['alias_desc'] ?? '')) : null;   // R97-446: checked before anything is written
     if ($kind === 'text') { $qty = 0; $price = 0; $disc = 0; }
     $total = $kind === 'text' ? 0 : ob_line_total($qty, $price, $disc);
     if ($id) q('UPDATE offer_lines SET kind=?, rate_item_id=?, item_id=?, cost_price=?, margin_pct=?, erp_code=?, description=?, unit=?, zone=?, qty=?, unit_price=?, discount_pct=?, line_total=?, notes=? WHERE id=? AND offer_id=?', [$kind, $itemId, $invId, $cost, $margin, $erp, $desc, $unit, $zone, $qty, $price, $disc, $total, $notes, $id, $oid]);
     else { $seq = (int) scalar('SELECT COALESCE(MAX(seq), 0) + 10 FROM offer_lines WHERE offer_id = ?', [$oid]); q('INSERT INTO offer_lines (offer_id, seq, kind, rate_item_id, item_id, cost_price, margin_pct, erp_code, description, unit, zone, qty, unit_price, discount_pct, line_total, notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$oid, $seq, $kind, $itemId, $invId, $cost, $margin, $erp, $desc, $unit, $zone, $qty, $price, $disc, $total, $notes]); $id = (int) db()->lastInsertId(); }
+    if ($al !== null) q('UPDATE offer_lines SET alias_on = ?, alias_code = ?, alias_desc = ? WHERE id = ? AND offer_id = ?', [$al[0], $al[1], $al[2], $id, $oid]);   // R97-446
     ob_recalc($oid); of_event($oid, 'edited', t('ob.ev_lines'));
     return $id;
 }
 /** Quick-edit of all lines at once (qty / price / discount per row from the table). */
 function ob_lines_bulk_from_post(array $o): void {
     if (!ob_can()) throw new RuntimeException(t('err.noaccess'));
+    if (ob_alias_has()) foreach ((array)($_POST['ad'] ?? []) as $lid => $adv) ob_alias_clean(!empty($_POST['al'][$lid]), (string)($_POST['ac'][$lid] ?? ''), (string)$adv);   // R97-446: a tick without description stops the save before anything is written
     foreach ((array)($_POST['q'] ?? []) as $lid => $qv) {
         $lid = (int)$lid; $l = one('SELECT * FROM offer_lines WHERE id = ? AND offer_id = ?', [$lid, (int)$o['id']]); if (!$l || $l['kind'] === 'text') continue;
         $qty = max(0, (float) str_replace(',', '.', (string)$qv)); $price = of_parse_amount((string)($_POST['p'][$lid] ?? '0')); $disc = max(0, min(100, (float) str_replace(',', '.', (string)($_POST['d'][$lid] ?? '0'))));
         q('UPDATE offer_lines SET qty = ?, unit_price = ?, discount_pct = ?, line_total = ? WHERE id = ?', [$qty, $price, $disc, ob_line_total($qty, $price, $disc), $lid]);
+        if (ob_alias_has() && $l['kind'] === 'item' && isset($_POST['ad'][$lid])) { [$aon, $ac, $ad] = ob_alias_clean(!empty($_POST['al'][$lid]), (string)($_POST['ac'][$lid] ?? ''), (string)$_POST['ad'][$lid]); q('UPDATE offer_lines SET alias_on = ?, alias_code = ?, alias_desc = ? WHERE id = ?', [$aon, $ac, $ad, $lid]); }   // R97-446
     }
     if (isset($_POST['vat_pct'])) q('UPDATE offers SET vat_pct = ? WHERE id = ?', [max(0, min(100, (float) str_replace(',', '.', (string)$_POST['vat_pct']))), (int)$o['id']]);
     ob_recalc((int)$o['id']); of_event((int)$o['id'], 'edited', t('ob.ev_lines'));
@@ -215,7 +220,7 @@ function ob_line_move(int $offerId, int $lineId, int $dir): void {
 /* ---------------------------------------------------------------- document */
 function ob_money(float $v, string $cur): string { return number_format($v, 2, ',', '.') . ' ' . $cur; }
 function ob_doc_data(array $o): array {
-    $o['lines'] = ob_lines((int)$o['id']); ob_blocks_init($o); $o['blocks'] = ob_blocks((int)$o['id']); $o['vars'] = ob_vars($o);
+    $o['lines'] = array_map('ob_line_public', ob_lines((int)$o['id'])); /* R97-446: the document shows the code and description meant for the customer */ ob_blocks_init($o); $o['blocks'] = ob_blocks((int)$o['id']); $o['vars'] = ob_vars($o);
     $o['delivery_in_text'] = false; foreach ($o['blocks'] as $bx) if (trim((string)$bx['body']) !== '' && (str_contains((string)$bx['body'], '{delivery_parts}') || str_contains((string)$bx['body'], '{delivery_labour}'))) $o['delivery_in_text'] = true;   // R97-036
     foreach ($o['blocks'] as &$b) { $b['title'] = ob_fill($b['title'], $o['vars']); $b['body'] = ob_fill($b['body'], $o['vars']); } unset($b);
     return $o;
@@ -391,5 +396,77 @@ function ob_part_endpoint(): void {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_SERVER['HTTP_X_CSRF'] ?? '')) || (string)($_SESSION['csrf'] ?? '') === '') $out(['ok' => false, 'error' => t('err.noaccess')], 403);
     if (!function_exists('ob_part_can') || !ob_part_can()) $out(['ok' => false, 'error' => t('err.noaccess')], 403);
     try { $out(ob_part_propose((string)($_POST['text'] ?? ''))); } catch (Throwable $e) { error_log('[ob] part: ' . $e->getMessage()); $out(['ok' => false, 'error' => t('ai.failed')]); }
+}
+
+
+
+/* ------------------------------------------------------------ R97-446 — parts of an offer: created in the inventory from the line, shown to the customer under another code and description, sent to Procurement when the offer is approved */
+function ob_alias_has(): bool { static $h = null; if ($h === null) { try { $h = ob_has() && (bool) scalar("SHOW COLUMNS FROM offer_lines LIKE 'alias_on'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** [on, code, description] of the customer's wording; the tick needs a description. */
+function ob_alias_clean(bool $on, string $code, string $desc): array {
+    $code = mb_substr(trim($code), 0, 30); $desc = mb_substr(trim($desc), 0, 400);
+    if ($on && $desc === '') throw new RuntimeException(t('ob.alias_need'));
+    return [$on ? 1 : 0, $on && $code !== '' ? $code : null, $on ? $desc : null];
+}
+/** The line as the customer reads it: the other code and description when the tick is set (the code may be left empty). */
+function ob_line_public(array $ln): array { if (!empty($ln['alias_on']) && ($ln['kind'] ?? '') === 'item') { $ln['erp_code'] = (string)($ln['alias_code'] ?? ''); $ln['description'] = (string)($ln['alias_desc'] ?? ''); } return $ln; }
+/** What a copy of a line must keep beyond the printed fields: the inventory item with cost and margin, and the customer's wording. */
+function ob_line_copy_extra(array $from, int $newLineId): void {
+    try { q('UPDATE offer_lines SET item_id = ?, cost_price = ?, margin_pct = ? WHERE id = ?', [$from['item_id'] ?? null, $from['cost_price'] ?? null, $from['margin_pct'] ?? null, $newLineId]);
+        if (ob_alias_has()) q('UPDATE offer_lines SET alias_on = ?, alias_code = ?, alias_desc = ? WHERE id = ?', [(int)($from['alias_on'] ?? 0), $from['alias_code'] ?? null, $from['alias_desc'] ?? null, $newLineId]); } catch (Throwable $e) { error_log('[ob] copy line: ' . $e->getMessage()); }
+}
+/** A part that is not in the inventory is created from the offer line by the person who builds the offer; Procurement is told, to complete and check it. Returns the item id (an existing item with the same code is used as it is). */
+function ob_item_new(array $o, array $d): int {
+    if (!ob_can() || !function_exists('stk_has') || !stk_has()) throw new RuntimeException(t('err.noaccess'));
+    $desc = mb_substr(trim((string)($d['description'] ?? '')), 0, 255); if ($desc === '') throw new RuntimeException(t('ob.need_desc'));
+    $pn = mb_substr(trim((string)($d['part_no'] ?? '')), 0, 80); $maker = mb_substr(trim((string)($d['maker'] ?? '')), 0, 80); $code = mb_substr(trim((string)($d['code'] ?? '')), 0, 60);
+    if ($code === '' && $pn !== '' && preg_match(STK_CODE_RE, $pn)) $code = mb_substr($pn, 0, 60);   // no code typed: the maker part number
+    if ($code === '') { for ($i = 0; $i < 50; $i++) { $c = 'NEW-' . date('ymd') . '-' . str_pad((string)((int) scalar("SELECT COUNT(*) FROM inv_items WHERE code LIKE ?", ['NEW-' . date('ymd') . '-%']) + 1 + $i), 3, '0', STR_PAD_LEFT); if (!scalar('SELECT 1 FROM inv_items WHERE code = ?', [$c])) { $code = $c; break; } } }
+    if ($code === '' || !preg_match(STK_CODE_RE, $code)) throw new RuntimeException(t('stk.bad_code'));
+    if ($dup = scalar('SELECT id FROM inv_items WHERE code = ?', [$code])) return (int)$dup;
+    if ($pn !== '' && ($dup = scalar("SELECT id FROM inv_items WHERE factory_code = ? AND status <> 'blocked' LIMIT 1", [$pn]))) return (int)$dup;   // the same maker part number is already an item
+    $u = current_user(); $cat = (int)($d['category_id'] ?? 0); if ($cat && !scalar('SELECT 1 FROM inv_categories WHERE id = ?', [$cat])) $cat = 0;
+    q("INSERT INTO inv_items (code, description, category_id, unit, maker, factory_code, status, currency, created_by) VALUES (?,?,?,?,?,?,'active','EUR',?)", [$code, $desc, $cat ?: null, stk_unit_norm((string)($d['unit'] ?? 'pcs')), $maker ?: null, $pn ?: null, (int)($u['id'] ?? 0) ?: null]);
+    $id = (int) db()->lastInsertId(); if (function_exists('lot_cat_default')) { try { lot_cat_default($id); } catch (Throwable $e) {} }
+    of_event((int)$o['id'], 'edited', t('ob.ev_item_new', ['c' => $code]));
+    if (function_exists('nf_push') && function_exists('prq_proc_ids')) { try { nf_push(prq_proc_ids(), 'work:item_new', 'inv:new:' . $id, t('ob.nf_item_new', ['c' => $code]), mb_substr($desc, 0, 120) . ' · ' . (string)($o['offer_no'] ?? ''), url('inventory_item', ['id' => $id]), (int)($u['id'] ?? 0) ?: null, $u['full_name'] ?? null); } catch (Throwable $e) {} }
+    if (function_exists('cache_bump_later')) cache_bump_later('inv'); return $id;
+}
+/** The offer is approved (or won): its parts can go to Procurement. */
+function ob_proc_can(array $o): bool { return ob_can() && ob_alias_has() && function_exists('prq_has') && prq_has() && function_exists('of_activating_statuses') && in_array((string)$o['status'], of_activating_statuses(), true); }
+/** Inventory lines of the offer with what was already sent: [line + pr_no, pr_status, pr_id, free]. */
+function ob_proc_lines(int $offerId): array {
+    if (!ob_alias_has()) return [];
+    return all("SELECT l.*, i.code AS item_code, i.description AS item_desc, i.unit AS item_unit, i.maker, i.factory_code, (SELECT COALESCE(SUM(s.qty_on_hand - s.qty_reserved), 0) FROM inv_stock s WHERE s.item_id = l.item_id) AS free_qty, r.id AS pr_id, r.pr_no, r.status AS pr_status, r.wanted AS pr_wanted, pl.status AS pr_line_status
+                FROM offer_lines l JOIN inv_items i ON i.id = l.item_id LEFT JOIN pr_lines pl ON pl.id = l.pr_line_id LEFT JOIN pr_requests r ON r.id = pl.request_id WHERE l.offer_id = ? AND l.kind = 'item' ORDER BY l.seq, l.id", [$offerId]);
+}
+/** POST line[] (ids), qty[id], wanted rfq|po, need_date, priority, note — one requisition of the project with the ticked parts, submitted to Procurement. Returns the requisition id. */
+function ob_to_procurement_from_post(array $o): int {
+    if (!ob_proc_can($o)) throw new RuntimeException(t(ob_can() ? 'ob.proc_not_approved' : 'err.noaccess'));
+    $oid = (int)$o['id']; $pid = (int)$o['project_id']; if (!$pid) throw new RuntimeException(t('prq.need_project'));
+    $sid = (int)($o['subproject_id'] ?? 0) ?: null; $wanted = ($_POST['wanted'] ?? '') === 'po' ? 'po' : 'rfq';
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['line'] ?? []))))); if (!$ids) throw new RuntimeException(t('ob.proc_none'));
+    $rows = []; foreach (ob_proc_lines($oid) as $l) { if (!in_array((int)$l['id'], $ids, true)) continue; if (!empty($l['pr_line_id']) && !in_array((string)$l['pr_status'], ['cancelled', 'rejected'], true) && (string)$l['pr_line_status'] !== 'cancelled') throw new RuntimeException(t('ob.proc_sent_already', ['c' => (string)$l['item_code'], 'no' => (string)$l['pr_no']]));
+        $qty = round((float) str_replace(',', '.', (string)($_POST['qty'][(int)$l['id']] ?? $l['qty'])), 2); if ($qty <= 0 || $qty > 1000000) throw new RuntimeException(t('prq.need_qty')); $rows[] = [$l, $qty]; }
+    if (!$rows) throw new RuntimeException(t('ob.proc_none'));
+    $need = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['need_date'] ?? '')) ? (string)$_POST['need_date'] : null; $prio = in_array($_POST['priority'] ?? '', PRQ_PRIORITIES, true) ? (string)$_POST['priority'] : 'normal';
+    $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 600); $u = current_user(); $title = mb_substr(t('ob.proc_title', ['w' => t('ob.proc_w_' . $wanted), 'no' => (string)$o['offer_no']]), 0, 160);
+    $run = function () use ($o, $oid, $pid, $sid, $wanted, $rows, $need, $prio, $note, $u, $title) {
+        $br = null; try { $br = (int) scalar('SELECT branch_id FROM projects WHERE id = ?', [$pid]) ?: null; } catch (Throwable $e) {}
+        q('INSERT INTO pr_requests (pr_no, branch_id, project_id, subproject_id, purpose, title, need_date, note, requester_id, requester_name, discipline_id, offer_id, wanted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          [prq_number($pid, $sid), $br, $pid, $sid, 'project', $title, $need, trim(t('ob.proc_note', ['w' => t('ob.proc_w_' . $wanted), 'no' => (string)$o['offer_no']]) . ($note !== '' ? "\n" . $note : '')), (int)$u['id'], $u['full_name'], (int)($u['discipline_id'] ?? 0) ?: null, $oid, $wanted]);
+        $rid = (int) db()->lastInsertId(); if (prq_prio_has()) q('UPDATE pr_requests SET priority = ? WHERE id = ?', [$prio, $rid]); prq_event($rid, 'create', $title); $seq = 0;
+        foreach ($rows as [$l, $qty]) { $seq++;
+            q('INSERT INTO pr_lines (request_id, seq, item_id, description, maker, part_no, unit, qty, est_price, need_date, note) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$rid, $seq, (int)$l['item_id'], mb_substr((string)$l['item_desc'], 0, 255), $l['maker'] ?: null, $l['factory_code'] ?: null, (string)$l['item_unit'], $qty, $l['cost_price'] !== null ? round((float)$l['cost_price'], 4) : null, $need, mb_substr((string)($l['notes'] ?? ''), 0, 255) ?: null]);
+            q('UPDATE offer_lines SET pr_line_id = ? WHERE id = ? AND offer_id = ?', [(int) db()->lastInsertId(), (int)$l['id'], $oid]); }
+        /* submitted at once, as prq_submit() does: estimate, budget of the sub-project, notice to Procurement */
+        $est = prq_recalc($rid); $b = prq_budget($sid, $rid); $over = ($b['parts_budget'] === null || $b['parts_budget'] <= 0 || $est > $b['available']) ? 1 : 0;
+        q('UPDATE pr_requests SET status = ?, submitted_at = NOW(), budget_parts = ?, budget_committed = ?, budget_actual = ?, over_budget = ? WHERE id = ?', ['submitted', $b['parts_budget'], $b['committed'], $b['actual'], $over, $rid]);
+        prq_event($rid, 'submit', $over ? t('prq.ev_over') : null); return $rid;
+    };
+    $rid = function_exists('stk_tx') ? (int) stk_tx($run) : (int) $run(); $r = prq_load($rid);
+    prq_notify(prq_proc_ids(), $rid, 'prq_submitted', t('ob.nf_proc', ['w' => t('ob.proc_w_' . $wanted), 'no' => (string)$r['pr_no']]), ($prio !== 'normal' ? '[' . mb_strtoupper(t('si.prio_' . $prio)) . '] ' : '') . (string)$o['offer_no'] . ' · ' . prq_scope_text($r) . ' · ' . t('ob.proc_n', ['n' => count($rows)]));
+    of_event($oid, 'edited', t('ob.ev_proc', ['n' => count($rows), 'w' => t('ob.proc_w_' . $wanted), 'no' => (string)$r['pr_no']]));
+    if (function_exists('cache_bump_later')) cache_bump_later('inv'); return $rid;
 }
 

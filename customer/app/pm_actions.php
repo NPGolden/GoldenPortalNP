@@ -461,6 +461,7 @@ function pm_handle_action(string $action, string $page): bool {
         }
         case 'rl_delete': { rl_delete((int)$_POST['id']); flash('good', t('rl.deleted')); redirect('admin_rate_cards', ['_r' => uniqid()]); }
         case 'rl_status': { rl_set_status((int)$_POST['id'], (string)($_POST['status'] ?? 'active')); flash('good', t('rl.saved')); redirect('admin_rate_cards', ['_r' => uniqid()]); }
+        case 'ob_to_procurement': { $o = of_load((int)$_POST['id']); if (!$o) throw new RuntimeException(t('err.notfound')); $rid = ob_to_procurement_from_post($o); $pr = prq_load($rid); flash('good', t('ob.proc_done', ['no' => (string)($pr['pr_no'] ?? '')])); redirect('offer', ['id' => (int)$o['id'], '_r' => uniqid()]); }   // R97-446
         case 'ob_line_save': { $o = of_load((int)$_POST['id']); if (!$o) throw new RuntimeException(t('err.notfound')); ob_line_save_from_post($o); flash('good', t('ob.line_added')); redirect('offer', ['id' => (int)$o['id'], '_r' => uniqid()], '#ob-lines'); }
         case 'ob_lines_bulk': {
             $o = of_load((int)$_POST['id']); if (!$o) throw new RuntimeException(t('err.notfound'));
