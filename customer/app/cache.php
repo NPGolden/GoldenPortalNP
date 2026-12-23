@@ -94,6 +94,7 @@ function hk_tick(): void {
         try { if (function_exists('proc_feed_all') && cp_setting('proc_feed_v1', '') !== '1') { cp_setting_set('proc_feed_v1', '1'); $log[] = 'procurement stage ' . proc_feed_all(); } } catch (Throwable $e) { $log[] = 'procurement stage err'; }   // R97-096: once
         try { if (function_exists('rs_weekly')) $log[] = rs_weekly(); } catch (Throwable $e) { $log[] = 'subscriptions err'; }   // R97-092
         try { if (function_exists('hr_doc_daily')) $log[] = hr_doc_daily(); } catch (Throwable $e) { $log[] = 'hr-doc err'; }
+        try { if (function_exists('hr_doc_charge_daily')) $log[] = hr_doc_charge_daily(); } catch (Throwable $e) { $log[] = 'hr-chg err'; }   // R97-444
         try { if (function_exists('io_remote_monthly')) $log[] = io_remote_monthly(); } catch (Throwable $e) { $log[] = 'io-remote err'; }
         try { if (function_exists('erg_tw_daily')) $log[] = erg_tw_daily(); } catch (Throwable $e) { $log[] = 'erg-tw err'; }   /* R97-393 */
         try { if (function_exists('grt_daily')) $log[] = grt_daily(); } catch (Throwable $e) { $log[] = 'grt err'; }   /* R97-398 */   // R97-392   // R77-007

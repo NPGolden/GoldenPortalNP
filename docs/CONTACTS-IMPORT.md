@@ -7112,3 +7112,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented person).** Running year 22 days, 15 taken, limit 5: coming year shows carry-over 5 (7 left, limit 5). 3 days in January: available of the coming year down by 3, of which 3 from the carry-over; running year unchanged. 4 more days in December: carry-over of the coming year follows to 3. Row of the coming year with 22 days and carry-over 0: 22 + 3 - 3 = 22. Carry-over 2 recorded on the row: 2 is used, not replaced. The year after the coming one: nothing counted. Card of the person, tab Entitlements, looked at in a picture.
 
 **Not tested.** With the live balances and the live carry-over limit; the balance shown in the apps for a request of the next year; the turn of the year itself.
+
+## §722 HR leave: a leave without its supporting document charged to the annual leave by HR (GAS-CP-R97-444, v1.343.5)
+
+**Asked by HR through the CEO.** After 3 days without the supporting document, HR must be able to edit the leave so that it is charged to the annual leave - HR can modify the type of the leave.
+
+**Found.** HR could already change the type of any entry with Correct in HR - Requests (R97-245), but nothing tied it to the missing document: no button where the documents due are listed, no day from which it applies, no fixed note. The documents are expected within 5 working days (`HR_DOC_WORKDAYS`, R97-390) with reminders the day before and when late.
+
+**Code.** `app/hr2.php`: `HR_DOC_CHARGE_DAYS = 3`; `hr_req_charge_from()` (3 days after `created_at`); `hr_req_charge_why()` (HR, entry live, no document, type needs one or a document is due, type in days, not annual already, the day reached); `hr_request_to_annual_from_post()` - sets type annual, same dates and the note `hr.chg_note`, then `hr_request_correct_from_post()`; `hr_doc_charge_daily()` - notice to HR on the day an entry becomes chargeable (`hrq:doc_chg`). `app/cache.php`: the daily call. `app/pm_actions.php`: action `hr_req_to_annual`; `app/auth.php`: in `HR_ACTIONS`. `views/hr_dashboard.php` (card of the documents due) and `views/hr_requests.php`: button with note and the tick above the balance, or the line with the day from which it applies. Texts `hr.chg_*`, `hr.nf_doc_chg` in six languages. No change to the database. The 5 working days and their reminders are not changed.
+
+**Tests (bench, invented entries) - through the dispatcher of the actions.** Entry registered 5 days ago without document: charged, type annual, same days, due date cleared, planning written, employee notified, mark with the former type and the note. Engineer account: refused. Entry of yesterday: refused with the day from which it applies. Entry with document: refused. 20 days with 8 available: refused with the days available; with the tick: charged. Entry already annual: refused. Unknown entry: not found. Daily notice: one to HR on the day, not repeated on a second run. HR dashboard and HR - Requests rendered; the card looked at in a picture.
+
+**Not tested.** With the live entries and HR accounts; a leave in hours (left to Correct by design).

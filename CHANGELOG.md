@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.343.4** (build 2026-12-23). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.343.5** (build 2026-12-23). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.343.5 | GAS-CP-R97-444 | 2026-12-23 | HR leave: a leave whose supporting document is missing for 3 days is charged to the annual leave by HR with one press (type changed, employee told, logged) | — |
 | 1.343.4 | GAS-CP-R97-443 | 2026-12-23 | HR leave: annual leave asked for the next year is taken first from what is left of the running year (carry-over counted before the roll-over) | — |
 | 1.343.3 | GAS-CP-R97-442 | 2026-12-23 | Service app: the planned work fills vessel, project and sub-project of a new service report also when they are not in the lists of the phone; report on a planned work always accepted | — |
 | 1.343.2 | GAS-CP-R97-441 | 2026-12-19 | Tickets: reply by e-mail from the ticket page, through the e-mail card (own mailbox, Outlook draft, .eml), written in the trail of the ticket | — |

@@ -426,6 +426,37 @@ function hr_request_can_correct(array $r): bool {
     if (in_array($r['status'], ['pending_pd','pending_mgr','pending_hr'], true)) return true;
     return $r['status'] === 'approved' && !empty(hr_type((int)$r['type_id'])['no_approval']) && (string)$r['date_from'] >= date('Y-m-d');   // as for taking it back (R97-235)
 }
+/* ------------------------------------------------------------ R97-444 — a leave whose supporting document was not handed in is charged to the annual leave by HR */
+const HR_DOC_CHARGE_DAYS = 3;
+/** The day from which HR may charge the leave to the annual leave: HR_DOC_CHARGE_DAYS days after the leave was registered. */
+function hr_req_charge_from(array $r): string { return date('Y-m-d', strtotime(substr((string)($r['created_at'] ?? date('Y-m-d')), 0, 10) . ' +' . HR_DOC_CHARGE_DAYS . ' days')); }
+/** '' when HR may charge this entry to the annual leave now; otherwise the reason it may not: 'noaccess' · 'closed' · 'has_doc' · 'no_doc_needed' · 'annual' · 'hours' · 'early'. */
+function hr_req_charge_why(array $r): string {
+    if (!hr_can() || !hr2_has()) return 'noaccess';
+    if (!in_array((string)$r['status'], ['pending_pd', 'pending_mgr', 'pending_hr', 'approved'], true)) return 'closed';
+    if (!empty($r['doc_path'])) return 'has_doc';
+    $t = hr_type((int)$r['type_id']); $ann = (int) hr_annual_type_id(); if (!$t || !$ann) return 'noaccess';
+    if ((int)$t['id'] === $ann) return 'annual';
+    if (empty($t['needs_doc']) && empty($r['doc_due'])) return 'no_doc_needed';
+    if (($t['unit'] ?? 'day') !== 'day') return 'hours';
+    return date('Y-m-d') >= hr_req_charge_from($r) ? '' : 'early';
+}
+/** POST note, over_balance — the entry becomes annual leave on the same days, through the correction of an entry (same checks, log, notice to the employee, planning). Returns the entry as text. */
+function hr_request_to_annual_from_post(int $id): string {
+    $r = one('SELECT * FROM hr_requests WHERE id = ?', [$id]); if (!$r || !hr2_has()) throw new RuntimeException(t('err.notfound'));
+    $why = hr_req_charge_why($r); if ($why !== '') throw new RuntimeException($why === 'early' ? t('hr.chg_early', ['n' => HR_DOC_CHARGE_DAYS, 'd' => fmt_date(hr_req_charge_from($r))]) : t($why === 'noaccess' ? 'err.noaccess' : 'hr.chg_no_' . $why));
+    $t0 = hr_type((int)$r['type_id']); $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 120);
+    $keep = ['over_balance' => $_POST['over_balance'] ?? null]; $_POST = array_filter($keep, fn($v) => $v !== null) + ['type_id' => (int) hr_annual_type_id(), 'date_from' => (string)$r['date_from'], 'date_to' => (string)$r['date_to'], 'note' => mb_substr(t('hr.chg_note', ['t' => (string)($t0['code'] ?? '')]) . ($note !== '' ? ' — ' . $note : ''), 0, 200)];
+    return hr_request_correct_from_post($id);
+}
+/** Daily: on the day a leave without its document becomes chargeable, HR is told once (bell and phone). Counts only — the name is on the HR page. */
+function hr_doc_charge_daily(): string {
+    if (!hr_req_has_reasons() || !function_exists('nf_push')) return 'hr-chg off'; $n = 0;
+    foreach (hr_doc_due_rows() as $r) { if (hr_req_charge_from($r) !== date('Y-m-d')) continue; $t = hr_type((int)$r['type_id']); if (!$t || ($t['unit'] ?? 'day') !== 'day' || (int)$t['id'] === (int) hr_annual_type_id()) continue;
+        $to = array_values(array_diff(array_unique(array_filter(array_map('intval', hr_hr_user_ids()))), [(int)$r['user_id']]));
+        if ($to) { nf_push($to, 'hrq:doc_chg', 'hrq:chg:' . $r['id'], t('hr.nf_doc_chg', ['n' => HR_DOC_CHARGE_DAYS]) . ' — ' . $r['name_en'] . ' · ' . $r['code'] . ' ' . fmt_date($r['date_from']), null, url('hr_dashboard') . '#hr-doc-due', null, null); $n++; } }
+    return 'hr-chg ' . $n;
+}
 /** "ANN 01 Dec 2026 – 05 Dec 2026 · 3 d" — the entry in one line, for the log and the notices. */
 function hr_request_text(array $r): string {
     $t = hr_type((int)$r['type_id']); $f = fn($v) => rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
