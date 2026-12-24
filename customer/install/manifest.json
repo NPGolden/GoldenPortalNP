@@ -1,17 +1,17 @@
 {
     "name": "Golden A/S Customer Portal",
-    "version": "1.347.0",
+    "version": "1.347.1",
     "build": "2026-12-24",
-    "generated_at": "2026-12-24T11:23:13+00:00",
-    "count": 1192,
+    "generated_at": "2026-12-24T11:31:19+00:00",
+    "count": 1454,
     "files": {
         ".htaccess": {
             "sha256": "1bf5deb26fd95b271e85398d6ceba8a7389b3918d9ebe946e627ffa06a69f423",
             "size": 181
         },
         "CHANGELOG.md": {
-            "sha256": "bb795a9fe8459037909748ff9334433cc985989b1f8b44051fe38544dd4ec948",
-            "size": 275766
+            "sha256": "283e7baedf8d4a6c9ef47b025be3830b756ffd2fa4378eb877cd0fdb0732fff5",
+            "size": 275993
         },
         "README.md": {
             "sha256": "aaac31c2a33e616de5c3dc217d5e2f5b7803f116db21e3d4a01cfb1b96e4b974",
@@ -92,6 +92,1006 @@
         "assets/favicon.png": {
             "sha256": "85ca96add54b6465ecd385cc16b3013a6dc8d6c1e5bf8809a7dea17d8083751d",
             "size": 2145
+        },
+        "assets/flags/LICENSE.txt": {
+            "sha256": "8f1195d55a2fd315a07d812328470ca9ba2abb78c8d317ff19619d5125e00cea",
+            "size": 1087
+        },
+        "assets/flags/ad.svg": {
+            "sha256": "1914f0d751b810056fdde2fa27d5c255082b4eeaa5942f8ac27e48dca3a377ed",
+            "size": 30510
+        },
+        "assets/flags/ae.svg": {
+            "sha256": "798bf55ea973a4958583900e079acf741b88c3223feeef0c96f15f138dc1af66",
+            "size": 270
+        },
+        "assets/flags/af.svg": {
+            "sha256": "313a7dd89f3d4bdceae673908ede1bca4a2f1aa0ea3562d8e96fe430d3b4c690",
+            "size": 19192
+        },
+        "assets/flags/ag.svg": {
+            "sha256": "131282135f0f5cfca72efa3a6dc6a3392b5999b5b15e1cbd0f3f73253c24080d",
+            "size": 743
+        },
+        "assets/flags/ai.svg": {
+            "sha256": "d11612e77781f67f7418a1c674c216b2f469cf74257379e0b8f46d2e11191905",
+            "size": 2181
+        },
+        "assets/flags/al.svg": {
+            "sha256": "4ae4d2950f6a08528639700e48d19930b964478a2548cb9bf41b898c2b757b11",
+            "size": 3126
+        },
+        "assets/flags/am.svg": {
+            "sha256": "efb6cdaad5658ae5024c86b099a96c4e3769028894240f4015cbc090a0e90e0f",
+            "size": 228
+        },
+        "assets/flags/ao.svg": {
+            "sha256": "a49b221d2b40ecd34b09fa217218b9be3f680ea96bbda832bab61b69c053511b",
+            "size": 1612
+        },
+        "assets/flags/aq.svg": {
+            "sha256": "1cdfb7443088d61a5747d4d7538d3c5bef85cd1f7ec649f5e44e8e4029cefb07",
+            "size": 2782
+        },
+        "assets/flags/ar.svg": {
+            "sha256": "da39bfbe83fd35fae781f605c4a297b632f03ccf72d4cb0499e86dac8370663d",
+            "size": 3461
+        },
+        "assets/flags/as.svg": {
+            "sha256": "6f356d18cc09efabdae58579373f5dc89b25695b42cb4e92d7ebc9e94477b81f",
+            "size": 30449
+        },
+        "assets/flags/at.svg": {
+            "sha256": "c0e5cb3c1d59fd002afd6e2b0dd03787677ca3c9e7b2321f4af6d9e28256ebcd",
+            "size": 195
+        },
+        "assets/flags/au.svg": {
+            "sha256": "322fe42c349f03dcb7266cd74191223f2c036c723cbf06b72fe3a58f8c4af22a",
+            "size": 1251
+        },
+        "assets/flags/aw.svg": {
+            "sha256": "6cabd9394138d55a421da65a8a5b7aebd612c5df48d97fd23790ebfbd59bd1ac",
+            "size": 9003
+        },
+        "assets/flags/ax.svg": {
+            "sha256": "1f2bddd37b8663637561e785b3dd0286a9dd6b9966d2a7955ff5d3bfb87654a4",
+            "size": 556
+        },
+        "assets/flags/az.svg": {
+            "sha256": "33ad245b2125c36fbf0f863b0edd5c85cbef37587900e101db3a615870504502",
+            "size": 501
+        },
+        "assets/flags/ba.svg": {
+            "sha256": "bce96785a1367e68a05a50384d344d071f2ff3df86cc98d9e5b85b042073b71f",
+            "size": 1240
+        },
+        "assets/flags/bb.svg": {
+            "sha256": "46cfd88ab5ea96e75627e044d008462586fbd04a346205dfd258984a46ffc27a",
+            "size": 628
+        },
+        "assets/flags/bd.svg": {
+            "sha256": "1aabb4a772651fb9a673660233d5bc6f3d78dfc71df09d567769bc97b9eb554f",
+            "size": 187
+        },
+        "assets/flags/be.svg": {
+            "sha256": "d6aff6fa4c913404eafd53f91c0a9b240fcecaddc8f0ac2160d362e38469342c",
+            "size": 302
+        },
+        "assets/flags/bf.svg": {
+            "sha256": "14760a0add57511f8d9811a173f0693dd23d0b7e3fa3be78360cf73b4e0aa976",
+            "size": 342
+        },
+        "assets/flags/bg.svg": {
+            "sha256": "b6d979fc96dc6b46c1697a5e05ecfe1fac1fa912ed480ca7a2a9b450f087faf6",
+            "size": 225
+        },
+        "assets/flags/bh.svg": {
+            "sha256": "7a519f58c9007731d70a975a48cc81fcf516ab52ab972f9739eace370431e0c2",
+            "size": 252
+        },
+        "assets/flags/bi.svg": {
+            "sha256": "5ef1a56b4ebe90326d6d807bbf61bd2d6f0b752fd6966588cd42471a886307bb",
+            "size": 1078
+        },
+        "assets/flags/bj.svg": {
+            "sha256": "e778543483de46efe3e987d070d6c31f295bcda05d36e5456bdc3fd6303e13bd",
+            "size": 499
+        },
+        "assets/flags/bl.svg": {
+            "sha256": "f88c0bab6bd17b83ebd817eed65851be48094f762acfe145ad93ca17757b6ea6",
+            "size": 231
+        },
+        "assets/flags/bm.svg": {
+            "sha256": "2285c12278fbcfdd46b168adb6057e13cd67960909620f8f5a81b5964391c9a9",
+            "size": 22414
+        },
+        "assets/flags/bn.svg": {
+            "sha256": "4fc01eb8e4b3d4776d179cd06dfca4f21ee7ca833751eb564e7943d3203b6851",
+            "size": 13340
+        },
+        "assets/flags/bo.svg": {
+            "sha256": "cd78404a8b5afe2df9ffa86ef45cbf076f4c9b5fcb5a1603e5d3ac1db53065c1",
+            "size": 102489
+        },
+        "assets/flags/bq.svg": {
+            "sha256": "23881e6caad00e2f7f8ce50448bf419e1e1c44029db022a4a12d49416469c4d3",
+            "size": 221
+        },
+        "assets/flags/br.svg": {
+            "sha256": "b0a912826c3ffd7287435ebed66e18fe058e992309c00dc10b430dd41a29ba91",
+            "size": 7140
+        },
+        "assets/flags/bs.svg": {
+            "sha256": "63f7cdaeccc27d0b4cb3109d12077f28d18260afea46b583d56fa5ae5ce94483",
+            "size": 557
+        },
+        "assets/flags/bt.svg": {
+            "sha256": "05ff0d4d7258357823180eec1e53baa11846505234f51061a47c2f95641d1f43",
+            "size": 24784
+        },
+        "assets/flags/bv.svg": {
+            "sha256": "db71a3819ba0c346844fd6385904d0b2be6f09306f29e0355306fdcf998503fb",
+            "size": 318
+        },
+        "assets/flags/bw.svg": {
+            "sha256": "eae115d45eba1c317e7c9634135a99ba96bdd54637f75275c5df98e93548e905",
+            "size": 264
+        },
+        "assets/flags/by.svg": {
+            "sha256": "497b541858319f75536f48ee935e07a49a34ac8c131dacd913cd37c27f5ad961",
+            "size": 2057
+        },
+        "assets/flags/bz.svg": {
+            "sha256": "56497d32d7d9ee151a248904a7af00be84ec77c3e05fe705580f221185ec5496",
+            "size": 42311
+        },
+        "assets/flags/ca.svg": {
+            "sha256": "98cebc6e82468e70cb9fd4cda099bfc6c5eb053afb2c15d94c467856a90a2bb4",
+            "size": 684
+        },
+        "assets/flags/cc.svg": {
+            "sha256": "57265e7cd109321f517c6e8d6e82318f1a82814cd00b9fd405943feb09911bc9",
+            "size": 3119
+        },
+        "assets/flags/cd.svg": {
+            "sha256": "ad93c1afd68e6a7364d141e0989a798e81a202fe4674f21fece3ceea83fd167c",
+            "size": 334
+        },
+        "assets/flags/cf.svg": {
+            "sha256": "72c44302ea6bc67ce6902d2106575b0680f01081e6717f608176dee78816f492",
+            "size": 700
+        },
+        "assets/flags/cg.svg": {
+            "sha256": "2e1eeb7cf58e6077251bdec9899cf1c0ebb598a4ec64f3c8efd9163914666122",
+            "size": 477
+        },
+        "assets/flags/ch.svg": {
+            "sha256": "ac676cd39d7032988598ef2dd73f6bebcd767738e3e469705d6a437835ac485c",
+            "size": 290
+        },
+        "assets/flags/ci.svg": {
+            "sha256": "7a09020c7263a1c35a2fab646bdb4ee16fcc06a292f63d5a1d9f1feb2501ecd2",
+            "size": 277
+        },
+        "assets/flags/ck.svg": {
+            "sha256": "9d98a78c145779c5d349f7639b7bee4aaa7458f5e209c9b617e56f46212cae26",
+            "size": 1851
+        },
+        "assets/flags/cl.svg": {
+            "sha256": "bcf0ccdf0999a1cd82061202988e1f6088c2070e3e76794d67cb375ef325ef76",
+            "size": 552
+        },
+        "assets/flags/cm.svg": {
+            "sha256": "c9a327dc0e355739a9f2bc0a91e1293f8e08e13910e718bc63fda35a244acef5",
+            "size": 840
+        },
+        "assets/flags/cn.svg": {
+            "sha256": "94d920e95e23b944c47cb6b37da1796f7ef060877cd7f7395c6f3db7257e87ee",
+            "size": 789
+        },
+        "assets/flags/co.svg": {
+            "sha256": "78c7f9ab5e00c4a9930f44b8c773724678821a1cbe02e14ef3fdfdc8e339f887",
+            "size": 286
+        },
+        "assets/flags/cr.svg": {
+            "sha256": "a2d2efbb263a9f0e76d7edac5b23b2e5e418f9da3f18fac45d8b99eda8c09d14",
+            "size": 290
+        },
+        "assets/flags/cu.svg": {
+            "sha256": "15013e0bb414c074af963bab167806dc81b7e1bb6dabc05dac20b2583511e535",
+            "size": 610
+        },
+        "assets/flags/cv.svg": {
+            "sha256": "2fa67e0a2477306f0427877b78d2276c58c496ff50faf4b3d69252350821e138",
+            "size": 1411
+        },
+        "assets/flags/cw.svg": {
+            "sha256": "c845d0cad7f00344a2729257315afbf81c70c08bf0772211eb913a716b9aae7c",
+            "size": 687
+        },
+        "assets/flags/cx.svg": {
+            "sha256": "e8612bcc5e996d99b2e4e960b8e49a04c1e9cfc8c0a95d025d7deb03d279880f",
+            "size": 2454
+        },
+        "assets/flags/cy.svg": {
+            "sha256": "d2ddf86c24e9d4dc4e2f5cd298b189b9d04a08c0f6497c35249f07d6f1969e33",
+            "size": 5466
+        },
+        "assets/flags/cz.svg": {
+            "sha256": "d601fcc2e5b1fd48b79d53c55108af4c0e90793f146db51f3ee449d8d69512bc",
+            "size": 225
+        },
+        "assets/flags/de.svg": {
+            "sha256": "9b64b096a76f28555c24097ddd98eda7e0f759aae7454449a8108846b2550166",
+            "size": 228
+        },
+        "assets/flags/dj.svg": {
+            "sha256": "29da5bcc60c5f2b886cd5ca3f9953dbdd18c875c319bd387825529d8a8bf6743",
+            "size": 595
+        },
+        "assets/flags/dk.svg": {
+            "sha256": "d2847c0bd7a1fb97977ee51f2f618c5ebc5898dd66ef9804f187613c27bdca1a",
+            "size": 236
+        },
+        "assets/flags/dm.svg": {
+            "sha256": "914e85eccd217dd0801a510f3a438ad77d9b45e299f32e4e2f7d0eef901cf8fe",
+            "size": 15787
+        },
+        "assets/flags/do.svg": {
+            "sha256": "4a6ed0a4846878a97b59035c6d28a2994e1c09fff3b4864f06bc85bcb555dc62",
+            "size": 40261
+        },
+        "assets/flags/dz.svg": {
+            "sha256": "9ea0cf93222ab7b5e7b77b9576afcad80dad1eff33827e8e58dbfbb42aeb8213",
+            "size": 294
+        },
+        "assets/flags/ec.svg": {
+            "sha256": "3625ded1d9f748cdbfa07e000ff739116d933f7053ad7b4b98f0bdcf941af00c",
+            "size": 28775
+        },
+        "assets/flags/ee.svg": {
+            "sha256": "425e5ae8d9ec15caa42e05d4555b4c1c305a3cd234868cd16c837e540e1ec0e0",
+            "size": 225
+        },
+        "assets/flags/eg.svg": {
+            "sha256": "1f418e17240c1ff39a1bcc021314d9eb8fa3029cb48ea9d9b8fdd2e4dbce37c5",
+            "size": 8717
+        },
+        "assets/flags/eh.svg": {
+            "sha256": "a957f2aedbb4178a79710d178de3fdb77ebdd3b441ef8fb59e51d9b11966b06b",
+            "size": 804
+        },
+        "assets/flags/er.svg": {
+            "sha256": "6c98f2a5aa16c578f623443e982e3845fce89a3c8992ef17d0c4c076b138aed4",
+            "size": 3158
+        },
+        "assets/flags/es.svg": {
+            "sha256": "2ef8bb53b96c20d99c27b3ee36e4723a78429c6077f8d4658f63085b110bea20",
+            "size": 80958
+        },
+        "assets/flags/et.svg": {
+            "sha256": "2e3eab8e3a47575c5930ea1708a638ac385d8343982309389c16f9b618bb73d1",
+            "size": 1119
+        },
+        "assets/flags/fi.svg": {
+            "sha256": "012edd984cf1879463c2855b7df02dea2f7de7f7a66b244fb1e22b4227f7aa65",
+            "size": 234
+        },
+        "assets/flags/fj.svg": {
+            "sha256": "83ed9d18053bc5b48c2f2ecde59f9cee35f17905d46e874b51ea87cde4a25a8b",
+            "size": 24047
+        },
+        "assets/flags/fk.svg": {
+            "sha256": "cbf563f9a89045c851a60ba9c00b32ffacc7a2a20b98823c1a06fda917de0b11",
+            "size": 28684
+        },
+        "assets/flags/fm.svg": {
+            "sha256": "23db3e9fe582cc8dd5d3b9ad58aff1ef5cb359c330bbed59fc053d76355434de",
+            "size": 771
+        },
+        "assets/flags/fo.svg": {
+            "sha256": "ec85991b8a9255cae6ea4241413ae3bd836d8afd985cc3a6cc5f91a37a00a1b4",
+            "size": 555
+        },
+        "assets/flags/fr.svg": {
+            "sha256": "d4ac2224848ee65ccacbaeddae54809db7e7347274e25add1f762c8a2fbf7da9",
+            "size": 241
+        },
+        "assets/flags/ga.svg": {
+            "sha256": "bd84b1ac2d60efc1b2a19fee1f41922929509f50b841650088c16796736068c7",
+            "size": 271
+        },
+        "assets/flags/gb.svg": {
+            "sha256": "b00396451ed507f48a49d43bea036a3cc7f5ff176864b8d576d8c65ae4cc4e76",
+            "size": 479
+        },
+        "assets/flags/gd.svg": {
+            "sha256": "eecc1f130ed02b2166c6f185439b7c95cabfa4a41b33c1a834ca59ffe4780785",
+            "size": 1712
+        },
+        "assets/flags/ge.svg": {
+            "sha256": "0280a1279c3d1d772f1e885ee821e37a1cdb4aa085ca2870825fe10bad8d7ff1",
+            "size": 1313
+        },
+        "assets/flags/gf.svg": {
+            "sha256": "670575805f7dd9b696fc2cf29c4204d739d2bce914a0dea7462c0971b3d79a3a",
+            "size": 231
+        },
+        "assets/flags/gg.svg": {
+            "sha256": "ea806b4831074904a767c9744ca6defc2d8f44b8565c56528f5dcd1ecc54e9f5",
+            "size": 604
+        },
+        "assets/flags/gh.svg": {
+            "sha256": "53c55ca455293bceecfe6a5d6b12dc0bb670734c50bfd95cb21dc4ef12197405",
+            "size": 293
+        },
+        "assets/flags/gi.svg": {
+            "sha256": "483f5768d4c360c28a751dd121872ed9a2f6568fc358816a95378284526e1d0b",
+            "size": 2889
+        },
+        "assets/flags/gl.svg": {
+            "sha256": "15a60b078ed13383947233241fd26f2a3a6e7e88658ef3b90f2bd6c4e658411e",
+            "size": 223
+        },
+        "assets/flags/gm.svg": {
+            "sha256": "c956e50674b712bcdadcb3b107bdee7f802826c0cdc811494d670af619cab4b6",
+            "size": 553
+        },
+        "assets/flags/gn.svg": {
+            "sha256": "571b7bf5549b2c7e530862914b7e0ac7341b001636b5979457f5052075e863f8",
+            "size": 302
+        },
+        "assets/flags/gp.svg": {
+            "sha256": "27f9584de8a54184f91d8e21b1476a8da467c2e46f70e614c683ca31445a7bec",
+            "size": 231
+        },
+        "assets/flags/gq.svg": {
+            "sha256": "61ddf0a98d1d4bf93c6ec53eec080662efceabc37d1361eda4e7d291e10976d8",
+            "size": 4941
+        },
+        "assets/flags/gr.svg": {
+            "sha256": "a184070f7678b06777be8ac38cb05ba41829591a6dac9b64b2b72db66aec82f5",
+            "size": 868
+        },
+        "assets/flags/gs.svg": {
+            "sha256": "7a797adc6349421456f5c570795b3fad2f110813a30ddcdff007adab0d638451",
+            "size": 31452
+        },
+        "assets/flags/gt.svg": {
+            "sha256": "4bea68ff50d1217a02d64d79d6a1bb9917f137675d4887b104c6f544eac09684",
+            "size": 31347
+        },
+        "assets/flags/gu.svg": {
+            "sha256": "93b461ea3e13e38335db82775ff6acfd34e4731a911028d1864ee61053fd2a01",
+            "size": 4327
+        },
+        "assets/flags/gw.svg": {
+            "sha256": "6b81a234b51ceacb4b67e889bb5b7ccf5f1084ac34b4fded2b97af5336f4797e",
+            "size": 846
+        },
+        "assets/flags/gy.svg": {
+            "sha256": "9ab19c0dd49c1ce959bd157c6184d16909b89df633e493d61ce65c7ac8912935",
+            "size": 493
+        },
+        "assets/flags/hk.svg": {
+            "sha256": "baa900a9ce77f8d5020e66b3d64019928a3ea6251756a2ce26d6e14a7367378c",
+            "size": 727
+        },
+        "assets/flags/hm.svg": {
+            "sha256": "0bc38473c3e10e51ccba21378adc5faf35cb8bdef989bbd1040a8ff0919fb024",
+            "size": 1251
+        },
+        "assets/flags/hn.svg": {
+            "sha256": "49d881a20db898029bf73d22f5a167aab0a75e257dc987970d272f25d055a884",
+            "size": 1144
+        },
+        "assets/flags/hr.svg": {
+            "sha256": "f6db0eb906b48dc7b4d6da48e8a73ccedff47ee2f972d0cca16d231913880154",
+            "size": 30727
+        },
+        "assets/flags/ht.svg": {
+            "sha256": "d45f0285b56379b6816ab02ac0fcef2dc47b3f9a926a661e51a5c546b259e5d6",
+            "size": 13301
+        },
+        "assets/flags/hu.svg": {
+            "sha256": "0ec8019e178aede064352d05c10545e2221c6cc6d578555b1a368cbf1b4cca21",
+            "size": 264
+        },
+        "assets/flags/id.svg": {
+            "sha256": "5cd3acc4939dd7eae6318c8d75df8c0d1733f650e2504a2635b0dbf3dfabb040",
+            "size": 178
+        },
+        "assets/flags/ie.svg": {
+            "sha256": "94c1e5b74a8c86f661e3a89008c4a1e059e8f4ff39dcaae157aed139e48bd4be",
+            "size": 289
+        },
+        "assets/flags/il.svg": {
+            "sha256": "04a099ac4370b5e856f5f8d44ce0822ec47a6d3bc395a7d048d3a46d69274d68",
+            "size": 834
+        },
+        "assets/flags/im.svg": {
+            "sha256": "6edaeb06a7ad667f801dec7deda2aa6aa9632df904c3cb7fc558f0c5061516e4",
+            "size": 9130
+        },
+        "assets/flags/in.svg": {
+            "sha256": "91185efa1a9b52cdc0e470712518efeefc4e4d6a6555bae9de997ba71885bb98",
+            "size": 1090
+        },
+        "assets/flags/io.svg": {
+            "sha256": "413bf57bb49d98926e563900689e408c79c9553db9b657c10363d9b8756c117b",
+            "size": 27085
+        },
+        "assets/flags/iq.svg": {
+            "sha256": "073b07113d582dfea58fbd7e7e63cd9626bfa4afc87b3446a2a798981e26a412",
+            "size": 1420
+        },
+        "assets/flags/ir.svg": {
+            "sha256": "cb363e09bafbff6de7c2fba6a002ca33f0563dc83a2328d34adb492cf80ca629",
+            "size": 15397
+        },
+        "assets/flags/is.svg": {
+            "sha256": "4ef2de6fb25ff5a16789e8ffc3b68894527e68c89dce3b4e1118f5bbcc0bb7ae",
+            "size": 509
+        },
+        "assets/flags/it.svg": {
+            "sha256": "9fa88118818d9b64838f578e2babcca3d0630aed21b5c33b34aff7ac5ce506bc",
+            "size": 289
+        },
+        "assets/flags/je.svg": {
+            "sha256": "1d2b64d4699104b83a662f3ff4e82a0d7e92369ebe33a6464c2ce1f17789ae01",
+            "size": 34079
+        },
+        "assets/flags/jm.svg": {
+            "sha256": "2490437320bf0aec1b59c20f7febe273bbcba7ea602c977d07c9213d9d7935fa",
+            "size": 410
+        },
+        "assets/flags/jo.svg": {
+            "sha256": "466a56e19e55f30d0f794c3213d19e2fa3ea53b63e493541bca689c18c72f14e",
+            "size": 734
+        },
+        "assets/flags/jp.svg": {
+            "sha256": "bfea80baf9989383dc4bf7ca594ed95be0df0ff125bfc88d0bfa878eb0198022",
+            "size": 470
+        },
+        "assets/flags/ke.svg": {
+            "sha256": "699163d87382eb969d8a26d4ce1a99a00264e8b7b95276abf585476506f46e82",
+            "size": 1421
+        },
+        "assets/flags/kg.svg": {
+            "sha256": "b73234fef34e3edccedc14c4fcd1f0a2b42e4a025137b38860fe1add7f747b40",
+            "size": 4722
+        },
+        "assets/flags/kh.svg": {
+            "sha256": "21a9681682a2158cab294bd1826a2dda2e3edf17aff891d692c6c976c3d9c874",
+            "size": 7122
+        },
+        "assets/flags/ki.svg": {
+            "sha256": "01206661587925daf1e57d8b6a6eb85f07a8ccf2230b89ed9b6e3a39b83f0ce0",
+            "size": 5627
+        },
+        "assets/flags/km.svg": {
+            "sha256": "3c605749510794ad157d9e35b5092b3a9e6f61246ff594e7be4384621ca682d9",
+            "size": 1056
+        },
+        "assets/flags/kn.svg": {
+            "sha256": "76f9b19a0770421e83ff77381423fc708aa7fc1b3fbc817408630b457c926c36",
+            "size": 796
+        },
+        "assets/flags/kp.svg": {
+            "sha256": "97055d232d43da0ffc81b4a3620a62170ae5262f6c2a80a395f99e3d7e7a3266",
+            "size": 405
+        },
+        "assets/flags/kr.svg": {
+            "sha256": "39c217eb3f69199af64bdd02f911ab09c09441efc254dec522a3730f01d2b76d",
+            "size": 1060
+        },
+        "assets/flags/kw.svg": {
+            "sha256": "b6c389bab93b31146ecafb76445146852f155b9ed58925c9ca4cc78f8c933da5",
+            "size": 517
+        },
+        "assets/flags/ky.svg": {
+            "sha256": "86ce72709bf46453a0235fda2228d2babe68d1d04fa9e3c265d8db66a012ecd5",
+            "size": 23336
+        },
+        "assets/flags/kz.svg": {
+            "sha256": "381b22e4c287b13e191c208bccfc2cfb9156cd657de248f033b920a0c713a1f3",
+            "size": 7094
+        },
+        "assets/flags/la.svg": {
+            "sha256": "da591b989d90a90d03c736d8515fe567832eb9f24dcfa7a2870b1cf3196fdb05",
+            "size": 456
+        },
+        "assets/flags/lb.svg": {
+            "sha256": "ae32f52184d00a1a826b88b40fe5aa06bad5ebfe1e3b638e03ad89d5f1183adc",
+            "size": 2770
+        },
+        "assets/flags/lc.svg": {
+            "sha256": "99645e005699eba454a0c3bf052b84d161267b615d8be60c41acb41f9355e47d",
+            "size": 352
+        },
+        "assets/flags/li.svg": {
+            "sha256": "77a33513c5288a0f2044f918efd2f82ba789d599f2e934b2af39b60fba8d9458",
+            "size": 7318
+        },
+        "assets/flags/lk.svg": {
+            "sha256": "ed3eee24d19872d6adcecd589513c057c6ecfe4997af36e8d25ef9ed58660d23",
+            "size": 10724
+        },
+        "assets/flags/lr.svg": {
+            "sha256": "c3e829b9a8294f4cadebe993141224e0a4f059f3484bcccff736b36483b2edcd",
+            "size": 722
+        },
+        "assets/flags/ls.svg": {
+            "sha256": "83d2e4152ef06ed39f5792dd2d5b9aa9953e3cbfe645f0384449e87b73dc96fb",
+            "size": 1133
+        },
+        "assets/flags/lt.svg": {
+            "sha256": "dc0401993f6e14b3a58fa496d874b95dfcb58614052a868b14492166782c1006",
+            "size": 439
+        },
+        "assets/flags/lu.svg": {
+            "sha256": "a0a530e396ac2e2490d32d432a89c08a3d35081816ba089241b9b2b2a76a049e",
+            "size": 225
+        },
+        "assets/flags/lv.svg": {
+            "sha256": "d0d1ac1c0e301f808be3db32bcd7cdbc8986b6ec15574f557f440caed8b7bb31",
+            "size": 263
+        },
+        "assets/flags/ly.svg": {
+            "sha256": "47d96b6e011cd540bdeb30155cbd7994f929cd2f5b84cffdd50936b876823f41",
+            "size": 549
+        },
+        "assets/flags/ma.svg": {
+            "sha256": "28cfcdecf9675b0a14fbfae176324aea03711edab1a13592cfb7d58e6772b25c",
+            "size": 247
+        },
+        "assets/flags/mc.svg": {
+            "sha256": "690c23fe64b6ac71770657fd87f744b88196a7853abb28017b5bff54473ae0da",
+            "size": 234
+        },
+        "assets/flags/md.svg": {
+            "sha256": "4ce5182f170b9114c6697480c45a85ae0531cb648419298362dd2590beb95597",
+            "size": 11126
+        },
+        "assets/flags/me.svg": {
+            "sha256": "d284332e23ef88ae4f1b957ce1c6d9b9f691f94e4726f15d1a4219840008387b",
+            "size": 56372
+        },
+        "assets/flags/mf.svg": {
+            "sha256": "3615ce390ee53b1c98d8e8b5a4a6d73a4cbcb526f3dfc5df4506839f831adc91",
+            "size": 231
+        },
+        "assets/flags/mg.svg": {
+            "sha256": "59246c21300e2456c0c5170791698e43399b089de80a69474deeac00697d2b7b",
+            "size": 299
+        },
+        "assets/flags/mh.svg": {
+            "sha256": "7d05a752f15ea4ab96bf0b4fe8f58bc8214f64c7b1ca7cbbef19f9419f80fb89",
+            "size": 729
+        },
+        "assets/flags/mk.svg": {
+            "sha256": "22488dc890fe1e5f7a8bea423dfe2e74f8ccf04402e75090cdeca030b12ca010",
+            "size": 379
+        },
+        "assets/flags/ml.svg": {
+            "sha256": "4a53a4cbdbf66a4be19fb4918a272045ff94a55ae4c4d81b3cce8eb2948d10e5",
+            "size": 280
+        },
+        "assets/flags/mm.svg": {
+            "sha256": "c0b2e23a7e202ff2ad69421ea1b528e58af4e541fc2f4b986479a9cdef7f18e0",
+            "size": 710
+        },
+        "assets/flags/mn.svg": {
+            "sha256": "92d5422514f63fc10800714e71e14b576437e69a22645cf74a7ac0f516d67a69",
+            "size": 1397
+        },
+        "assets/flags/mo.svg": {
+            "sha256": "e1f783f6a43285a4338ee45cfe6f76db67801174968935b9f985d44d17914c83",
+            "size": 1370
+        },
+        "assets/flags/mp.svg": {
+            "sha256": "28bbe75fd848e1fbf5382e1681d0513cdc800ea44e863b1b8acab67ee828123f",
+            "size": 22469
+        },
+        "assets/flags/mq.svg": {
+            "sha256": "94315e14207c968bbaae8673d446075bd406263756986a86dd19852aff91a20e",
+            "size": 228
+        },
+        "assets/flags/mr.svg": {
+            "sha256": "940c3248a53ed1f06f3f7344c0bb9b05d7e7c5b44cc12b16e6112a40beef5001",
+            "size": 422
+        },
+        "assets/flags/ms.svg": {
+            "sha256": "8e6ad4f3ac335623badb8849bf087dfef67e998cab12e7e1441a81752e2b1ff6",
+            "size": 5779
+        },
+        "assets/flags/mt.svg": {
+            "sha256": "a2ad157eeb5f1bb92dc9706ad90faa111dd39ec019586bc5d12e67c5a6aa6cd5",
+            "size": 13925
+        },
+        "assets/flags/mu.svg": {
+            "sha256": "51f86810118855ca9a0b0501f3d363e0556fe74f429a66d1be9af5c027b3b593",
+            "size": 316
+        },
+        "assets/flags/mv.svg": {
+            "sha256": "5546d527d669b3935bbff11e0344fb8522200cf5ea84eba730d8a7a0b1e86f15",
+            "size": 286
+        },
+        "assets/flags/mw.svg": {
+            "sha256": "29a3e7057ec47f18bd8dd54312074335263b607c1543fcd969f89f14e307985f",
+            "size": 3563
+        },
+        "assets/flags/mx.svg": {
+            "sha256": "9dbc8ad8b35e52ce7cb686d5cd93bd95e4c0dd8505c184186a740148ffd34901",
+            "size": 84753
+        },
+        "assets/flags/my.svg": {
+            "sha256": "1b254b5b2f8277543ffcb9662620c28a4118e398acb22cb48cac1c6e3718e091",
+            "size": 1378
+        },
+        "assets/flags/mz.svg": {
+            "sha256": "cda6bfbe0254f50cfeb07d0bb568dce259e6c545afb8b0c53b806e6a2cda9ebe",
+            "size": 2567
+        },
+        "assets/flags/na.svg": {
+            "sha256": "c0f12336207cab7866115f463483117926d108c45d040256a22c76f8b2d524b6",
+            "size": 993
+        },
+        "assets/flags/nc.svg": {
+            "sha256": "f914e0e0c744c4d78dfb3f1da3d8049adb31fb4ff1d6fe9a70cce2aff2aa8aae",
+            "size": 1618
+        },
+        "assets/flags/ne.svg": {
+            "sha256": "4b91653d53f76ddaf492a61adad3c1be86528ee9f23d7a18a6044c4eed165cad",
+            "size": 273
+        },
+        "assets/flags/nf.svg": {
+            "sha256": "c42c0423a879ba6131dc1342d42139a2fa5a714fa3c7c2cbb265ae1d85bb281c",
+            "size": 5563
+        },
+        "assets/flags/ng.svg": {
+            "sha256": "b7a2a45a6499095efce41592428ff558ec5bd83d2751858dfe5fa4589334b66f",
+            "size": 257
+        },
+        "assets/flags/ni.svg": {
+            "sha256": "7bddc15b42cc2021b8c7d730b8e53e0e5fff4785ccc04c135111481b578e574c",
+            "size": 17249
+        },
+        "assets/flags/nl.svg": {
+            "sha256": "8f691f17fe70894537af8e92f2ca47761d353639b0defc15cbe561eb503ab010",
+            "size": 225
+        },
+        "assets/flags/no.svg": {
+            "sha256": "e15687acb9338c969671c498668b5b1e657063f493d4b79b37469f42259002c0",
+            "size": 318
+        },
+        "assets/flags/np.svg": {
+            "sha256": "d3180f9b351746326f022bbcccfb0dd3dd19dd5755d8fa638a6b2d6bdc9f2877",
+            "size": 795
+        },
+        "assets/flags/nr.svg": {
+            "sha256": "f1de4b06479d454bb0a23a1bfee221e97d68e0a128002bfef1a1b3ea4c88ad46",
+            "size": 646
+        },
+        "assets/flags/nu.svg": {
+            "sha256": "4e6ce6ebf1ca015db14c9589e204ab04f65278a28469ed8e271b34a82064fe07",
+            "size": 811
+        },
+        "assets/flags/nz.svg": {
+            "sha256": "8fca747e1e3790d7a4b7392dbcd1ca64a623abb94268db98cbaf0695040d985e",
+            "size": 2120
+        },
+        "assets/flags/om.svg": {
+            "sha256": "a349ce55341376f4f069c2aa52c93eb3c230c613814563673879814d77e5e5a8",
+            "size": 22177
+        },
+        "assets/flags/pa.svg": {
+            "sha256": "289922e2b1f45aa403b34a9efc0f5aa7fdf7c0a3d31f6ea98c06d970b1cab9a0",
+            "size": 521
+        },
+        "assets/flags/pe.svg": {
+            "sha256": "dbcb666ecb50f85dc3b78f21e4778edce1c11031c753e53c2100e8fa98964419",
+            "size": 186
+        },
+        "assets/flags/pf.svg": {
+            "sha256": "67391766bf25f74433f1de41d7c2370215b23a375064b1345b12f9d0e0b6d35c",
+            "size": 4030
+        },
+        "assets/flags/pg.svg": {
+            "sha256": "2e0b7a3a85adc1e5d3b24ece92f83edc698970cbc4368450447c4507cc20fd5a",
+            "size": 1626
+        },
+        "assets/flags/ph.svg": {
+            "sha256": "c3bd5e08ddc5f6dbdfa899af9efb45577e3841402e6a7f5d00fef754816b2884",
+            "size": 1382
+        },
+        "assets/flags/pk.svg": {
+            "sha256": "74edde225fb330b46ca519d3bd3870dedbb6ca303632bc4e1f7ef20b6b933a43",
+            "size": 725
+        },
+        "assets/flags/pl.svg": {
+            "sha256": "06687a4b90fc00195d0795aea1c26a9f73f1b6ea6a76e358724b2f1f32b7c8f4",
+            "size": 215
+        },
+        "assets/flags/pm.svg": {
+            "sha256": "c4a84de552820195463eefb5fcdec74f25d3cb820de62f80ceefb28b77470a30",
+            "size": 231
+        },
+        "assets/flags/pn.svg": {
+            "sha256": "bcee668a500378204a39dcdced5c93dd53a83206ce5a76678342714a12da220f",
+            "size": 13418
+        },
+        "assets/flags/pr.svg": {
+            "sha256": "968c343f7074f4312871383337f26454040aaa84f304460d518da549b2549f8d",
+            "size": 625
+        },
+        "assets/flags/ps.svg": {
+            "sha256": "b5b0c8b92a0b3c266a01d54ac5eb2fa0738f756abdbafe69047f1c8d24b7c80d",
+            "size": 255
+        },
+        "assets/flags/pt.svg": {
+            "sha256": "a7a2cf0b44aaaaf4f3bdc0ee0fa308ec7085bdfedd3f72da1473d43fd2a569fb",
+            "size": 8001
+        },
+        "assets/flags/pw.svg": {
+            "sha256": "a61ab9d94f2968304eaf62d838e0ba1674977da8a5056beae5776fe912a8e233",
+            "size": 466
+        },
+        "assets/flags/py.svg": {
+            "sha256": "fe0968470b7910543b23f7621b00cdeeebde8d90cffbd4fbcbfa97783a01cc04",
+            "size": 16184
+        },
+        "assets/flags/qa.svg": {
+            "sha256": "fb955ef352ff3ba1ea980090c31d5cf15257729d32949d04b18402651e93b986",
+            "size": 354
+        },
+        "assets/flags/re.svg": {
+            "sha256": "4532b076f6daa65489732eafbee810885426ffa19ced146dd1001b0017d3e97f",
+            "size": 231
+        },
+        "assets/flags/ro.svg": {
+            "sha256": "c5d06f23f11f201ad37ee1eb820097378750dd1a3b59ec1f5d00218f001ef2e1",
+            "size": 302
+        },
+        "assets/flags/rs.svg": {
+            "sha256": "b6e08e2eca1ec4c287e5d5d7c36d7d4ad9503ad030133b04cf315f95ab49961c",
+            "size": 181634
+        },
+        "assets/flags/ru.svg": {
+            "sha256": "7100aaae51ff3b6a2bf0ca932b3bc518bdc760814725e7cca31d821a26c3dd7c",
+            "size": 225
+        },
+        "assets/flags/rw.svg": {
+            "sha256": "9512100aa3e8079ed3780e8b3d6cd6a49639d0986ad78a709f81e9d0827b65b2",
+            "size": 755
+        },
+        "assets/flags/sa.svg": {
+            "sha256": "5738c8cfca5fea63587cbcf69237996c8ce6283f8016853150686f37311b620e",
+            "size": 9968
+        },
+        "assets/flags/sb.svg": {
+            "sha256": "6cf22794c5259cff1c5f25a6748f16a6cdadef41e5bae54ca2ffd12823e05f01",
+            "size": 940
+        },
+        "assets/flags/sc.svg": {
+            "sha256": "30cdbe42a1aed2dab0b26cb7b510901813cad3289835ef58e07d5ff1b554ec61",
+            "size": 317
+        },
+        "assets/flags/sd.svg": {
+            "sha256": "5eefc2fcf1c7c1e9bbb3be73457e0bd4e2eb1300f9c4a3687832865ffa01bf27",
+            "size": 509
+        },
+        "assets/flags/se.svg": {
+            "sha256": "b3b5071e6c1d4a0e3db828bab5c7dfd68d0e90fcf3b25b15e9a2c4f96c1f79c9",
+            "size": 209
+        },
+        "assets/flags/sg.svg": {
+            "sha256": "0c42e3618f446b06658b15901ee751271a300686be6e54f138636fc118b44c10",
+            "size": 889
+        },
+        "assets/flags/sh.svg": {
+            "sha256": "7baa3db753a356b72b4f0dda78fc45c6370f3f3aad231032cd87fcc4447b8f2d",
+            "size": 479
+        },
+        "assets/flags/si.svg": {
+            "sha256": "3a5e0cac44baaea6b6d8e91054844b6ea72764f6dbe363c11ea11fd81203733a",
+            "size": 1993
+        },
+        "assets/flags/sj.svg": {
+            "sha256": "a5aee8b4d29135d9c367f36963e4767966620794bfb5171cdd7c6b60b8425004",
+            "size": 318
+        },
+        "assets/flags/sk.svg": {
+            "sha256": "578d0693bc95214334248b47c5719dd01cfc9839bd909a726df045d499fabbb6",
+            "size": 1182
+        },
+        "assets/flags/sl.svg": {
+            "sha256": "1da57948a77e9568f40fdb8d4c33027227f1b13baea0948034fbaeeaab8d8fac",
+            "size": 272
+        },
+        "assets/flags/sm.svg": {
+            "sha256": "fc3388637c187533a086e1a25253cd96ce657bd7d105886624d21addb380af16",
+            "size": 15683
+        },
+        "assets/flags/sn.svg": {
+            "sha256": "9d0d1c0fde69de391646fbc0e857ef357370d4196731e4e1c621a85e8f111156",
+            "size": 420
+        },
+        "assets/flags/so.svg": {
+            "sha256": "249e1acb87efcd0ef0f685285f14f5063f0bf260e0d28ca462e713c3f6178e7d",
+            "size": 483
+        },
+        "assets/flags/sr.svg": {
+            "sha256": "5194a6af4e0d8a350ba7c1f66873725a9e1c91f2054fb9e85fc59cf7f7f2c0f2",
+            "size": 312
+        },
+        "assets/flags/ss.svg": {
+            "sha256": "bbdc4714f32a5929cc1adbcddf4f5c10c8a67c0e60a8dfffa906b3acfc358478",
+            "size": 443
+        },
+        "assets/flags/st.svg": {
+            "sha256": "880c17f94cb564b1818f604b764ac8c3b87e019d97724a7ebb9e69aa96821238",
+            "size": 954
+        },
+        "assets/flags/sv.svg": {
+            "sha256": "4c2b4e2b8bbb85d6cb97a5a35399f6fa9f269dc4b4c17591350441b61137041d",
+            "size": 77273
+        },
+        "assets/flags/sx.svg": {
+            "sha256": "3088bb73f80188d67a504d8b34921a719720ab8e5839c6bdb56397670bb224f6",
+            "size": 12214
+        },
+        "assets/flags/sy.svg": {
+            "sha256": "ab1007c70e90fbe3a1cd4e0fe625228535c46478b3a1a39b590daf7547176695",
+            "size": 345
+        },
+        "assets/flags/sz.svg": {
+            "sha256": "5d6399c149d143306981f386048047b984586b2f85b0cf11fd7aeaa5757a81e9",
+            "size": 4663
+        },
+        "assets/flags/tc.svg": {
+            "sha256": "0da1dd0ad18d9d6e59f2b1a1e37d778877d9efb628813cc0f33bc999deed0348",
+            "size": 7064
+        },
+        "assets/flags/td.svg": {
+            "sha256": "19a278fbd88e7fa245b44b40a829bd2bc83f4a2b5521feb665cee8d629e2f026",
+            "size": 271
+        },
+        "assets/flags/tf.svg": {
+            "sha256": "0bf7174a781219bcc47895ff64101403a41632e62711f96a1d3dc8a1e1bbb531",
+            "size": 1099
+        },
+        "assets/flags/tg.svg": {
+            "sha256": "592e5fc17d7669efb3eefaa65409914daeb6c9ec28bdc4023300cbb419d01aac",
+            "size": 708
+        },
+        "assets/flags/th.svg": {
+            "sha256": "329cc0d520536d6eb4b9304105f23650c2d02bbdba8f8696e996dbf166de6f2e",
+            "size": 284
+        },
+        "assets/flags/tj.svg": {
+            "sha256": "cd1afa9808833e4983986fa8818b73a9e1640f42c827692123a9639220c4a720",
+            "size": 1843
+        },
+        "assets/flags/tk.svg": {
+            "sha256": "8040c00b82d542b3ff7c2b4cf4542ea7d36bb4f252fd3a954dcf60f3a99303a2",
+            "size": 761
+        },
+        "assets/flags/tl.svg": {
+            "sha256": "09c763aa3e5a48e2092348367b0bc93b1bc0536f5b527b31175e493132c55e19",
+            "size": 611
+        },
+        "assets/flags/tm.svg": {
+            "sha256": "378178e3d5c91c62dafd0416b3f2b789f9505d26db0aef93dab8f5979ad60841",
+            "size": 38349
+        },
+        "assets/flags/tn.svg": {
+            "sha256": "8e0274e5762a4d5f783e64f1206dd69008454f750de21d3ba61439d0af3c577c",
+            "size": 343
+        },
+        "assets/flags/to.svg": {
+            "sha256": "b351703fccc1e08a13d2d57260dd71bee8280e393030b879b9df1c7ccd3a9538",
+            "size": 352
+        },
+        "assets/flags/tr.svg": {
+            "sha256": "d2ffb5253aaa9c85c36c20058ce2402292e47bed34217e939c3b5da6886279e4",
+            "size": 305
+        },
+        "assets/flags/tt.svg": {
+            "sha256": "642a705214fe063e51aee75663feaa9b1c6e6ef86f9e9a735f1e624d022f8156",
+            "size": 304
+        },
+        "assets/flags/tv.svg": {
+            "sha256": "c28e36dbc2199a6ab945e6ffa3afc0537cbec02b59fc999eaf58d1585cef34c4",
+            "size": 1374
+        },
+        "assets/flags/tw.svg": {
+            "sha256": "931757f06b9ee751fd1a0cc8dd7cf862e21fdcaf894d10ed7bcc68dabcca59ad",
+            "size": 2499
+        },
+        "assets/flags/tz.svg": {
+            "sha256": "d2f921b3b3270167289db9b05ed8ff6184bb1431d832ccd7a6047f74cfc6ea58",
+            "size": 557
+        },
+        "assets/flags/ua.svg": {
+            "sha256": "b7892e2bee1b25eb5407d6f5249b020dcece29ee1c9cc1a8a6a10c4f38ce6801",
+            "size": 234
+        },
+        "assets/flags/ug.svg": {
+            "sha256": "ab6aa03e1324d54ffbed5ea4560f757797f4729da58fc977527cedd586e928a5",
+            "size": 3929
+        },
+        "assets/flags/um.svg": {
+            "sha256": "60a633301685f6e5218db358980dadd36a6994034ab5edfbebf24422ee7ce27b",
+            "size": 648
+        },
+        "assets/flags/us.svg": {
+            "sha256": "e7be4240cf57987926673708f09233be1ab6bdf35acc7b86bd32a263f197a2a7",
+            "size": 648
+        },
+        "assets/flags/uy.svg": {
+            "sha256": "47656c0bf4961a1f7233841eb78756cd45d074e7d4061b8a1217bba7754a30fe",
+            "size": 1724
+        },
+        "assets/flags/uz.svg": {
+            "sha256": "62ce6f1073416e8d3d599639ec8b105f4de167c0730f036e47c650e686c4ff5d",
+            "size": 1498
+        },
+        "assets/flags/va.svg": {
+            "sha256": "a452c58cc2f93c7f3d8c5fd801a4aa9d72e796da409b229bb49008a5554ddf61",
+            "size": 46675
+        },
+        "assets/flags/vc.svg": {
+            "sha256": "554eee30d5a7117293028843eec221e150701d787fe0f5379c229c29bb241c5a",
+            "size": 429
+        },
+        "assets/flags/ve.svg": {
+            "sha256": "5712f1c63ba0bfa25a853c100cdebfd6698cce98fc2e0ba8d3fab35df541efa1",
+            "size": 1206
+        },
+        "assets/flags/vg.svg": {
+            "sha256": "5be48faab7403c2651c567151d1466b7c71cd0840d1d1a30cab74b86bdd4e4ac",
+            "size": 9968
+        },
+        "assets/flags/vi.svg": {
+            "sha256": "69e264ecc5c61b1750863f7863d74860a8f3ef152167c0537deb633eadced21f",
+            "size": 8518
+        },
+        "assets/flags/vn.svg": {
+            "sha256": "2355037201315d74581ab0ad60b5587a29a087d26b0525bdeb8676e64fae5b86",
+            "size": 490
+        },
+        "assets/flags/vu.svg": {
+            "sha256": "6c711900c98d0d79ec9676f921d4bc9f3a77f57bf8a78964176b45fed1923847",
+            "size": 1782
+        },
+        "assets/flags/wf.svg": {
+            "sha256": "4c41b909137c2ca551b261cae8c64412e83009d1b30ecf861902a624199c0bc7",
+            "size": 231
+        },
+        "assets/flags/ws.svg": {
+            "sha256": "6b1a7ebcce97d75020af84da13b918875ba38ba4535b4d990b2be8985a67b8ad",
+            "size": 687
+        },
+        "assets/flags/ye.svg": {
+            "sha256": "ead644b90bc8cc74407d5f4680ada429bf0dc3d0dbd1e8a11fbfc7663a2d7fc2",
+            "size": 281
+        },
+        "assets/flags/yt.svg": {
+            "sha256": "3298aa16856f2e16f48dc5e43a3e74d2fc9541d33113d4c973330bc7398ea369",
+            "size": 231
+        },
+        "assets/flags/za.svg": {
+            "sha256": "1755a5e16f1c9f5120e4871e8454bdee663beb4fb4827012bcd02cb9044249c2",
+            "size": 860
+        },
+        "assets/flags/zm.svg": {
+            "sha256": "2753554062cd3761e53a180c3c8f8e245af622fb6ecf1c02020c79db0ff2d644",
+            "size": 5421
+        },
+        "assets/flags/zw.svg": {
+            "sha256": "e27fcdcc882d7175cc4c07542779911043dc56262fe43b42f39bdaca09b762d5",
+            "size": 6186
         },
         "assets/golden-logo-it.png": {
             "sha256": "438ffe6ba2010fc3cec422dc106e46dcd308bfeb93ed7aa85c361c96c9b08d9d",
@@ -212,6 +1212,38 @@
         "assets/manual/c-weekly.jpg": {
             "sha256": "bdd750c86280ac70f5c1a49365d5e081f97eaff5fae3ccec88ffccd554081ac7",
             "size": 113872
+        },
+        "assets/manual/flow-approval.svg": {
+            "sha256": "8fffb6256c848b79e3b58be580769e3eaff63331e8fee57499d8469e02e11c83",
+            "size": 4453
+        },
+        "assets/manual/flow-engineering.svg": {
+            "sha256": "1f8381c18e5b9340c2e64fe3dc19483874e0c08dd19eecd1ac43c4b361989ea8",
+            "size": 8022
+        },
+        "assets/manual/flow-fsr.svg": {
+            "sha256": "12cb07840e6872aa2a54511ca4e4e1c17ed6bf1eb69c98b3f40e0b39b1c605ff",
+            "size": 4985
+        },
+        "assets/manual/flow-isr.svg": {
+            "sha256": "1e33cf2f63948450195561ff825ecfe75ee18aa9f2aab408dc4663e4bad159d3",
+            "size": 4604
+        },
+        "assets/manual/flow-jo.svg": {
+            "sha256": "80e4f0cc79789ea4be6a856665d72389cc914d82f423a763f54aa4c1cc43a9f1",
+            "size": 5192
+        },
+        "assets/manual/flow-offer.svg": {
+            "sha256": "9cbc4445b035062e983a8b16bd31adaf5d455250b6f6929aafe8f642aa97958d",
+            "size": 4325
+        },
+        "assets/manual/flow-ticket.svg": {
+            "sha256": "14e0f51d6b985f18ae8e74156d9196a111bd90a7710104f3d65becadcd3238ef",
+            "size": 6005
+        },
+        "assets/manual/flow-timesheet.svg": {
+            "sha256": "b9ed839dc45695a43ab10b0870d5cc1e50cfd58a315420e2ff330c2027240967",
+            "size": 4839
         },
         "assets/manual/g-about.jpg": {
             "sha256": "365f53e0ac9a733d1e38ee94c2a473118b0bb46ac5cd767f72bee874e980abd5",
@@ -517,13 +1549,25 @@
             "sha256": "6122c9c98a450c93458d82876741c2f18c28784d604fdaaa469fcd29eaf8ecca",
             "size": 83956
         },
+        "assets/manual/po-flow.svg": {
+            "sha256": "0b46b4039d7682afa712c5724b17f10f0419fb8756c6f1474bfa5cb0ce5e86c1",
+            "size": 9748
+        },
+        "assets/manual/roles.svg": {
+            "sha256": "73ecfbb9138dfdaadfbf8e59f00a2e95be2481133a3cdb20bba5bcaa5ace6fb6",
+            "size": 3135
+        },
+        "assets/manual/stages.svg": {
+            "sha256": "fcc1acc5a0dc30fdc45f885dbd7572209cecdefe85f59ff17fbaca7e4db3bea7",
+            "size": 3979
+        },
         "assets/passkey.js": {
             "sha256": "400ee9b1680a4674ee92ffe087d9963def919fde37d414651bae61a156e5d761",
             "size": 5645
         },
         "assets/portal.css": {
-            "sha256": "137fe3ffa80fbbaacb8937e5c535db4ace3f307153795904240cf621f335d5af",
-            "size": 200359
+            "sha256": "2d5b657a58f1440f28f450564bc9edeecdaeb70c0d796e4622c1c37bf0ff32fa",
+            "size": 200548
         },
         "assets/portal.js": {
             "sha256": "36a55db7e4df231199af019e8341eaa7e18bbc0accf24f81eef3462944a1dde5",
@@ -828,6 +1872,10 @@
         "customer/app/fk.php": {
             "sha256": "ad00d32ea61a16b93ef6423758fefdefc36d2e367cdfe86d1a1da44f44fdcadb",
             "size": 5135
+        },
+        "customer/app/flags.php": {
+            "sha256": "191d39cf4ab46930c73a5017aa22ed80ca7ba5d9469589b2688cac71aeeb13d2",
+            "size": 10220
         },
         "customer/app/flt.php": {
             "sha256": "7f0850272f8f33ad6eebd2f4139a6caf42e968f99d3ad6ec6123e64841c94335",
@@ -1278,8 +2326,8 @@
             "size": 15619
         },
         "customer/app/version.php": {
-            "sha256": "2db4cc9733870b0a80b0ac4012d70ca52df6d3239c80a11f0d8da9181b3ebd9d",
-            "size": 366479
+            "sha256": "81e7729deb93253f084c3db0824682588ade1b1d3395ee62503ccfdd856e45ad",
+            "size": 366739
         },
         "customer/app/vh.php": {
             "sha256": "06dc02b03a9840b99ce9860942ba8ccf34169b2141ab182a1c34c10716cd6321",
@@ -1346,8 +2394,8 @@
             "size": 9291
         },
         "customer/index.php": {
-            "sha256": "dfc33b1623c4b68ecd9a05e970db215e9e0d99afa6c14a84562bc5db207e5ec9",
-            "size": 78917
+            "sha256": "414dd336d1f4731f51d8ef350f924c09dcd71a7dcab1382b4de1bd753119dfda",
+            "size": 78998
         },
         "customer/install/bootstrap_admin.php": {
             "sha256": "07a057db8a399a0d4512a80891ebe7395fd35aaf080fc7975f583b1a14c81198",
@@ -3254,8 +4302,8 @@
             "size": 4773
         },
         "customer/sign.php": {
-            "sha256": "4f575bed34956d4aa2a065633deb5f8f91fe9b5923a6d70212f1cd277f63ec3f",
-            "size": 20186
+            "sha256": "c26b37a97a4d048508fbdfd6eb818d8f39e550a6f905ca6671280184f9c2a527",
+            "size": 20315
         },
         "customer/survey.php": {
             "sha256": "d621c49c3977b34fca643c82a01d5d899d0a846913e2161ddd3505ba001ca80d",
@@ -3438,36 +4486,36 @@
             "size": 45006
         },
         "customer/views/_manual_customer.php": {
-            "sha256": "8c1ce9a62ebafacfc04551ab96f4c3feae41a234c29714ea4e3375cee0b9e1f3",
-            "size": 49172
+            "sha256": "c0ea74ea8e67dbf57f0e70fecfa1f97b614fe2456f5be0033905286b606f6df5",
+            "size": 49327
         },
         "customer/views/_manual_golden.php": {
-            "sha256": "f921bd54da5899e342b357032f909f35dfcf82be5d2fcd28a403a6cf3cbee773",
-            "size": 725666
+            "sha256": "d6d1ca5a919a424ca34a30d40059a55a54beb548acbcd7e651f468c8d4744368",
+            "size": 726392
         },
         "customer/views/_manual_hr.php": {
-            "sha256": "18a46923b698f3ed9f99ea32848ef7875499f2eeeacf02e712ae8f3a0ee604d8",
-            "size": 137569
+            "sha256": "7532d2fa008066ff4e4752b914dc857d0af5b0699b483c5af163f8db5e46be07",
+            "size": 137670
         },
         "customer/views/_manual_it.php": {
-            "sha256": "83e2dd9de28cb188f015dcd6ca061cea67368ba677116bfeecc62470e2c8db5d",
-            "size": 124475
+            "sha256": "66b7666372d688c456a55928e629079eb17965a0fac795299f8b2ec349bbec3e",
+            "size": 125271
         },
         "customer/views/_manual_payroll.php": {
             "sha256": "a98b75a2a363a998c0c7372c9354742525801e02844e5a2bf57c897ee5ccc3e1",
             "size": 8221
         },
         "customer/views/_manual_pm.php": {
-            "sha256": "be92bdd61aaf3a5655a02de48822c8311f425e59783861a9afff988effbc366c",
-            "size": 312641
+            "sha256": "9cc261d008b6eed022b134bcdf81c3e0f810697136d790a750d15e0017fb45f9",
+            "size": 312865
         },
         "customer/views/_manual_qhse.php": {
             "sha256": "b450fc87e5deced47802db164cd7577f923ff3faba341c781ae049d9376cef51",
             "size": 24532
         },
         "customer/views/_manual_staff.php": {
-            "sha256": "6b1fce7fbf875b14a3734477b04067aeec3f23b800460f15f790de86657c5889",
-            "size": 258523
+            "sha256": "7810bcc165c4c80aeb9b57f63e087b147c483cc5d21706cc68547118b26703c5",
+            "size": 258837
         },
         "customer/views/_mcs_overview.php": {
             "sha256": "e045d193b36969ea972c9f3bc3e74a20e3f3e2e7859abd6fb9afaa99a71109b0",
@@ -4478,12 +5526,12 @@
             "size": 12258
         },
         "customer/views/vessel_view.php": {
-            "sha256": "29128bbe80054f8886e693864d01742326d07f2e0d5716bf7e74dbafe375080d",
-            "size": 40546
+            "sha256": "c2ed32a74123cd90e894bd954be2a1d1c55465b796ea2b081de3610e3cac93a4",
+            "size": 40621
         },
         "customer/views/vessels.php": {
-            "sha256": "b8224e2932309f4b87ca39579da3eade72a51875eda81c35d13c4bad8e4da682",
-            "size": 10565
+            "sha256": "68b91da5cb8be23be70311fde245e36698803d2c9305c3d76e37f4d23337ff9d",
+            "size": 10647
         },
         "customer/views/vessels_import.php": {
             "sha256": "b3a069eea872f96908c831a8c71c76e7d3888ec14ce7967b0cd3a5898a98c724",

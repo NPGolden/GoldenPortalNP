@@ -103,7 +103,7 @@ try {
   </div>
 <?php } else { $pdfUrl = ($I['file'] || !empty($I['gen'])) ? $self . '&f=1' : ''; $formUrl = $doc === 'offer' && !empty($I['form']) ? $self . '&f=2' : ''; require __DIR__ . '/views/_sgn_preview.php';
         if ($doc === 'vid' && function_exists('vm_ident')) { /* R97-451: the five values are read on the page itself */ ?>
-  <div class="card"><h2><?= tt('v.id_title') ?></h2><dl class="sgn-dl"><?php foreach (vm_ident($I['d']) as [$il_, $iv_]): ?><dt><?= e($il_) ?></dt><dd><?= $iv_ === '' ? '<span class="hint">' . tt('vid.pdf_empty') . '</span>' : '<b>' . e($iv_) . '</b>' ?></dd><?php endforeach; ?></dl></div>
+  <div class="card"><h2><?= tt('v.id_title') ?></h2><dl class="sgn-dl"><?php if (!function_exists('flag_img')) require_once __DIR__ . '/app/flags.php'; foreach (vm_ident($I['d']) as $ik_ => [$il_, $iv_]): ?><dt><?= e($il_) ?></dt><dd><?= $iv_ === '' ? '<span class="hint">' . tt('vid.pdf_empty') . '</span>' : ($ik_ === 'flag' ? flag_img($iv_, 14) : '') . '<b>' . e($iv_) . '</b>' ?></dd><?php endforeach; ?></dl></div>
 <?php } }
     $pad = $doc === 'fsr' || $doc === 'fc' || $doc === 'dn' || ($doc === 'offer' && function_exists('of_sig_png'));   // R97-283: offers are signed too
     $btns = $doc === 'acd' ? [['accepted', 'acd.b_accept', 'gold', 'read'], ['disputed', 'acd.b_dispute', 'danger', 'remark']]   /* R97-341 */

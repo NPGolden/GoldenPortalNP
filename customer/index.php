@@ -103,6 +103,7 @@ require __DIR__ . '/app/crm4.php';
 require __DIR__ . '/app/crm5.php';  // R97-405: CRM — satisfaction questionnaires, complaints of the quality register seen from the CRM
 require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step of the approvals
 require __DIR__ . '/app/hsr.php';    // R97-346: health and safety incidents reported to the customer
+require __DIR__ . '/app/flags.php';  // R97-452: picture of the flag of a vessel
 require __DIR__ . '/app/vid.php';    // R97-451: identification of the vessel - search and confirmation
 require __DIR__ . '/app/acd.php';    // R97-341: accounting documents for acceptance by e-mail
 require __DIR__ . '/app/prf.php';    // R97-343: where a requisition stands; quotations asked from it; follow-up of the suppliers asked

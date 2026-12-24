@@ -120,7 +120,7 @@ layout_head(t('v.title'), 'vessels');
         <?php if ($staff): ?><td><?= $v['customer_name'] ? e($v['customer_name']) : '<span class="pill pill--gold">' . tt('v.unassigned') . '</span>' ?></td><?php endif; ?>
         <td class="num"><?= e($v['imo'] ?: '—') ?></td>
         <td><?= e($v['yard'] ?: '—') ?></td>
-        <?php if ($cfOn): ?><td><?= e((string)($v['flag'] ?? '') ?: '—') ?></td><td><?= e((string)($v['class_society'] ?? '') ?: '—') ?></td><?php endif; ?>
+        <?php if ($cfOn): ?><td><?= function_exists('flag_img') ? flag_img((string)($v['flag'] ?? ''), 12) : '' ?><?= e((string)($v['flag'] ?? '') ?: '—') ?></td><td><?= e((string)($v['class_society'] ?? '') ?: '—') ?></td><?php endif; ?>
         <td class="num"><?= (int)$v['n_projects'] ?><?= (int)$v['n_active'] ? ' <span class="hint" title="' . tt('v.f_active_projects') . '">(' . (int)$v['n_active'] . ' ' . tt('pr.active') . ')</span>' : '' ?></td>
         <?php if ($staff): ?><td><?= $v['is_active'] ? pill('green', t('v.active')) : pill('mute', t('v.inactive')) ?></td><?php endif; ?>
         <td class="row-actions" style="text-align:right;white-space:nowrap;">

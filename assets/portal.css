@@ -2273,3 +2273,5 @@ body[data-season] .topbar::after {
 .fav-empty, .fav-msg { margin: 4px 12px 6px; font-size: 11.5px; line-height: 1.4; color: #8FA0AE; }
 .fav-msg { color: var(--gold); }
 @media (min-width: 761px) { .rail-compact .fav-s, .rail-compact .fav-empty, .rail-compact .fav-msg { display: none; } }
+/* R97-452: picture of the flag beside the flag of a vessel */
+.flag-ic{display:inline-block;vertical-align:-2px;margin-right:6px;border-radius:2px;box-shadow:0 0 0 1px rgba(10,27,46,.18)}

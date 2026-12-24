@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.347.0';
+const CP_VERSION = '1.347.1';
 const CP_BUILD   = '2026-12-24';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-452', 'version' => '1.347.1', 'date' => '2026-12-24', 'title' => 'Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-451', 'version' => '1.347.0', 'date' => '2026-12-24', 'title' => 'Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card', 'db' => 'install/migrate_cp_r97_451_vessel_id_confirm.sql', 'check' => 'r9di'],
         ['ref' => 'GAS-CP-R97-450', 'version' => '1.346.2', 'date' => '2026-12-24', 'title' => 'Correction after the health report of 23/12/2026: the receiving form of a purchase order reads the serial, asset and lot marks of its items once instead of twice per line', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-449', 'version' => '1.346.1', 'date' => '2026-12-24', 'title' => 'Corrections after the health report of 24/12/2026: the New offer form prepares the offer number once per series instead of per project; the morning celebrations and the Monday digest are sent by the background work from 07:00, in the language of each reader, no longer while the first dashboard of the day is drawn; the list of service reports reads the hours once per page; the work calendar of the people of a list is read in one statement', 'db' => null, 'check' => null],
