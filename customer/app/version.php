@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.348.0';
+const CP_VERSION = '1.348.1';
 const CP_BUILD   = '2026-12-24';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-454', 'version' => '1.348.1', 'date' => '2026-12-24', 'title' => 'Review of what a customer account sees: hours added up per technician and discipline, invoicing state of sub-projects and titles of the releases are no longer shown to customers', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-453', 'version' => '1.348.0', 'date' => '2026-12-24', 'title' => 'Vessels: private or commercial use - asked in the confirmation of the identification together with the certificate of registry, kept on the vessel and shown at the top of the ID card', 'db' => 'install/migrate_cp_r97_453_vessel_use.sql', 'check' => 'r9dj'],
         ['ref' => 'GAS-CP-R97-452', 'version' => '1.347.1', 'date' => '2026-12-24', 'title' => 'Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-451', 'version' => '1.347.0', 'date' => '2026-12-24', 'title' => 'Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card', 'db' => 'install/migrate_cp_r97_451_vessel_id_confirm.sql', 'check' => 'r9di'],

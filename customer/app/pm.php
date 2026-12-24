@@ -599,6 +599,7 @@ function inv_apply(array &$rows): void { $c = inv_compute_many(array_column($row
 function sp_pick_cond(string $alias = '', int $keep = 0): string { $a = $alias !== '' ? $alias . '.' : ''; return "({$a}status <> 'completed'" . ($keep ? " OR {$a}id = " . (int)$keep : '') . ')'; }
 /** Invoicing pill: grey = not invoiced, gold = partial (with the %), green = fully invoiced. */
 function inv_pill(array $sub, bool $short = false): string {
+    if (!is_staff()) return '';   // R97-454: the invoicing state of a sub-project is accounting information of Golden A/S - not shown to customer accounts
     $st  = (string)($sub['invoicing'] ?? 'none');
     $pct = (int)($sub['invoiced_pct'] ?? 0);
     $tone = ['none' => 'mute', 'partial' => 'gold', 'full' => 'green'][$st] ?? 'mute';
@@ -630,7 +631,7 @@ function process_legend(bool $withInvoicing = true): string {
        . '<span class="legend-i"><i class="sw sw--active"></i>' . tt('lg.active') . '</span>'
        . '<span class="legend-i"><i class="sw sw--done"></i>' . tt('lg.done') . '</span>'
        . '<span class="legend-i"><i class="sw sw--na"></i>' . tt('lg.na') . '</span>';
-    if ($withInvoicing && inv_has()) {
+    if ($withInvoicing && inv_has() && is_staff()) {   // R97-454: invoicing is not shown to customer accounts
         $h .= '<span class="legend-sep"></span><span class="legend-t">' . tt('inv.title') . '</span>'
             . '<span class="legend-i"><i class="sw sw--inv-none"></i>' . tt('inv.none') . '</span>'
             . '<span class="legend-i"><i class="sw sw--inv-partial"></i>' . tt('inv.partial') . '</span>'

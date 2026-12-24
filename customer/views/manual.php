@@ -11,7 +11,7 @@ if (function_exists('payx_only') && payx_only()) $for = 'payroll';   // the exte
 if (!in_array($for, ['customer', 'golden', 'pm', 'staff', 'hr', 'it', 'qhse', 'payroll'], true)) $for = 'customer';   // R97-085: 'it' — IT & Cybersecurity handbook
 $M = require __DIR__ . '/_manual_' . $for . '.php';
 $news = []; foreach (array_slice(cp_patches(), 0, 14) as $pt) $news[] = $pt['version'] . ' · ' . fmt_date($pt['date']) . ' — ' . $pt['title'];
-if (!(function_exists('payx_only') && payx_only())) $M['sections'][] = ['id' => 'whatsnew', 'title' => t('mn.whatsnew'), 'body' => [t('mn.whatsnew_lede', ['v' => CP_VERSION]), ['ul' => $news]]];   // R23-002: release notes from the patch list, always current
+if (is_staff() /* R97-454: release titles describe internal work - not appended to the customer manual */ && !(function_exists('payx_only') && payx_only())) $M['sections'][] = ['id' => 'whatsnew', 'title' => t('mn.whatsnew'), 'body' => [t('mn.whatsnew_lede', ['v' => CP_VERSION]), ['ul' => $news]]];   // R23-002: release notes from the patch list, always current
 $assetVer = @filemtime(__DIR__ . '/../../assets/manual') ?: 1;
 $figNo = 0; $figList = [];
 $figHtml = function (string $file, string $cap) use (&$figNo, &$figList, $assetVer): string {

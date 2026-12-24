@@ -39,7 +39,9 @@ layout_head(t('su.title'), 'support');
   </div>
   <div class="card card--tight">
     <h3 class="ac-h" style="margin-top:0;"><?= tt('su.whats_new') ?> <span class="hint">v<?= e(CP_VERSION) ?></span></h3>
+    <?php if (is_staff()): /* R97-454: the titles of the releases describe internal work of Golden A/S - customers read their own news in the customer manual */ ?>
     <ul class="su-news"><?php foreach (array_slice(cp_patches(), 0, 6) as $pt): ?><li><b><?= e($pt['version']) ?></b> <span class="hint"><?= e(fmt_date($pt['date'])) ?></span><br><?= e(mb_strimwidth($pt['title'], 0, 170, '…')) ?></li><?php endforeach; ?></ul>
+    <?php endif; ?>
     <p class="hint" style="margin:6px 0 0;"><a href="<?= url('manual', ['for' => is_staff() ? 'golden' : 'customer']) ?>#whatsnew"><?= tt('su.all_news') ?> ›</a></p>
   </div>
 </div>

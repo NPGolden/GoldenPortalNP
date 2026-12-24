@@ -7248,3 +7248,17 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented vessel).** PDF shows the line Use and the requests. Link page in a browser: confirm without a choice refused; a text file named .pdf refused and the link stays open; Commercial with a PDF confirmed - vessel marked commercial, paper filed (kind registry, internal, note, cleaned name, size), document row with answer and paper id, audit trail lines, notice with use and paper. Second link: what we hold preselected; corrections with the use - recorded. Vessel form through the dispatcher: private, an invalid value gives empty, commercial. ID card picture with the mark and flag; the customer view shows the mark and no staff card. Migration run twice.
 
 **Not tested.** Real e-mail sending; large files and photos from phones; live data and customer accounts.
+
+## §732 Review of what a customer account sees; three corrections (GAS-CP-R97-454, v1.348.1)
+
+**Asked by the CEO.** Check whether the customer has access to any budgetary data of the Sales department - they should see only the generic process flow and percentages of completion, offers and their approvals, their customer reports, and none of our internal costs, manhours, procurement.
+
+**Method.** Bench account with the role customer; every page name of the router opened through `index.php` itself (299 names): 227 answered 403, 24 not found, the rest are the customer pages. POST of `ai`, `ob_part`, `vid_ai` answered 403. Customer views read for cost, margin, budget, hours, purchase, supplier, timesheet; customer app routes (`/cu/*`, `lib/portal_customer.php`) read. File and document loaders read for company and visibility checks.
+
+**Found and corrected.** (1) `views/vessel_view.php`, `app/vh.php`: hours added up per discipline and per technician shown to both sides - now only with `staff_view()` (page, PDF, Excel tables, owner copy). (2) `app/pm.php` `inv_pill()` and the legend, `views/projects.php`, `views/subproject.php`: invoicing state shown to customers - now staff only. (3) `views/support.php`, `views/manual.php`: titles of the last releases shown to customers - now staff only.
+
+**Left as it is, by design.** Hours on the customer's own service reports; hours of remote support contracts (included / used); sale amounts of offers; stage Procurement of the process flow with its percentage; names of technicians and number of visits on the vessel.
+
+**Tests (bench).** Pages rendered as customer and as staff after the change: no warnings; customer pages carry no invoicing marks and no release list, staff pages still do. The hours tables could not be rendered with data (the bench has no service reports for the customer) - checked by reading.
+
+**Not tested.** With live customer accounts and data; two customers with records against each other.

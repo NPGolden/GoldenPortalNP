@@ -164,7 +164,7 @@ layout_head(t('pr.title'), 'projects');
         <span class="psum">
           <?php if ($p['subs']): ?><span><?= process_line(project_stage_avg($p['subs']), true) ?></span>
           <?php if (is_staff() && function_exists('fs_pills') && fin_visible() && ($fsp = fs_pills((int)$p['id']))): ?><span class="pfs"><?= $fsp ?></span><?php endif; ?>
-          <?php if (inv_has()): ?><span class="pinv" title="<?= tt('inv.title') ?>"><b class="f"><?= $pinv['full'] ?></b> <?= tt('inv.short_full') ?> · <b class="p"><?= $pinv['partial'] ?></b> <?= tt('inv.short_partial0') ?> · <b class="n"><?= $pinv['none'] ?></b> <?= tt('inv.short_none') ?></span><?php endif; ?>
+          <?php if (inv_has() && $staff): /* R97-454: staff only */ ?><span class="pinv" title="<?= tt('inv.title') ?>"><b class="f"><?= $pinv['full'] ?></b> <?= tt('inv.short_full') ?> · <b class="p"><?= $pinv['partial'] ?></b> <?= tt('inv.short_partial0') ?> · <b class="n"><?= $pinv['none'] ?></b> <?= tt('inv.short_none') ?></span><?php endif; ?>
           <?php if ($pof && $pof['n'] && of_visible()): ?><span class="pinv pof" title="<?= tt('of.title') ?>"><?= tt('of.title') ?>: <b class="p"><?= $pof['sent'] ?></b> <?= tt('of.st_sent') ?> <?= $pof['sent'] ? '(' . e(of_money($pof['sent_amount'])) . ($pof['oldest_sent'] > 14 ? ' · ' . $pof['oldest_sent'] . ' ' . tt('tk.d') : '') . ')' : '' ?> · <b class="f"><?= $pof['approved'] ?></b> <?= tt('of.st_approved') ?> <?= $pof['approved'] ? '(' . e(of_money($pof['approved_amount'])) . ')' : '' ?></span><?php endif; ?>
           <?php endif; ?>
         </span>

@@ -22,6 +22,7 @@ $vd = function_exists('vd_collect') ? vd_collect($id, $staff, $vdF) : ['items' =
 $eqUnits = function_exists('eq_has') && eq_has() ? eq_list(['vessel' => $id, 'status' => 'all']) : [];
 $tabs = [['overview', t('vh.tab_overview'), null], ['history', t('vh.tab_history'), count($h['timeline'])], ['services', t('vh.tab_services'), $s['services']], ['parts', t('vh.tab_parts'), $s['parts']], ['people', t('vh.tab_people'), $s['technicians']], ['tickets', t('tk.title'), $s['tickets']], ['equipment', t('eq.title'), count($eqUnits)], ['documents', t('vd.title'), $vdTotal]];   // R93-005 documents
 if ($staff && function_exists('iv_vessel_has') && iv_vessel_has() && fin_visible()) $tabs[] = ['invoicing', t('iv.title'), iv_count('vessel', $id)];   // R43-002
+$vhH_ = function_exists('staff_view') ? staff_view() : $staff;   // R97-454: hours added up per discipline / technician are shown to Golden A/S only
 $tabUrl = fn($x) => url('vessel', array_filter(['id' => $id, 'tab' => $x, 'project' => $pid]));
 $rq = array_filter(['id' => $id, 'project' => $pid]);
 $kindIcon = ['project' => '📁', 'ticket' => '🎫', 'jo' => '🛠', 'fsr' => '📋', 'approval' => '✅'];
@@ -105,11 +106,11 @@ layout_head($v['name'], 'vessels');
   </div>
   <div class="card">
     <h2><?= tt('vh.t_disciplines') ?></h2>
-    <p class="hint"><?= tt('vh.people_hint') ?></p>
+    <?php if ($vhH_): ?><p class="hint"><?= tt('vh.people_hint') ?></p><?php endif; ?>
     <?php if (!$h['disciplines']): ?><div class="empty"><?= tt('vh.none') ?></div><?php else: ?>
     <div class="table-scroll"><table>
-      <thead><tr><th><?= tt('disc.one') ?></th><th><?= tt('vh.technicians') ?></th><th class="num"><?= tt('vh.hours_fsr') ?></th></tr></thead>
-      <tbody><?php foreach ($h['disciplines'] as $d): ?><tr><td><b><?= e($d['discipline']) ?></b></td><td><?= e(implode(', ', array_unique($d['people']))) ?></td><td class="num"><?= vh_fmt_h($d['hours']) ?></td></tr><?php endforeach; ?></tbody>
+      <thead><tr><th><?= tt('disc.one') ?></th><th><?= tt('vh.technicians') ?></th><?php if ($vhH_): ?><th class="num"><?= tt('vh.hours_fsr') ?></th><?php endif; ?></tr></thead>
+      <tbody><?php foreach ($h['disciplines'] as $d): ?><tr><td><b><?= e($d['discipline']) ?></b></td><td><?= e(implode(', ', array_unique($d['people']))) ?></td><?php if ($vhH_): ?><td class="num"><?= vh_fmt_h($d['hours']) ?></td><?php endif; ?></tr><?php endforeach; ?></tbody>
     </table></div>
     <?php endif; ?>
     <h2 style="margin-top:18px;"><?= tt('vh.recent') ?></h2>
@@ -212,11 +213,11 @@ layout_head($v['name'], 'vessels');
 <?php elseif ($tab === 'people'): ?>
 <div class="cols vh-cols">
   <div class="card">
-    <h2><?= tt('vh.t_technicians') ?></h2><p class="hint"><?= tt('vh.people_hint') ?></p>
+    <h2><?= tt('vh.t_technicians') ?></h2><?php if ($vhH_): ?><p class="hint"><?= tt('vh.people_hint') ?></p><?php endif; ?>
     <?php if (!$h['technicians']): ?><div class="empty"><?= tt('vh.none') ?></div><?php else: ?>
     <div class="table-scroll"><table>
-      <thead><tr><th><?= tt('vh.technician') ?></th><th><?= tt('disc.one') ?></th><th class="num"><?= tt('vh.visits') ?></th><th class="num"><?= tt('vh.hours_fsr') ?></th><th><?= tt('vh.first') ?></th><th><?= tt('vh.last') ?></th></tr></thead>
-      <tbody><?php foreach ($h['technicians'] as $x): ?><tr><td><b><?= e($x['name']) ?></b></td><td><?= e($x['discipline']) ?></td><td class="num"><?= (int)$x['visits'] ?></td><td class="num"><?= vh_fmt_h($x['hours']) ?></td><td class="date"><?= e(fmt_date($x['first'])) ?></td><td class="date"><?= e(fmt_date($x['last'])) ?></td></tr><?php endforeach; ?></tbody>
+      <thead><tr><th><?= tt('vh.technician') ?></th><th><?= tt('disc.one') ?></th><th class="num"><?= tt('vh.visits') ?></th><?php if ($vhH_): ?><th class="num"><?= tt('vh.hours_fsr') ?></th><?php endif; ?><th><?= tt('vh.first') ?></th><th><?= tt('vh.last') ?></th></tr></thead>
+      <tbody><?php foreach ($h['technicians'] as $x): ?><tr><td><b><?= e($x['name']) ?></b></td><td><?= e($x['discipline']) ?></td><td class="num"><?= (int)$x['visits'] ?></td><?php if ($vhH_): ?><td class="num"><?= vh_fmt_h($x['hours']) ?></td><?php endif; ?><td class="date"><?= e(fmt_date($x['first'])) ?></td><td class="date"><?= e(fmt_date($x['last'])) ?></td></tr><?php endforeach; ?></tbody>
     </table></div>
     <?php endif; ?>
   </div>
@@ -224,8 +225,8 @@ layout_head($v['name'], 'vessels');
     <h2><?= tt('vh.t_disciplines') ?></h2>
     <?php if (!$h['disciplines']): ?><div class="empty"><?= tt('vh.none') ?></div><?php else: ?>
     <div class="table-scroll"><table>
-      <thead><tr><th><?= tt('disc.one') ?></th><th><?= tt('vh.technicians') ?></th><th class="num"><?= tt('vh.hours_fsr') ?></th></tr></thead>
-      <tbody><?php foreach ($h['disciplines'] as $d): ?><tr><td><b><?= e($d['discipline']) ?></b></td><td><?= e(implode(', ', array_unique($d['people']))) ?></td><td class="num"><?= vh_fmt_h($d['hours']) ?></td></tr><?php endforeach; ?></tbody>
+      <thead><tr><th><?= tt('disc.one') ?></th><th><?= tt('vh.technicians') ?></th><?php if ($vhH_): ?><th class="num"><?= tt('vh.hours_fsr') ?></th><?php endif; ?></tr></thead>
+      <tbody><?php foreach ($h['disciplines'] as $d): ?><tr><td><b><?= e($d['discipline']) ?></b></td><td><?= e(implode(', ', array_unique($d['people']))) ?></td><?php if ($vhH_): ?><td class="num"><?= vh_fmt_h($d['hours']) ?></td><?php endif; ?></tr><?php endforeach; ?></tbody>
     </table></div>
     <?php endif; ?>
     <?php if ($staff && !empty($h['timesheets']['discipline'])): ?>
