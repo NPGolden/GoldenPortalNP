@@ -103,6 +103,7 @@ require __DIR__ . '/app/crm4.php';
 require __DIR__ . '/app/crm5.php';  // R97-405: CRM — satisfaction questionnaires, complaints of the quality register seen from the CRM
 require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step of the approvals
 require __DIR__ . '/app/hsr.php';    // R97-346: health and safety incidents reported to the customer
+require __DIR__ . '/app/vid.php';    // R97-451: identification of the vessel - search and confirmation
 require __DIR__ . '/app/acd.php';    // R97-341: accounting documents for acceptance by e-mail
 require __DIR__ . '/app/prf.php';    // R97-343: where a requisition stands; quotations asked from it; follow-up of the suppliers asked
 require __DIR__ . '/app/pjx.php';    // R97-352: project dashboard — columns shown, Excel, PDF, e-mail
@@ -201,6 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'csp_report') { $raw = (s
 // R97-044: background sweep called by the page itself (servers that cannot detach). Signed-in users only, same origin only, throttled and locked inside nf_sweep(); returns nothing.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'bg') { if (!current_user() || !in_array((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin'), ['same-origin', 'none'], true)) { http_response_code(403); exit; } http_response_code(204); header('Cache-Control: no-store'); if (function_exists('nf_sweep_detached')) nf_sweep_detached(); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ai') { require_login(); ai_endpoint(); }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'vid_ai') { require_login(); if (function_exists('vid_ai_endpoint')) vid_ai_endpoint(); http_response_code(404); exit; }   // R97-451: the assistant searches the identification of a vessel (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ob_part') { require_login(); if (function_exists('ob_part_endpoint')) ob_part_endpoint(); http_response_code(404); exit; }   // R97-445: assistant on the free line of an offer (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'pk') { pk_endpoint(); }   // R71-001: passkey JSON endpoint (its own CSRF / challenge checks)   // R50-001: assistant endpoint (JSON; CSRF checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -249,6 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (function_exists('erg_handle_action') && erg_handle_action($action)) exit;   // R97-379
         if (function_exists('pyr_handle_action') && pyr_handle_action($action)) exit;   // R97-382
         if (function_exists('hsr_handle_action') && hsr_handle_action($action)) exit;   // R97-346
+        if (function_exists('vid_handle_action') && vid_handle_action($action)) exit;   // R97-451
         if (function_exists('acd_handle_action') && acd_handle_action($action)) exit;   // R97-341
         if (function_exists('isd_handle_action') && isd_handle_action($action)) exit;   // R97-325
         if (function_exists('ism_handle_action') && ism_handle_action($action)) exit;   // R97-080

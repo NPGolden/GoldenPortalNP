@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.346.2** (build 2026-12-24). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.347.0** (build 2026-12-24). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.347.0 | GAS-CP-R97-451 | 2026-12-24 | Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card | `install/migrate_cp_r97_451_vessel_id_confirm.sql` |
 | 1.346.2 | GAS-CP-R97-450 | 2026-12-24 | Correction after the health report of 23/12/2026: the receiving form of a purchase order reads the serial, asset and lot marks of its items once instead of twice per line | — |
 | 1.346.1 | GAS-CP-R97-449 | 2026-12-24 | Corrections after the health report of 24/12/2026: the New offer form prepares the offer number once per series instead of per project; the morning celebrations and the Monday digest are sent by the background work from 07:00, in the language of each reader, no longer while the first dashboard of the day is drawn; the list of service reports reads the hours once per page; the work calendar of the people of a list is read in one statement | — |
 | 1.346.0 | GAS-CP-R97-448 | 2026-12-23 | Parts of an offer to Procurement: always as request for quotation; Procurement edits a submitted requisition (quantity, price, needed-by date, lines); cancelled or deleted requisition frees the offer lines; Procurement told of every new RFQ and PO | `install/migrate_cp_r97_448_pr_line_price_fixed.sql` |

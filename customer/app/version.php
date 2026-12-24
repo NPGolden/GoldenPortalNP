@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.346.2';
+const CP_VERSION = '1.347.0';
 const CP_BUILD   = '2026-12-24';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-451', 'version' => '1.347.0', 'date' => '2026-12-24', 'title' => 'Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card', 'db' => 'install/migrate_cp_r97_451_vessel_id_confirm.sql', 'check' => 'r9di'],
         ['ref' => 'GAS-CP-R97-450', 'version' => '1.346.2', 'date' => '2026-12-24', 'title' => 'Correction after the health report of 23/12/2026: the receiving form of a purchase order reads the serial, asset and lot marks of its items once instead of twice per line', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-449', 'version' => '1.346.1', 'date' => '2026-12-24', 'title' => 'Corrections after the health report of 24/12/2026: the New offer form prepares the offer number once per series instead of per project; the morning celebrations and the Monday digest are sent by the background work from 07:00, in the language of each reader, no longer while the first dashboard of the day is drawn; the list of service reports reads the hours once per page; the work calendar of the people of a list is read in one statement', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-448', 'version' => '1.346.0', 'date' => '2026-12-23', 'title' => 'Parts of an offer to Procurement: always as request for quotation; Procurement edits a submitted requisition (quantity, price, needed-by date, lines); cancelled or deleted requisition frees the offer lines; Procurement told of every new RFQ and PO', 'db' => 'install/migrate_cp_r97_448_pr_line_price_fixed.sql', 'check' => 'r9dh'],
@@ -979,6 +980,7 @@ function cp_migration_state(): array {
         'r9df' => $has("SHOW COLUMNS FROM offer_lines LIKE 'alias_on'"),   // R97-446
         'r9dg' => $has("SHOW COLUMNS FROM vessels LIKE 'year_built'"),   // R97-447
         'r9dh' => $has("SHOW COLUMNS FROM pr_lines LIKE 'price_fixed'"),   // R97-448
+        'r9di' => $has("SHOW TABLES LIKE 'vid_docs'"),   // R97-451
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
