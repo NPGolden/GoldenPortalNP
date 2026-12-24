@@ -7236,3 +7236,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Names matched: Malta, MT, Cayman Islands (George Town), Marshall Islands, Red Ensign, Isle of Man, St. Vincent & the Grenadines, UK, USA, Valletta - Malta, Cook Islands / Avarua, Greek and Italian names, names with accents; unknown text and empty give no picture. ID card looked at in a browser - picture loaded from the portal. Flag files searched for script and event attributes: none.
 
 **Not shown.** In the PDF of the identification document and in the Excel export the flag stays text. Not tested with live vessels.
+
+## §731 Vessel: private or commercial use and certificate of registry asked with the confirmation of the identification (GAS-CP-R97-453, v1.348.0)
+
+**Asked by the CEO.** In the letter of confirmation ask also whether the vessel is private or commercial and for the registration document, so that the information is in our system; private / commercial is also shown at the top of the ID.
+
+**Database.** `install/migrate_cp_r97_453_vessel_use.sql` (key `r9dj`): `vessels.use_type`; `vid_docs.use_type` (what we held when sent), `vid_docs.ans_use` (answer), `vid_docs.reg_doc_id` (paper received). Can be run again.
+
+**Code.** `app/vm.php`: `VM_USES`, `vm_use_col/clean/label/pill`. `app/pm_actions.php` (vessel_save) and `views/vessel_form.php`: field Use. `views/vessel_view.php`: mark at the top of the ID card (also for the customer). `app/vid.php`: line Use and the two requests in the PDF; `vid_answer_from_post()` (checks before the decision), `vid_answer_apply()` (use on the vessel, file into `vessel_docs` kind registry, internal, note with document number and sender; log events use / reg; text added to the notice). `sign.php`: choice Private / Commercial, file field, multipart form for this kind of document. `views/_vessel_idc.php`: stated use and link to the paper. Style in `assets/portal.css`.
+
+**Tests (bench, invented vessel).** PDF shows the line Use and the requests. Link page in a browser: confirm without a choice refused; a text file named .pdf refused and the link stays open; Commercial with a PDF confirmed - vessel marked commercial, paper filed (kind registry, internal, note, cleaned name, size), document row with answer and paper id, audit trail lines, notice with use and paper. Second link: what we hold preselected; corrections with the use - recorded. Vessel form through the dispatcher: private, an invalid value gives empty, commercial. ID card picture with the mark and flag; the customer view shows the mark and no staff card. Migration run twice.
+
+**Not tested.** Real e-mail sending; large files and photos from phones; live data and customer accounts.

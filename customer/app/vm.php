@@ -368,6 +368,12 @@ const VM_IMP_MAX = 3 * 1048576;   // the particulars workbook
 const VM_IMP_ROWS = 2000;
 const VM_IMP_FIELDS = ['imo' => 16, 'class_society' => 80, 'flag' => 80, 'yard' => 120, 'year_built' => 4, 'info_url' => 500];
 /** R97-447: year of build on the vessel record. */
+/** R97-453: private or commercial use of the vessel. */
+const VM_USES = ['private', 'commercial'];
+function vm_use_col(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM vessels LIKE 'use_type'"); } catch (Throwable $e) { $h = false; } } return $h; }
+function vm_use_clean($v): string { $v = is_scalar($v) ? strtolower(trim((string)$v)) : ''; return in_array($v, VM_USES, true) ? $v : ''; }
+function vm_use_label(string $u, ?string $lang = null): string { $u = vm_use_clean($u); return $u === '' ? '' : ($lang ? t_in('v.use_' . $u, $lang) : t('v.use_' . $u)); }
+function vm_use_pill(string $u): string { $u = vm_use_clean($u); return $u === '' ? '' : pill($u === 'commercial' ? 'gold' : 'navy', ($u === 'commercial' ? '⚓ ' : '⛵ ') . t('v.use_' . $u)); }
 function vm_yb_col(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM vessels LIKE 'year_built'"); } catch (Throwable $e) { $h = false; } } return $h; }
 /** A year of build as typed: '' = none, null = not a plausible year (1850 … next year + 5). */
 function vm_year_clean(string $v): ?string { $v = trim($v); if ($v === '') return ''; if (!preg_match('/^(\d{4})(?:\.0+)?$/', $v, $m)) return null; $y = (int)$m[1]; return $y >= 1850 && $y <= (int)date('Y') + 6 ? (string)$y : null; }

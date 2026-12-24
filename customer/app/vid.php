@@ -24,7 +24,7 @@ function vid_can(): bool { return vid_has() && is_staff() && !(function_exists('
 function vid_values(array $v): array { return ['imo' => trim((string)($v['imo'] ?? '')), 'class_society' => trim((string)($v['class_society'] ?? '')), 'flag' => trim((string)($v['flag'] ?? '')), 'year_built' => !empty($v['year_built']) ? (string)(int)$v['year_built'] : '', 'yard' => trim((string)($v['yard'] ?? ''))]; }
 /** What a confirmation is tied to: the five values, letters and spaces evened out. */
 function vid_sig(array $vals): string { $n = []; foreach (VID_FIELDS as $f) $n[] = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string)($vals[$f] ?? '')))); return sha1(implode("\x1f", $n)); }
-function vid_load(int $id): ?array { return vid_has() && $id > 0 ? (one('SELECT id, vessel_id, doc_no, vessel, imo, class_society, flag, year_built, yard, sig, customer_id, customer_name, lang, status, created_by, created_name, created_at, decided_at, decided_name, decided_role, decided_email, remark FROM vid_docs WHERE id = ?', [$id]) ?: null) : null; }
+function vid_load(int $id): ?array { return vid_has() && $id > 0 ? (one('SELECT ' . (vid_use_has() ? 'use_type, ans_use, reg_doc_id, ' : 'NULL AS use_type, NULL AS ans_use, NULL AS reg_doc_id, ') . 'id, vessel_id, doc_no, vessel, imo, class_society, flag, year_built, yard, sig, customer_id, customer_name, lang, status, created_by, created_name, created_at, decided_at, decided_name, decided_role, decided_email, remark FROM vid_docs WHERE id = ?', [$id]) ?: null) : null; }
 function vid_pdf_of(int $id): ?string { $b = vid_has() ? scalar('SELECT pdf FROM vid_docs WHERE id = ?', [$id]) : null; return is_string($b) && $b !== '' ? $b : null; }
 function vid_log(int $vesselId, ?int $docId, string $event, ?string $note = null, ?string $byName = null): void { $u = current_user(); try { q('INSERT INTO vid_log (vessel_id, doc_id, event, note, user_id, user_name) VALUES (?,?,?,?,?,?)', [$vesselId, $docId, $event, $note !== null && $note !== '' ? mb_substr($note, 0, 500) : null, $byName === null ? ((int)($u['id'] ?? 0) ?: null) : null, mb_substr((string)($byName ?? ($u['full_name'] ?? '')), 0, 160)]); } catch (Throwable $e) { error_log('[vid] log: ' . $e->getMessage()); } }
 function vid_log_of(int $vesselId): array { return vid_has() ? all('SELECT * FROM vid_log WHERE vessel_id = ? ORDER BY id DESC LIMIT 30', [$vesselId]) : []; }
@@ -64,12 +64,13 @@ function vid_pdf(array $d, string $lang): string {
     $y = max($yl, $yr) + 6;
     $pdf->setFont('B', 12); $pdf->setColor($navy); foreach ($pdf->wrap((string)$d['vessel'], $W) as $ln) { $pdf->text($Lm, $y, $ln); $y += 5.6; } $y += 1;
     $pdf->setFont('R', 9); $pdf->setColor($ink); foreach ($pdf->wrap($T('vid.pdf_intro'), $W) as $ln) { $pdf->text($Lm, $y, $ln); $y += 4.4; } $y += 4;
-    $vals = vid_values($d); $rows = [[$T('v.imo'), $vals['imo']], [$T('v.class'), $vals['class_society']], [$T('v.flag'), $vals['flag']], [$T('v.year_built'), $vals['year_built']], [$T('v.shipyard'), $vals['yard']]];
+    $vals = vid_values($d); $rows = [[$T('v.imo'), $vals['imo']], [$T('v.class'), $vals['class_society']], [$T('v.flag'), $vals['flag']], [$T('v.year_built'), $vals['year_built']], [$T('v.shipyard'), $vals['yard']], [$T('v.use'), function_exists('vm_use_label') ? vm_use_label((string)($d['use_type'] ?? ''), $lang) : '']];   // R97-453: the use is asked with the five values
     $rh = 9.0; $pdf->setColor($head); $pdf->rect($Lm, $y, $W, count($rows) * $rh + 2, 'F'); $yy = $y + 6.6;
     foreach ($rows as [$k, $val]) { $pdf->setFont('B', 9); $pdf->setColor($navy); $pdf->text($Lm + 4, $yy, mb_strtoupper($k)); $pdf->setFont($val === '' ? 'R' : 'B', 11); $pdf->setColor($val === '' ? '#8a929c' : $ink); $pdf->text($Lm + 62, $yy, $val === '' ? $T('vid.pdf_empty') : mb_substr($val, 0, 70)); $yy += $rh; }
     $y = $yy + 4;
     $pdf->setFont('B', 10); $pdf->setColor($navy); $pdf->text($Lm, $y, $T('vid.pdf_h_ask')); $pdf->setColor($gold); $pdf->setLineWidth(0.3); $pdf->line($Lm, $y + 1.6, $R, $y + 1.6); $y += 6.5;
     $pdf->setFont('R', 9); $pdf->setColor($ink); foreach ($pdf->wrap($T('vid.pdf_ask'), $W) as $ln) { $pdf->text($Lm, $y, $ln); $y += 4.4; }
+    $y += 2; foreach ([$T('vid.pdf_ask_use'), $T('vid.pdf_ask_reg')] as $i_ => $tx_) foreach ($pdf->wrap(($i_ + 1) . '. ' . $tx_, $W - 4) as $ln) { $pdf->text($Lm + 2, $y, $ln); $y += 4.4; }   // R97-453
     $pdf->setFont('R', 7); $pdf->setColor('#6a7179'); $pdf->text($Lm, 290, ($bd['footer'] ?: $bd['name']) . ' · ' . $docNo); $pdf->text($R, 290, '1', 'R');
     return $pdf->bytes($title . ' ' . $docNo);
 }
@@ -92,10 +93,10 @@ function vid_make_doc(array $v, string $lang): int {
     $d = one("SELECT id, sig FROM vid_docs WHERE vessel_id = ? AND status = 'awaiting' ORDER BY id DESC LIMIT 1", [$vid]);
     if ($d && !hash_equals((string)$d['sig'], $sig)) { vid_withdraw_docs($vid, t('vid.w_changed')); $d = null; }   // the values changed since it was sent: the old document is withdrawn
     if ($d) return (int)$d['id'];
-    $no = vid_next_no(); $row = ['doc_no' => $no, 'vessel' => (string)$v['name'], 'customer_name' => (string)($v['customer_name'] ?? '')] + $vals;
+    $no = vid_next_no(); $use = function_exists('vm_use_clean') ? vm_use_clean($v['use_type'] ?? '') : ''; $row = ['doc_no' => $no, 'vessel' => (string)$v['name'], 'customer_name' => (string)($v['customer_name'] ?? ''), 'use_type' => $use] + $vals;
     q('INSERT INTO vid_docs (vessel_id, doc_no, vessel, imo, class_society, flag, year_built, yard, sig, customer_id, customer_name, lang, pdf, created_by, created_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [$vid, $no, mb_substr((string)$v['name'], 0, 200), $vals['imo'] ?: null, $vals['class_society'] ?: null, $vals['flag'] ?: null, $vals['year_built'] !== '' ? (int)$vals['year_built'] : null, $vals['yard'] ?: null, $sig, (int)($v['customer_id'] ?? 0) ?: null, mb_substr((string)($v['customer_name'] ?? ''), 0, 200) ?: null, $lang, vid_pdf($row, $lang), (int)$u['id'], (string)$u['full_name']]);
-    $did = (int) db()->lastInsertId(); vid_log($vid, $did, 'created', $no); return $did;
+    $did = (int) db()->lastInsertId(); if ($use !== '' && vid_use_has()) q('UPDATE vid_docs SET use_type = ? WHERE id = ?', [$use, $did]); vid_log($vid, $did, 'created', $no); return $did;
 }
 /** POST id (vessel), to[] (ticked people of the list), email + name (another address), cc, lang — the identification as it stands is put in a document and sent for confirmation. [vessel id, sent, refused] */
 function vid_send_from_post(): array {
@@ -123,8 +124,43 @@ function vid_decided(int $id, string $decision, string $name, string $role, stri
     if (!$n) return 0; $d = vid_load($id); if (!$d) return 1; $who = trim($name . ($role !== '' ? ', ' . $role : '') . ' · ' . $email);
     if ($decision === 'accepted') q("UPDATE vessels SET id_conf_how = 'link', id_conf_at = NOW(), id_conf_by = ?, id_conf_sig = ? WHERE id = ?", [mb_substr($who, 0, 250), (string)$d['sig'], (int)$d['vessel_id']]);
     vid_log((int)$d['vessel_id'], $id, $decision, mb_substr($who . ($remark !== '' ? ' — ' . $remark : ''), 0, 500), mb_substr($name, 0, 160));
+    $extra = vid_answer_apply($d, $who, mb_substr($name, 0, 160)); if ($extra !== '') $remark = trim($remark . ($remark !== '' ? ' · ' : '') . $extra);   // R97-453: use and certificate of registry given with the answer
     if (function_exists('nf_push') && (int)$d['created_by']) { try { nf_push([(int)$d['created_by']], 'vid', 'vid:' . $id . ':' . $decision, t('vid.nf_' . $decision, ['v' => (string)$d['vessel']]), trim($who . ($remark !== '' ? ' — ' . $remark : '')), url('vessel', ['id' => (int)$d['vessel_id']]) . '#v-idc', null, mb_substr($name, 0, 120)); } catch (Throwable $e) {} }
     return 1;
+}
+/* ------------------------------------------------------------------ R97-453: use and certificate of registry given on the link page */
+const VID_REG_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+const VID_REG_MAX = 10485760;   // 10 MB
+function vid_use_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM vid_docs LIKE 'ans_use'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** Checks what the recipient gave on the link page before the decision is recorded: use (needed to confirm) and an optional copy of the certificate of registry. Returns ['use' => ..., 'file' => [tmp, ext, size, name]|null]. */
+function vid_answer_from_post(string $decision): array {
+    $use = function_exists('vm_use_clean') ? vm_use_clean($_POST['use_type'] ?? '') : ''; if ($decision === 'accepted' && $use === '' && vid_use_has()) throw new RuntimeException(t('vid.use_need'));
+    $up = $_FILES['reg_file'] ?? null; $file = null;
+    if (is_array($up) && !is_array($up['name'] ?? null) && (int)($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        if ((int)$up['error'] !== UPLOAD_ERR_OK || !is_uploaded_file((string)$up['tmp_name'])) throw new RuntimeException(t('vid.reg_bad'));
+        $ext = strtolower(pathinfo((string)$up['name'], PATHINFO_EXTENSION)); $size = (int) @filesize((string)$up['tmp_name']);
+        if ($size <= 0 || $size > VID_REG_MAX || !in_array($ext, VID_REG_EXT, true) || !function_exists('vd_file_ok') || !vd_file_ok((string)$up['tmp_name'], $ext)) throw new RuntimeException(t('vid.reg_bad'));
+        $file = ['tmp' => (string)$up['tmp_name'], 'ext' => $ext, 'size' => $size, 'name' => mb_substr(preg_replace('/[^\p{L}\p{N} ._()\-]+/u', '_', basename((string)$up['name'])) ?? ('registry.' . $ext), 0, 190)];
+    }
+    return ['use' => $use, 'file' => $file];
+}
+/** Writes the answer kept in $GLOBALS['vid_answer'] by the link page: use on the vessel, the file among the papers of the vessel (internal). Returns a short text for the notice. */
+function vid_answer_apply(array $d, string $who, string $byName): string {
+    $a = $GLOBALS['vid_answer'] ?? null; unset($GLOBALS['vid_answer']); if (!is_array($a) || !vid_use_has()) return ''; $vid = (int)$d['vessel_id']; $id = (int)$d['id']; $out = [];
+    $use = function_exists('vm_use_clean') ? vm_use_clean($a['use'] ?? '') : '';
+    if ($use !== '') { try { q('UPDATE vid_docs SET ans_use = ? WHERE id = ?', [$use, $id]); if (vm_use_col()) q('UPDATE vessels SET use_type = ? WHERE id = ?', [$use, $vid]); vid_log($vid, $id, 'use', vm_use_label($use, 'en') . ' — ' . $who, $byName); $out[] = t('v.use') . ': ' . vm_use_label($use); } catch (Throwable $e) { error_log('[vid] use: ' . $e->getMessage()); } }
+    $f = $a['file'] ?? null;
+    if (is_array($f) && function_exists('vd_docs_has') && vd_docs_has() && is_file((string)$f['tmp'])) { try {
+        if ((int) scalar('SELECT COUNT(*) FROM vessel_docs WHERE vessel_id = ?', [$vid]) < VD_MAX_PER_VESSEL) {
+            $stored = bin2hex(random_bytes(16)) . '.' . $f['ext']; $abs = vd_dir() . '/' . $stored;
+            if (@move_uploaded_file((string)$f['tmp'], $abs) || (PHP_SAPI === 'cli' && @rename((string)$f['tmp'], $abs))) {
+                $mime = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg'][$f['ext']];
+                q('INSERT INTO vessel_docs (vessel_id, kind, title, doc_no, issued_on, expires_on, visibility, note, stored_name, original_name, mime_type, size_bytes, sha256, uploaded_by, uploaded_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                  [$vid, 'registry', t_in('vd.k_registry', 'en'), null, null, null, 'internal', mb_substr(t_in('vid.reg_note', 'en', ['no' => (string)$d['doc_no'], 'who' => $who]), 0, 255), $stored, (string)$f['name'], $mime, (int)$f['size'], (string) hash_file('sha256', $abs), null, mb_substr($byName, 0, 120)]);
+                $docId = (int) db()->lastInsertId(); q('UPDATE vid_docs SET reg_doc_id = ? WHERE id = ?', [$docId, $id]); vid_log($vid, $id, 'reg', (string)$f['name'] . ' — ' . $who, $byName); $out[] = t('vid.ev_reg');
+            }
+        } } catch (Throwable $e) { error_log('[vid] registry file: ' . $e->getMessage()); } }
+    return implode(' · ', $out);
 }
 /** POST id (vessel), note (who confirmed and how) — confirmation by hand for the values as they stand; a document that is waiting is withdrawn. */
 function vid_manual_from_post(): int {

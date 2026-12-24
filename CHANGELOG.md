@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.347.1** (build 2026-12-24). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.348.0** (build 2026-12-24). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.348.0 | GAS-CP-R97-453 | 2026-12-24 | Vessels: private or commercial use - asked in the confirmation of the identification together with the certificate of registry, kept on the vessel and shown at the top of the ID card | `install/migrate_cp_r97_453_vessel_use.sql` |
 | 1.347.1 | GAS-CP-R97-452 | 2026-12-24 | Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification | — |
 | 1.347.0 | GAS-CP-R97-451 | 2026-12-24 | Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card | `install/migrate_cp_r97_451_vessel_id_confirm.sql` |
 | 1.346.2 | GAS-CP-R97-450 | 2026-12-24 | Correction after the health report of 23/12/2026: the receiving form of a purchase order reads the serial, asset and lot marks of its items once instead of twice per line | — |

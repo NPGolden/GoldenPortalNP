@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.347.1';
+const CP_VERSION = '1.348.0';
 const CP_BUILD   = '2026-12-24';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-453', 'version' => '1.348.0', 'date' => '2026-12-24', 'title' => 'Vessels: private or commercial use - asked in the confirmation of the identification together with the certificate of registry, kept on the vessel and shown at the top of the ID card', 'db' => 'install/migrate_cp_r97_453_vessel_use.sql', 'check' => 'r9dj'],
         ['ref' => 'GAS-CP-R97-452', 'version' => '1.347.1', 'date' => '2026-12-24', 'title' => 'Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-451', 'version' => '1.347.0', 'date' => '2026-12-24', 'title' => 'Vessels: the assistant searches IMO, class, flag, year of build and shipyard on the vessel form; the identification is confirmed by the customer or captain through the e-mail link with electronic acceptance, or by hand; state shown on the ID card', 'db' => 'install/migrate_cp_r97_451_vessel_id_confirm.sql', 'check' => 'r9di'],
         ['ref' => 'GAS-CP-R97-450', 'version' => '1.346.2', 'date' => '2026-12-24', 'title' => 'Correction after the health report of 23/12/2026: the receiving form of a purchase order reads the serial, asset and lot marks of its items once instead of twice per line', 'db' => null, 'check' => null],
@@ -982,6 +983,7 @@ function cp_migration_state(): array {
         'r9dg' => $has("SHOW COLUMNS FROM vessels LIKE 'year_built'"),   // R97-447
         'r9dh' => $has("SHOW COLUMNS FROM pr_lines LIKE 'price_fixed'"),   // R97-448
         'r9di' => $has("SHOW TABLES LIKE 'vid_docs'"),   // R97-451
+        'r9dj' => $has("SHOW COLUMNS FROM vessels LIKE 'use_type'"),   // R97-453
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

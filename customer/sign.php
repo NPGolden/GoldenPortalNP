@@ -54,7 +54,8 @@ try {
             if (!$passOk) $go('code');
             $post = ['name' => (string)($_POST['signer_name'] ?? ''), 'role' => (string)($_POST['signer_role'] ?? ''), 'remark' => (string)($_POST['remark'] ?? '')];
             if ((string)$L['doc'] === 'rcoffer' && function_exists('hro_sizes_clean')) $GLOBALS['hro_offer_sizes'] = hro_sizes_clean($_POST);   // R97-321: optional clothing sizes of the new colleague, kept on the employee card
-            try { dl_decide($L, $I, (string)($_POST['decision'] ?? ''), $post['name'], $post['role'], $post['remark'], (string)($_POST['signature'] ?? ''), !empty($_POST['read'])); header('Location: ' . $self, true, 303); exit; }
+            try { if ((string)$L['doc'] === 'vid' && function_exists('vid_answer_from_post')) $GLOBALS['vid_answer'] = vid_answer_from_post((string)($_POST['decision'] ?? ''));   // R97-453: use and certificate of registry, checked before the decision is kept
+                dl_decide($L, $I, (string)($_POST['decision'] ?? ''), $post['name'], $post['role'], $post['remark'], (string)($_POST['signature'] ?? ''), !empty($_POST['read'])); header('Location: ' . $self, true, 303); exit; }
             catch (RuntimeException $e) { $err = $e->getMessage(); }
         }
     }
@@ -115,10 +116,14 @@ try {
           : ($doc === 'offer' ? [['approved', 'of.af_accept', 'gold', $pad ? 'read,sign' : 'read'], ['rejected', 'of.reject', 'danger', 'remark']]
           : [['approved', 'oa.approve', 'gold', 'read'], ['approved_comments', 'dl.oa_comments', 'plain', 'remark'], ['rejected', 'oa.reject', 'danger', 'remark']])))))); ?>
   <div class="card" id="sign"><h2>✍ <?= tt($pad ? 'sgn.h_sign' : 'dl.h_decide') ?></h2><p class="hint"><?= tt($doc === 'vid' ? 'vid.lede' : ($doc === 'hsr' ? 'hsr.lede' : ($doc === 'acd' ? 'acd.lede' : ($doc === 'dn' ? 'dn.acc_lede' : ($doc === 'offer' ? 'of.af_lede' : ($pad ? 'sgn.sign_lede' : ($doc === 'rcoffer' ? 'rc.of_dl_lede' : 'dl.decide_lede'))))))) ?></p>
-    <form method="post" action="<?= e($self) ?>" id="sgnform" novalidate>
+    <form method="post" action="<?= e($self) ?>" id="sgnform" novalidate<?= $doc === 'vid' ? ' enctype="multipart/form-data"' : '' ?>>
       <input type="hidden" name="a" value="decide"><input type="hidden" name="decision" value=""><input type="hidden" name="signature" value="">
       <div class="field"><label for="signer_name"><?= tt('sgn.name') ?> *</label><input id="signer_name" name="signer_name" maxlength="90" autocomplete="name" required value="<?= e($post['name'] ?? (string)($L['name'] ?? '')) ?>"></div>
       <div class="field"<?= $doc === 'rcoffer' ? ' hidden' : '' ?>><label for="signer_role"><?= tt('sgn.role') ?></label><input id="signer_role" name="signer_role" maxlength="80" placeholder="<?= tt('sgn.role_ph') ?>" value="<?= e($post['role'] ?? '') ?>"></div>
+      <?php if ($doc === 'vid' && function_exists('vid_use_has') && vid_use_has()): /* R97-453 */ $vu_ = vm_use_clean($_POST['use_type'] ?? ($I['d']['use_type'] ?? '')); ?>
+      <div class="field"><label><?= tt('vid.use_q') ?> *</label><div class="sgn-use"><?php foreach (VM_USES as $uk_): ?><label class="check"><input type="radio" name="use_type" value="<?= $uk_ ?>"<?= $vu_ === $uk_ ? ' checked' : '' ?>> <?= tt('v.use_' . $uk_) ?></label><?php endforeach; ?></div></div>
+      <div class="field"><label for="reg_file"><?= tt('vid.reg_label') ?></label><input type="file" id="reg_file" name="reg_file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"><p class="hint" style="margin:4px 0 0;"><?= tt('vid.reg_hint') ?></p></div>
+      <?php endif; ?>
       <div class="field"><label for="remark"><?= tt($doc === 'oa' ? 'dl.comments' : 'fsr.remark') ?></label><textarea id="remark" name="remark" rows="3" maxlength="2000" placeholder="<?= tt('sgn.remark_ph') ?>"><?= e($post['remark'] ?? '') ?></textarea></div>
       <?php if ($doc === 'rcoffer' && function_exists('hro_has') && hro_has()): /* R97-321 */ ?><fieldset style="border:1px solid var(--line,#D9DEE5);border-radius:8px;padding:10px 12px;margin:0 0 12px;"><legend style="font-weight:600;padding:0 6px;"><?= tt('hro.sz_title') ?></legend><p class="hint" style="margin:0 0 8px;"><?= tt('hro.sz_hint') ?></p><div style="display:flex;gap:10px;flex-wrap:wrap;"><div class="field" style="flex:1;min-width:120px;"><label for="size_top"><?= tt('hro.sz_top') ?></label><input id="size_top" name="size_top" maxlength="12" autocomplete="off" placeholder="M / L / XL" value="<?= e((string)($_POST['size_top'] ?? '')) ?>"></div><div class="field" style="flex:1;min-width:120px;"><label for="size_trousers"><?= tt('hro.sz_trousers') ?></label><input id="size_trousers" name="size_trousers" maxlength="12" autocomplete="off" placeholder="48 / 50" value="<?= e((string)($_POST['size_trousers'] ?? '')) ?>"></div><div class="field" style="flex:1;min-width:120px;"><label for="size_shoes"><?= tt('hro.sz_shoes') ?></label><input id="size_shoes" name="size_shoes" maxlength="12" autocomplete="off" placeholder="42 / 43" value="<?= e((string)($_POST['size_shoes'] ?? '')) ?>"></div></div></fieldset><?php endif; ?>
       <label class="check"><input type="checkbox" name="read" value="1" id="sgnread"> <?= $doc === 'rcoffer' ? e(t('rc.of_dl_read', ['d' => $sd])) : tt($doc === 'vid' ? 'vid.read' : ($doc === 'dn' ? 'dn.acc_read' : ($pad && $doc !== 'offer' ? 'sgn.read' : ($doc === 'offer' ? 'dl.read_offer' : 'dl.read_doc')))) ?></label>
@@ -145,6 +150,8 @@ try {
       if (f.signer_name.value.trim().length < 3) return fail(M.name);
       if (need.indexOf('remark') >= 0 && f.remark.value.trim() === '') return fail(M.remark);
       if (need.indexOf('read') >= 0 && !document.getElementById('sgnread').checked) return fail(M.read);
+      if (b.dataset.dec === 'accepted' && f.querySelector('[name="use_type"]') && !f.querySelector('[name="use_type"]:checked')) return fail(<?= json_encode(t('vid.use_need'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
+      var rf = document.getElementById('reg_file'); if (rf && rf.files && rf.files[0] && (rf.files[0].size > 10485760 || !/\.(pdf|jpe?g|png)$/i.test(rf.files[0].name))) return fail(<?= json_encode(t('vid.reg_bad'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>);
       if (need.indexOf('sign') >= 0) { if (!drawn) return fail(M.sign); f.signature.value = c.toDataURL('image/png'); }
       f.decision.value = b.dataset.dec; document.querySelectorAll('[data-dec]').forEach(function (x) { x.disabled = true; }); f.submit();
     }); });

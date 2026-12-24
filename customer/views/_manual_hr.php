@@ -6,6 +6,7 @@ return [
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
       'Version 1.346.2: nothing changes in HR. The page of a purchase order with many lines opens faster.',
+      'Vessels (v1.348.0): private or commercial use and the certificate of registry are asked with the confirmation of the identification; nothing changes for HR.',
       'Vessels (v1.347.1): the flag of a vessel is shown with its picture; nothing changes for HR.',
       'Vessels (v1.347.0): the identification of a vessel can be searched by the assistant and confirmed by the customer through an e-mail link; nothing changes for HR.',
       'Faster HR dashboard (v1.346.1): the work calendar each person follows (own, of the department, of the branch) is read for all accounts together instead of once per person; the result is the same. The notice of the celebrations of the day and the Monday digest are sent to the staff by the background work of the portal from 07:00, each in the language of the account, and no longer by the first person who opens the dashboard. Nothing changes in HR pages or rights.',

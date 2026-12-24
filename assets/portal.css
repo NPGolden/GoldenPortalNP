@@ -2275,3 +2275,7 @@ body[data-season] .topbar::after {
 @media (min-width: 761px) { .rail-compact .fav-s, .rail-compact .fav-empty, .rail-compact .fav-msg { display: none; } }
 /* R97-452: picture of the flag beside the flag of a vessel */
 .flag-ic{display:inline-block;vertical-align:-2px;margin-right:6px;border-radius:2px;box-shadow:0 0 0 1px rgba(10,27,46,.18)}
+/* R97-453: private / commercial choice on the confirmation page of the vessel identification */
+.sgn-use{display:flex;flex-wrap:wrap;gap:10px 28px;padding:6px 0 2px}
+.sgn-use label.check{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:600}
+.sgn-use input[type=radio]{width:18px;height:18px;min-height:0;flex:0 0 18px;margin:0;padding:0}
