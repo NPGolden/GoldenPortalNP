@@ -1,8 +1,8 @@
 {
     "name": "Golden A/S Customer Portal",
-    "version": "1.346.1",
+    "version": "1.346.2",
     "build": "2026-12-24",
-    "generated_at": "2026-12-24T09:08:17+00:00",
+    "generated_at": "2026-12-24T09:14:59+00:00",
     "count": 1189,
     "files": {
         ".htaccess": {
@@ -10,8 +10,8 @@
             "size": 181
         },
         "CHANGELOG.md": {
-            "sha256": "d9b3e9727b962eacc716fe804f2005f36331391b9314ab5587411ecc175de41f",
-            "size": 275248
+            "sha256": "a1d8c7dcb2bb1950e6fd247529eb5edddf34c6831c46ae9129bff064ea338bc6",
+            "size": 275469
         },
         "README.md": {
             "sha256": "aaac31c2a33e616de5c3dc217d5e2f5b7803f116db21e3d4a01cfb1b96e4b974",
@@ -1110,8 +1110,8 @@
             "size": 33151
         },
         "customer/app/po.php": {
-            "sha256": "8cb281d4990d73b872177f31f2e5bd837fa86c4cd8b836ab5d45133ca2dac4bc",
-            "size": 173928
+            "sha256": "8c6553b7e76da673e735b7d15a23484a9bbe9d12bf74474937e5f5c17a79c050",
+            "size": 174771
         },
         "customer/app/pol.php": {
             "sha256": "c09b82de6a71b064c58e9b23ee30756b659d905287be472c48a57d0846c3cc72",
@@ -1278,8 +1278,8 @@
             "size": 15619
         },
         "customer/app/version.php": {
-            "sha256": "4280ed31bf88bffa7d05af1482b10831b96c2f60a52d82b61ff88e2176d36824",
-            "size": 365685
+            "sha256": "60a88d45a437e3da5d2b7c1de41b332d066f8150110d08a64ce7b76ecf1b7765",
+            "size": 365986
         },
         "customer/app/vh.php": {
             "sha256": "06dc02b03a9840b99ce9860942ba8ccf34169b2141ab182a1c34c10716cd6321",
@@ -3434,32 +3434,32 @@
             "size": 48657
         },
         "customer/views/_manual_golden.php": {
-            "sha256": "bde83c3bed3963462325dfed65ccfc60b94d1b111432cee5f95e62452733b886",
-            "size": 723359
+            "sha256": "31b5973ad50ac6a48944ccbee291f177f4209665c4ae47d4d81a6a80f3318f36",
+            "size": 723758
         },
         "customer/views/_manual_hr.php": {
-            "sha256": "a37e26b73b0ce80656d398619100a616cc70f5130af09b920c438044a5dbc398",
-            "size": 137290
+            "sha256": "dd1bf268f8a281941fb0b1ababa8b0cf97c4f686b72564b16456da6405578c55",
+            "size": 137398
         },
         "customer/views/_manual_it.php": {
-            "sha256": "81e518c570bee7ec0a905fd3c07e0440f1dbc3e0fd5ba5bc8661bb080b661e16",
-            "size": 121461
+            "sha256": "03dab8302e49f479b745ab581f125f8deb9772de03052393de088826c42968d9",
+            "size": 122433
         },
         "customer/views/_manual_payroll.php": {
             "sha256": "a98b75a2a363a998c0c7372c9354742525801e02844e5a2bf57c897ee5ccc3e1",
             "size": 8221
         },
         "customer/views/_manual_pm.php": {
-            "sha256": "2f83204ddb4354288afbb2810ef54a5c47f1cd6dab03094ef671d4c8d8bebb0e",
-            "size": 312002
+            "sha256": "ad34edbfe10fc4eb1eda186cfc7b1d0f526df4a64e89a1c32f574263e06cd80a",
+            "size": 312148
         },
         "customer/views/_manual_qhse.php": {
             "sha256": "b450fc87e5deced47802db164cd7577f923ff3faba341c781ae049d9376cef51",
             "size": 24532
         },
         "customer/views/_manual_staff.php": {
-            "sha256": "ddf02ec1a80e100d6ef9f4ec9611f7cc799efc20260e0ca37778906ffb111700",
-            "size": 257922
+            "sha256": "761d245a69277d25a59e1db03078143f6a102014d2f8bce75a5dea7824654dd5",
+            "size": 258032
         },
         "customer/views/_mcs_overview.php": {
             "sha256": "e045d193b36969ea972c9f3bc3e74a20e3f3e2e7859abd6fb9afaa99a71109b0",
@@ -4226,8 +4226,8 @@
             "size": 1332
         },
         "customer/views/purchase_order.php": {
-            "sha256": "7c24ff04bfd6ae1f4bda14d94c8c68a42d46e53a00e5dca64e57bc9a19e60169",
-            "size": 90506
+            "sha256": "6300fdbe48399e79d204a4ef54aa3fa96f8b1bedb5b58bb49daf349a4a0fa1ba",
+            "size": 90715
         },
         "customer/views/purchase_orders.php": {
             "sha256": "01f6afdfa3650329939797215179e01dc13db4bd4f3f402e87ed825063b8a7eb",

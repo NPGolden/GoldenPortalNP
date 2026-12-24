@@ -50,6 +50,14 @@ function po_list(array $f = []): array {
 /** R97-136: the vessels that have purchase orders or requests for quotation — for the filter. */
 function po_vessels(): array { try { return all('SELECT DISTINCT v.id, v.name FROM po_orders o JOIN projects p ON p.id = o.project_id JOIN vessels v ON v.id = p.vessel_id ORDER BY v.name'); } catch (Throwable $e) { return []; } }
 function po_lines(int $oid): array { return all('SELECT l.*, i.code AS item_code, i.unit AS item_unit, i.currency AS item_cur, a.code AS alt_of_code, pl.request_id AS pr_id, pr.pr_no FROM po_lines l LEFT JOIN inv_items i ON i.id = l.item_id LEFT JOIN inv_items a ON a.id = l.alt_of_item_id LEFT JOIN pr_lines pl ON pl.id = l.pr_line_id LEFT JOIN pr_requests pr ON pr.id = pl.request_id WHERE l.order_id = ? ORDER BY l.seq, l.id', [$oid]); }
+/** R97-450: the marks «serial numbers», «asset» and «kept by lot» of the items of these lines, read once — [item id => row] for sn_tracked() and lot_tracked(). An item that is missing here is asked by itself as before. */
+function po_line_items(array $lines): array {
+    $ids = array_values(array_unique(array_filter(array_map(fn($l) => (int)($l['item_id'] ?? 0), $lines)))); if (!$ids) return [];
+    $cols = ['id']; if (function_exists('sn_has') && sn_has()) { $cols[] = 'track_serial'; $cols[] = 'is_asset'; } if (function_exists('lot_has') && lot_has()) $cols[] = 'lot_tracked';
+    if (count($cols) < 2) return []; $o = [];
+    try { foreach (all('SELECT ' . implode(', ', $cols) . ' FROM inv_items WHERE id IN (' . implode(',', $ids) . ')') as $r) $o[(int)$r['id']] = $r; } catch (Throwable $e) { return []; }
+    return $o;
+}
 function po_events(int $oid): array { return all('SELECT * FROM po_events WHERE order_id = ? ORDER BY id DESC', [$oid]); }
 /** R97-448: the people of Procurement are told when a new request for quotation or purchase order is made (once per order; the person who made it is not told). */
 function po_nf_new(int $oid): void {

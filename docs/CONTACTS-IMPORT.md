@@ -7194,3 +7194,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Not tested.** Against MariaDB and the live data; the pages in a browser; the sweep on the live server (job `community` in Settings, System health, Background jobs); the push to the phones; a Monday (digest sent only through `soc_push_all()` in the test).
 
 **Not corrected, no code needed.** Cyber attacks [WARN]: failed request tokens 23, one address over the limit - to be read by the CEO in Settings, System health, Cyber attacks. reports 3509 ms and system_budget 2418 ms: three seconds after a release emptied the code cache. dashboard 1974 ms with 270 statements: the KPI list computed inside the page - cause not confirmed, the scope of the account and the state of the kept copy at that minute are missing. Website statistics: 3 of 86 calls passed the limit of 8 s; the next run reads the same days again.
+
+## §728 Correction after the health report of 23/12/2026: receiving form of a purchase order reads the marks of its items once (GAS-CP-R97-450, v1.346.2)
+
+**From the daily health report of 23/12/2026 07:00 (v1.343.2), confirmed by the CEO ("all").** Six findings were listed: three corrections of pages that read per line (`purchase_order`, `offer_edit`, `hr_dashboard`), the warning Cyber attacks, and two slow pages outside the code. The release was prepared on v1.343.4 on 23/12; the push was confirmed on 24/12, after §727 had corrected `offer_edit` and `hr_dashboard` from the report of the next day. What is left is `purchase_order`; the two other corrections prepared here were dropped in favour of those of §727.
+
+**Found.** `views/purchase_order.php`, form Receive: `sn_tracked((int)$l['item_id'])` and `lot_tracked((int)$l['item_id'])` on every line - 297 statements on the page, 89× `SELECT track_serial, is_asset FROM inv_items WHERE id = ?` and 77× `SELECT lot_tracked FROM inv_items WHERE id = ?`.
+
+**Database.** None.
+
+**Code.** `app/po.php`: `po_line_items($lines)` - id and the marks `track_serial`, `is_asset`, `lot_tracked` (those whose columns exist) of the items of the lines, one statement. `views/purchase_order.php` hands the row to `sn_tracked()` and `lot_tracked()`, which already take a row; an item missing from the answer is asked by itself. The action that receives is unchanged. Help files: golden, pm, staff, hr, it. No text added to the language files.
+
+**Security review.** Identifiers placed in the statement pass `intval`; column names come from a fixed list. The same rows of the same items as before; no page, action, right or setting; nothing written; no script added. Proposal, nothing changed: the GitHub repository of the portal is still public (§701, §715) - make it private.
+
+**Tests (command line, SQLite in memory with invented rows - this session has no copy of the live data).** 110 lines over 90 items, lines without item and items that no longer exist, the four combinations of serials / lots on and off: the same answer on every line as the calls they replace; 161 → 7 statements (one for the order, the rest for items that no longer exist, asked alone). Order without lines: nothing read. `php -l` on every changed file; equal key counts of the language files; manifest rebuilt.
+
+**Not tested.** Against MariaDB and the live data; the page in a browser; the live number of statements. To check after the deployment: `purchase_order` should come back in the slow-pages list without the two repeated statements.
+
+**Not corrected, no code needed.** Cyber attacks [WARN] of 23/12: two signals «Sessions ended - device or network changed» (three or more for one account in 24 h) - the accounts are read by the CEO in Settings, System health, Cyber attacks. `dashboard` 2 737 ms: about 12 ms per statement with 95 708 row lock waits on the whole database server - shared host. `contacts` 2 165 ms once: the slow statement is not named by the report.
