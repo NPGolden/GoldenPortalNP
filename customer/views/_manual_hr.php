@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Faster HR dashboard (v1.346.1): the work calendar each person follows (own, of the department, of the branch) is read for all accounts together instead of once per person; the result is the same. The notice of the celebrations of the day and the Monday digest are sent to the staff by the background work of the portal from 07:00, each in the language of the account, and no longer by the first person who opens the dashboard. Nothing changes in HR pages or rights.',
       'Procurement (v1.346.0): requisitions from offers always ask for a quotation, Procurement edits submitted requisitions and is told of new orders; nothing changes for HR.',
       'Vessels (v1.345.0): the page of a vessel shows its identification (IMO, class, flag, year of build, shipyard); nothing changes for HR.',
       'Offers and parts (v1.344.0): new item from an offer line, wording for the customer and parts to Procurement; nothing changes for HR.',

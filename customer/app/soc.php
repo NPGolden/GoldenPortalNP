@@ -214,14 +214,38 @@ function soc_onboard_tick(): void { $uid = (int)($_POST['user_id'] ?? 0); $o = s
 /** Checklists to show on my dashboard: mine, those of people I am buddy of, and (HR) every open one. */
 function soc_onboard_mine(): array { if (!soc_has()) return []; $me = soc_me(); $hr = is_cp_admin() || (function_exists('hr_can') && hr_can()); return all('SELECT o.*, cu.full_name, b.full_name AS buddy_name FROM soc_onboard o JOIN customer_users cu ON cu.id = o.user_id LEFT JOIN customer_users b ON b.id = o.buddy_user_id WHERE o.finished_at IS NULL' . ($hr ? '' : ' AND (o.user_id = ? OR o.buddy_user_id = ?)') . ' ORDER BY o.started_at DESC', $hr ? [] : [$me, $me]); }
 
-/* ------------------------------------------------------------------ nudges: morning celebrations, Monday digest (lazy, on the first staff page view) */
-function soc_tick(): void {
-    if (!soc_has() || !is_staff()) return; $today = date('Y-m-d');
+/* ------------------------------------------------------------------ nudges: morning celebrations, Monday digest */
+/** R97-449: the staff by the language of their account — [language => user ids] — so that a notice of the portal itself is written in the language of each reader. */
+function soc_staff_by_locale(): array {
+    $ids = array_keys(soc_staff()); $by = []; if (!$ids) return $by; $loc = [];
+    try { foreach (all('SELECT id, locale FROM customer_users WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')') as $r) $loc[(int)$r['id']] = (string)($r['locale'] ?? ''); } catch (Throwable $e) { $loc = []; }
+    foreach ($ids as $uid) { $l = $loc[$uid] ?? ''; $by[defined('LOCALES') && isset(LOCALES[$l]) ? $l : DEFAULT_LOCALE][] = $uid; }
+    return $by;
+}
+/** R97-449: one notice of the portal to all the staff, per language. $title and $body take the language and return the text. A language with a single reader
+ *  passes the same two filters nf_push() applies to a notice for several people (modules of the account, news of other departments for the IT department). */
+function soc_push_all(string $kind, string $ref, callable $title, callable $body, string $url): int {
+    if (!function_exists('nf_push')) return 0; $n = 0;
+    foreach (soc_staff_by_locale() as $l => $to) {
+        if (count($to) === 1) { $one = (int)$to[0]; if ((function_exists('nf_module_ok') && !nf_module_ok($one, $kind, $ref)) || (function_exists('nf_it_member') && nf_it_member($one) && function_exists('nf_it_ok') && !nf_it_ok($one, $url))) continue; }
+        $n += nf_push($to, $kind, $ref, (string) $title((string)$l), $body((string)$l), $url, null, null);
+    }
+    return $n;
+}
+/** Morning celebrations (once a day) and the Monday digest (once a week), to all the staff.
+ *  R97-449: sent by the background sweep — the clock job, or the work after a page has reached the browser — from 07:00 ($bg). Before, the first staff dashboard
+ *  of the day sent them while its own page was drawn: 753 statements and one second on 23/12/2026. The dashboard still calls it without $bg, as a net for a day
+ *  on which no sweep ran: from 09:00 only. Returns the number of notices written. */
+function soc_tick(bool $bg = false): int {
+    if (!soc_has() || (!$bg && !is_staff())) return 0;
+    if ((int) date('G') < ($bg ? 7 : 9)) return 0;
+    $today = date('Y-m-d'); $n = 0; $tx = fn(string $k, string $l, array $v = []) => function_exists('t_in') ? t_in($k, $l, $v) : t($k, $v);
     try {
         if (cp_setting('soc_cel_day') !== $today) { cp_setting_set('soc_cel_day', $today); $names = []; foreach (soc_events(0) as $e) if ($e['date'] === $today) $names[] = $e['person']['name_en'] . ' ' . ($e['kind'] === 'birthday' ? '🎂' : ($e['kind'] === 'nameday' ? '🎊' : ($e['kind'] === 'anniversary' ? '🏅 ' . $e['years'] . 'y' : '👋')));
-            if ($names) nf_push(array_keys(soc_staff()), 'soc:cel', 'soc:cel:' . $today, '🎉 ' . t('soc.nf_today', ['n' => implode(' · ', $names)]), t('soc.nf_today_body'), url('dashboard') . '#celebrations', null, null); }
+            if ($names) $n += soc_push_all('soc:cel', 'soc:cel:' . $today, fn($l) => '🎉 ' . $tx('soc.nf_today', $l, ['n' => implode(' · ', $names)]), fn($l) => $tx('soc.nf_today_body', $l), url('dashboard') . '#celebrations'); }
         $week = date('o-\WW'); if ((int) date('N') === 1 && cp_setting('soc_digest_week') !== $week) { cp_setting_set('soc_digest_week', $week); $ev = soc_events(7); $tr = function_exists('hr_trainings') ? count(hr_trainings(['status' => 'open'])) : 0; $posts = (int) scalar('SELECT COUNT(*) FROM soc_posts WHERE created_at > DATE_SUB(NOW(), INTERVAL 7 DAY)'); $top = function_exists('act_top') ? act_top(date('Y-m-d', strtotime('-7 days')), $today, 3) : [];
-            $body = t('soc.digest_body', ['c' => count($ev), 't' => $tr, 'p' => $posts, 'w' => implode(', ', array_map(fn($r) => $r['name'], $top))]);
-            nf_push(array_keys(soc_staff()), 'soc:digest', 'soc:digest:' . $week, '📰 ' . t('soc.nf_digest', ['w' => substr($week, -2)]), $body, url('community'), null, null); }
+            $v = ['c' => count($ev), 't' => $tr, 'p' => $posts, 'w' => implode(', ', array_map(fn($r) => $r['name'], $top))];
+            $n += soc_push_all('soc:digest', 'soc:digest:' . $week, fn($l) => '📰 ' . $tx('soc.nf_digest', $l, ['w' => substr($week, -2)]), fn($l) => $tx('soc.digest_body', $l, $v), url('community')); }
     } catch (Throwable $e) { error_log('soc_tick: ' . $e->getMessage()); }
+    return $n;
 }

@@ -99,6 +99,7 @@ function nf_sweep(int $every = 60, bool $force = false): int {
             nf_job('newsletters', function () { if (function_exists('nl_sweep')) nl_sweep(); });                     // R97-039: one small batch per sweep
             nf_job('news_feeds', function () { if (function_exists('mi_sweep')) mi_sweep(); });                      // R97-027: one feed per sweep
             $n += nf_job('ts-daily', fn() => function_exists('tsd_sweep') ? tsd_sweep() : 0);   // R97-439: who has no submitted timesheet for his working days — once a day, at the hour set
+            $n += nf_job('community', fn() => function_exists('soc_tick') ? soc_tick(true) : 0);   // R97-449: morning celebrations and the Monday digest — here from 07:00, no longer while the first dashboard of the day is drawn
             nf_job('nf-scope', 'nf_scope_daily');   // R97-328: once a day
             nf_job('health_report', function () { if (function_exists('dh_maybe')) dh_maybe(); });                   // R97-045
             if (function_exists('perf_jobs_save')) perf_jobs_save((microtime(true) - $tS) * 1000, (string)($GLOBALS['nf_mode'] ?? 'page'));

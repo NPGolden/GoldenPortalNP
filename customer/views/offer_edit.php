@@ -79,7 +79,7 @@ layout_head($title, 'offers');
 <script nonce="<?= csp_nonce() ?>">
 (function(){
   var S = <?= json_encode(array_map(fn($s) => ['id' => (int)$s['id'], 'p' => (int)$s['project_id'], 'c' => (string)$s['code'], 'l' => trim(($s['code'] ?: '') . ' ' . $s['name'])], $subs), JSON_UNESCAPED_UNICODE) ?>;
-  var BR = <?= json_encode($projects ? array_combine(array_column($projects, 'id'), array_map(fn($pr) => br_offer_no((int)$pr['id']), $projects)) : new stdClass()) ?>, BR0 = <?= json_encode(br_offer_no(null)) ?>;   // R40-001: portal offer series for every branch
+  var BR = <?= json_encode(br_offer_nos(array_column($projects, 'id')) ?: new stdClass()) ?>, BR0 = <?= json_encode(br_offer_no(null)) ?>;   // R40-001: portal offer series for every branch · R97-449: one number per series, not two statements per project
   var ps = document.getElementById('project_id'), ss = document.getElementById('subproject_id'), no = document.getElementById('offer_no'), vs = document.getElementById('vessel_id'), cur = <?= $curS ?>, touched = no.value !== '';
   function f(){ var p = +ps.value; ss.innerHTML = '<option value="">—</option>'; S.filter(function(r){ return r.p === p; }).forEach(function(r){ var o = document.createElement('option'); o.value = r.id; o.textContent = r.l; o.dataset.code = r.c; if (r.id === cur) o.selected = true; ss.appendChild(o); }); }
   function sug(){ if (touched) return; var pc = ps.selectedOptions[0] ? ps.selectedOptions[0].dataset.code || '' : ''; var sc = ss.selectedOptions[0] ? ss.selectedOptions[0].dataset.code || '' : ''; no.value = BR[ps.value] ? BR[ps.value] : (BR0 || (pc + ' ' + sc).trim()); }

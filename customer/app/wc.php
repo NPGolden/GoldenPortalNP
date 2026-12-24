@@ -46,7 +46,11 @@ function wc_user_calendar(int $uid): string { return wc_user_calendar_src($uid)[
 function wc_user_calendar_src(int $uid): array {
     static $memo = []; $get = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'; if ($get && isset($memo[$uid])) return $memo[$uid];
     $cals = wc_calendars(); $ok = fn($c) => $c !== null && $c !== '' && isset($cals[(string)$c]); $own = null; $bid = 0;
-    try { if (wc_has() && ($r = one('SELECT * FROM customer_users WHERE id = ?', [$uid]))) { $own = $r['work_calendar'] ?? null; $bid = (int)($r['branch_id'] ?? 0); } } catch (Throwable $e) {}
+    // R97-449: a list page asked the whole row of the account once per person (58 statements on the HR dashboard). While a page is read, the two columns
+    // of every account come in one statement, kept for the request; while saving, and where a column is missing, the row of the one account as before.
+    static $acc = null; $r = null;
+    if ($get && wc_has()) { if ($acc === null) { $acc = []; try { foreach (all('SELECT id, work_calendar, branch_id FROM customer_users') as $a_) $acc[(int)$a_['id']] = $a_; } catch (Throwable $e) { $acc = false; } } if (is_array($acc)) $r = $acc[$uid] ?? []; }
+    try { if ($r === null && wc_has()) $r = one('SELECT * FROM customer_users WHERE id = ?', [$uid]); if ($r) { $own = $r['work_calendar'] ?? null; $bid = (int)($r['branch_id'] ?? 0); } } catch (Throwable $e) {}
     if ($ok($own)) return $memo[$uid] = ['code' => (string)$own, 'src' => 'own', 'dept' => null];
     if (wc_assign_has()) { try { $d = one('SELECT dp.name, dp.work_calendar FROM hr_people p JOIN hr_departments dp ON dp.id = p.department_id WHERE p.user_id = ? ORDER BY p.is_active DESC LIMIT 1', [$uid]); if ($d && $ok($d['work_calendar'])) return $memo[$uid] = ['code' => (string)$d['work_calendar'], 'src' => 'dept', 'dept' => (string)$d['name']]; } catch (Throwable $e) {}
         if ($bid) { try { $b = scalar('SELECT work_calendar FROM branches WHERE id = ?', [$bid]); if ($ok($b)) return $memo[$uid] = ['code' => (string)$b, 'src' => 'branch', 'dept' => null]; } catch (Throwable $e) {} } }

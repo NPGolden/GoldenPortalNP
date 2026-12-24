@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Version 1.346.1: the notice of the celebrations of the day (birthdays, name days, anniversaries, welcomes) and the Monday digest of the Community now arrive from 07:00 and are written in the language of your account. Nothing else changes for you; the first dashboard of the morning opens faster.',
       'Version 1.342.6: nothing changes for you. The lists of In / Out that your manager and HR use open faster.',
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
       'Requisitions (v1.346.0): once you submit a requisition, Procurement may adjust quantity, needed-by date and lines before deciding; the changes are in the history of the requisition. If a requisition made from your offer is cancelled or deleted you are told, and its parts can be sent again from the offer.',

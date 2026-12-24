@@ -8,6 +8,9 @@ function fsr_table(array $rows, bool $showProject = true, string $slug = 'report
     if (!$rows) { echo '<div class="empty">' . tt('fsr.none') . '</div>'; return; }
     $vg = $slug === 'reports' && vg_on('reports'); $rows = vg_order($rows, 'vessel', $vg, (string)($keep['fo'] ?? ''));   // R97-074
     [$rows, $pager] = page_list($rows, $slug, $keep, $param); $vgCounts = []; foreach ($rows as $r) { $vgCounts[(string)($r['vessel'] ?? '')] = ($vgCounts[(string)($r['vessel'] ?? '')] ?? 0) + 1; } $vgLast = null;
+    // R97-449: the hours of the reports of the page in one statement (was one per line of the table)
+    $hrs = []; $hIds = array_values(array_unique(array_filter(array_map(fn($x) => (int)($x['id'] ?? 0), $rows))));
+    if ($hIds) foreach (all('SELECT report_id, COALESCE(SUM(hours),0) AS h FROM fsr_lines WHERE report_id IN (' . implode(',', $hIds) . ') GROUP BY report_id') as $h_) $hrs[(int)$h_['report_id']] = (float)$h_['h'];
     ?>
     <div class="table-scroll"><table>
       <thead><tr>
@@ -22,7 +25,7 @@ function fsr_table(array $rows, bool $showProject = true, string $slug = 'report
           <?php if ($showProject): ?><td><?= e($r['project_code'] ?: $r['project_name']) ?><?= $r['sub_code'] ? ' <span class="hint">' . e($r['sub_code'] . ' ' . $r['sub_name']) . '</span>' : '' ?></td><?php endif; ?>
           <td><?= e($r['vessel_name'] ?: ($r['vessel'] ?? '')) ?></td>
           <td><?= e($r['submitted_name'] ?: '—') ?></td>
-          <td class="num"><?= e(fsr_fmt_hours((float) scalar('SELECT COALESCE(SUM(hours),0) FROM fsr_lines WHERE report_id = ?', [$r['id']]))) ?></td>
+          <td class="num"><?= e(fsr_fmt_hours((float)($hrs[(int)$r['id']] ?? 0))) ?></td>
           <td><?= fsr_status_pill($r['status']) ?><?= !empty($r['_action']) ? '<br><span class="hint" style="color:#8a6d00;">⚑ ' . e($r['_action']) . '</span>' : '' ?></td>
           <td class="date"><?= $r['accepted_at'] ? e($r['accepted_name'] . ' · ' . fmt_datetime($r['accepted_at'])) : ($r['status'] === 'submitted' ? '<span class="hint">' . tt('fsr.pending') . '</span>' : '—') ?></td>
           <td class="row-actions" style="white-space:nowrap;">

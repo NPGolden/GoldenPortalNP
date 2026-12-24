@@ -22,9 +22,10 @@ function wl_trend_can(): bool { return wl_can() && ((function_exists('hr_can') &
 
 function wl_prefs(int $uid): array {
     $p = WL_DEFAULTS; if (!wl_has() || $uid <= 0) return $p;
+    if (isset($GLOBALS['wl_prefs_memo'][$uid])) return $GLOBALS['wl_prefs_memo'][$uid];   // R97-449: a notice to many people asked the settings of each person two or three times; kept for the request, emptied by wl_save()
     $j = json_decode((string)(scalar('SELECT prefs FROM wl_prefs WHERE user_id = ?', [$uid]) ?: ''), true);
     if (is_array($j)) foreach ($j as $k => $v) if (array_key_exists($k, WL_DEFAULTS)) $p[$k] = $v;
-    return wl_clean($p);
+    return $GLOBALS['wl_prefs_memo'][$uid] = wl_clean($p);
 }
 /** Keep only known keys with values inside their limits. */
 function wl_clean(array $in): array {
@@ -41,7 +42,7 @@ function wl_save(array $in, bool $full = false): array {
     foreach (['quiet_from', 'quiet_to'] as $k) if (isset($in[$k . '_t']) && function_exists('wl_hm_parse')) $in[$k] = wl_hm_parse((string)$in[$k . '_t'], (int)$cur[$k]);   // R97-293: times typed as HH:MM
     $p = wl_clean(array_intersect_key($in, WL_DEFAULTS) + $cur);
     q('INSERT INTO wl_prefs (user_id, prefs, updated_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE prefs = VALUES(prefs), updated_at = NOW()', [$uid, json_encode($p)]);
-    unset($_SESSION['wl_state']); return $p;
+    unset($_SESSION['wl_state'], $GLOBALS['wl_prefs_memo'][$uid]); return $p;
 }
 
 /** Today for the current user: working day, hours, leave, In / Out — what the reminders need. Cached in the session for a minute. */

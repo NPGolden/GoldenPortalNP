@@ -120,11 +120,24 @@ function br_prefix(?int $projectId, ?int $subId = null): string { return br_doc(
 function br_offer_series(array $b): string { $s = strtoupper(trim((string)($b['offer_series'] ?? ''))); return $s !== '' ? $s : (((string)($b['doc_prefix'] ?? '') ?: 'GAS') . '-OF'); }
 /** Portal-generated offer number (GAS-OF-2026-001 / GIT-OF-2026-001), assigned at creation for every branch (release C, R40-001). */
 function br_offer_no(?int $projectId, ?int $subId = null): string {
-    $b = br_of($projectId, $subId); $s = br_offer_series($b);
+    return br_offer_no_series(br_offer_series(br_of($projectId, $subId)));
+}
+/** The next number of one offer series, read from the offers at the moment of the call. */
+function br_offer_no_series(string $s): string {
     if (!function_exists('of_has') || !of_has()) return '';
     $base = $s . '-' . date('Y') . '-';
     $n = (int) scalar("SELECT MAX(CAST(SUBSTRING(offer_no, ?) AS UNSIGNED)) FROM offers WHERE offer_no LIKE ?", [strlen($base) + 1, $base . '%']) + 1;
     return $base . sprintf('%03d', $n);
+}
+/** R97-449: the number offered for every project of the New offer form — [project id => number]. The branch of all the projects in one statement and the
+ *  next number once per series; before, br_offer_no() ran two statements per project (about 350 on the live list). For showing only: the number of an
+ *  offer that is saved is still asked at that moment, by br_offer_no(). */
+function br_offer_nos(array $projectIds): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $projectIds), fn($i) => $i > 0))); $out = []; if (!$ids) return $out;
+    if (br_has()) { try { foreach (array_chunk($ids, 500) as $ch) foreach (all('SELECT id, COALESCE(branch_id, 0) AS b FROM projects WHERE id IN (' . implode(',', $ch) . ')') as $r) $GLOBALS['_brp'][(int)$r['id']] = (int)$r['b']; } catch (Throwable $e) { /* no branch column: br_of() reads it as before */ } }
+    $next = [];
+    foreach ($ids as $pid) { $s = br_offer_series(br_of($pid)); $out[$pid] = $next[$s] ??= br_offer_no_series($s); }
+    return $out;
 }
 
 /** Mean manhour cost of a branch (EUR/h) — the company's cost of labour when a discipline has no cost rate of its own.   R40-002 */
