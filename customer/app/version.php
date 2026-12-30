@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.349.0';
+const CP_VERSION = '1.349.1';
 const CP_BUILD   = '2026-12-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-457', 'version' => '1.349.1', 'date' => '2026-12-30', 'title' => 'Portal newsletters moved into Web Sales - Newsletters: one list, one set of statistics and sending rules; the separate menu line and page are removed', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-456', 'version' => '1.349.0', 'date' => '2026-12-30', 'title' => 'Portal newsletters: newsletters only for the people with a portal account - company users and customers as two separate kinds of reader; sent by e-mail and read inside the portal on the page News', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-455', 'version' => '1.348.2', 'date' => '2026-12-30', 'title' => 'Acceptance by e-mail link: no reminders for a document that was already accepted or closed; its open links are closed; clearer text on the link page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-454', 'version' => '1.348.1', 'date' => '2026-12-24', 'title' => 'Review of what a customer account sees: hours added up per technician and discipline, invoicing state of sub-projects and titles of the releases are no longer shown to customers', 'db' => null, 'check' => null],

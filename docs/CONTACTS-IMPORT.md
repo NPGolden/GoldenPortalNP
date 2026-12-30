@@ -7286,3 +7286,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented accounts).** Create: refused for an engineer and for Procurement, done by the CEO account. Save with customers ticked plus a foreign group, a list, a topic, a country, a typed address and website publishing: only the customers kind kept. Audience: the active customer account only - the inactive one and the one that unsubscribed left out; both kinds counted separately. Send without the mail connection refused; with a stand-in connection one message queued (nothing left the bench) and the bell notice written for both active customer accounts, also the unsubscribed one. Reading: customer sees the issue in the list, opens it, the frame shows the text, the open is counted; company users do not see it and get not found; with the issue addressed to company users the customer gets not found and staff of a reduced role read it; the writer reads any. Writer pages refuse a customer and other staff. Pictures of the News list, the issue, the writers page and the audience card were looked at.
 
 **Not tested.** Real sending through Microsoft 365; the phone apps (the notice opens the portal page); language versions inside the portal; live accounts.
+
+## §735 Portal newsletters moved into Web Sales - Newsletters (GAS-CP-R97-457, v1.349.1)
+
+**Asked by the CEO.** Why is it not integrated in Web Sales so that it is monitored the same way (statistics, sending) - preferred also to keep menus few and users unconfused.
+
+**Change.** `views/portal_newsletters.php` removed; `p=portal_newsletters` forwards to `p=newsletters&kind=portal`; the menu line is removed. `views/newsletters.php`: field Readers (`dept`: sales / portal) on New newsletter and on the import; the list reads `nl_issues('web')` = sales and portal issues together, mark Portal users on the row, filter buttons All / Contacts and subscribers / Portal users (`?kind=`). `app/nl.php`: `nl_can_dept('portal')` follows Web Sales (management, administrators, Sales); list address and the return after delete point to Web Sales. `views/newsletter.php`: a portal issue opens under the Web Sales heading. The reader page News and the rules of a portal issue (§734) are unchanged.
+
+**Tests (bench).** Create with Readers = Portal users: refused for an engineer, done by the CEO account; without the field the issue is a normal one. List: all three issues, the mark on the portal one; filter Portal users / Contacts and subscribers; old address forwards. Portal issue opens in the editor with the two account kinds; delete returns to the list. Picture of the page looked at; no Portal newsletters line in the menu.
+
+**Not tested.** A Sales account (the bench has none); real sending.

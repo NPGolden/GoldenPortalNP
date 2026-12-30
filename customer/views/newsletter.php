@@ -8,9 +8,9 @@ $bl0 = ['h' => t('nl.b_h'), 'p' => t('nl.b_p'), 'img' => t('nl.b_img'), 'btn' =>
 $TRH = function_exists('nl_tr_has') && nl_tr_has(); $tl = (string)($_GET['tl'] ?? '');
 if ($TRH && isset(NL_LANGS[$tl]) && $tl !== $I['lang']) {   // R97-203: one language version — the original beside the translation
     if ($I['status'] === 'draft') $I = nl_keys_ensure($id); $V = (array)($I['tr'][$tl] ?? []); $dr = $I['status'] === 'draft' && ($I['appr_state'] ?? '') !== 'pending'; $ro2 = $dr ? '' : ' readonly'; $selfT = url('newsletter', ['id' => $id, 'tl' => $tl]); $st = nl_tr_state($I, $tl); $aiOn = nl_ai_on();
-    layout_head($I['title'] . ' · ' . NL_LANGS[$tl], ($isPt ? 'portal_newsletters' : ($isHr ? 'hr_newsletters' : 'web_sales'))); ?>
+    layout_head($I['title'] . ' · ' . NL_LANGS[$tl], ($isHrOnly ? 'hr_newsletters' : 'web_sales')); ?>
 <style nonce="<?= csp_nonce() ?>">.nl-tr{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.nl-tr:first-of-type{border-top:0}.nl-tr .src{white-space:pre-wrap;text-align:justify;font-size:14px;line-height:1.5;background:var(--bg-soft,#F6F7F9);border-radius:8px;padding:10px 12px;margin:0 0 6px}.nl-tr label.h{font-weight:600;font-size:12px;display:block;margin:0 0 4px;opacity:.75}@media (max-width:820px){.nl-tr{grid-template-columns:1fr}}</style>
-<p class="eyebrow"><a href="<?= nl_list_url($I) ?>"><?= tt($isPt ? 'nl.pu_title' : ($isHr ? 'nl.hr_title' : 'nl.title')) ?></a> › <a href="<?= url('newsletter', ['id' => $id]) ?>#langs"><?= e($I['title']) ?></a> › <?= e(NL_LANGS[$tl]) ?></p>
+<p class="eyebrow"><a href="<?= nl_list_url($I) ?>"><?= tt($isHrOnly ? 'nl.hr_title' : 'nl.title') ?></a> › <a href="<?= url('newsletter', ['id' => $id]) ?>#langs"><?= e($I['title']) ?></a> › <?= e(NL_LANGS[$tl]) ?></p>
 <div class="page-head"><div><h1>🌐 <?= e(t('nl.tr_head', ['l' => NL_LANGS[$tl]])) ?> <?= pill($st['ok'] ? 'green' : ($st['exists'] ? 'gold' : 'mute'), t($st['ok'] ? 'nl.tr_s_ready' : ($st['exists'] ? 'nl.tr_s_draft' : 'nl.tr_s_none'))) ?></h1><p class="lede" style="margin-bottom:0;text-align:justify;"><?= tt('nl.tr_lede') ?></p></div>
   <div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= url('newsletter', ['id' => $id]) ?>#langs">← <?= tt('nl.tr_back') ?></a><a class="btn btn--ghost btn--sm" href="<?= url('newsletter', ['id' => $id, 'preview' => 1, 'tl' => $tl]) ?>" target="_blank" rel="noopener">👁 <?= tt('nl.preview') ?></a></div></div>
 <?php if (!empty($V['ai']) && !$st['ok']): ?><p class="flash flash--info"><?= tt('nl.tr_ai_note') ?></p><?php endif; ?>
@@ -59,9 +59,9 @@ if ($TRH && isset(NL_LANGS[$tl]) && $tl !== $I['lang']) {   // R97-203: one lang
 <?php layout_foot(); return; }
 $self = url('newsletter', ['id' => $id]); $draft = $I['status'] === 'draft'; $send = nl_can_send(); $aud = $I['audience']; $site = nl_site_of($I); $ks = function_exists('kym_has') && kym_has(); $rc = $draft ? nl_audience($aud, $site, nl_dept($I)) : []; $cnt = nl_audience_counts($rc);
 $S = $draft ? null : nl_stats($id); $ro = $draft ? '' : ' readonly'; $dis = $draft ? '' : ' disabled'; $bl = ['h' => t('nl.b_h'), 'p' => t('nl.b_p'), 'img' => t('nl.b_img'), 'btn' => t('nl.b_btn'), 'card' => t('nl.b_card'), 'hr' => t('nl.b_hr')];
-layout_head($I['title'] . ' · ' . t($isPt ? 'nl.pu_title' : ($isHr ? 'nl.hr_title' : 'nl.title')), ($isPt ? 'portal_newsletters' : ($isHr ? 'hr_newsletters' : 'web_sales')));
+layout_head($I['title'] . ' · ' . t($isHrOnly ? 'nl.hr_title' : 'nl.title'), ($isHrOnly ? 'hr_newsletters' : 'web_sales'));
 ?>
-<p class="eyebrow"><a href="<?= nl_list_url($I) ?>"><?= tt($isPt ? 'nl.pu_title' : ($isHr ? 'nl.hr_title' : 'nl.title')) ?></a> › <?= e($I['title']) ?></p>
+<p class="eyebrow"><a href="<?= nl_list_url($I) ?>"><?= tt($isHrOnly ? 'nl.hr_title' : 'nl.title') ?></a> › <?= e($I['title']) ?></p>
 <div class="page-head"><div><h1>✉ <?= e($I['title']) ?> <?= nl_pill((string)$I['status']) ?><?= nl_appr_pill($I) ?><?= $ks ? ' ' . kym_pill($site) : '' ?></h1><p class="lede" style="margin-bottom:0;"><?= e((string)$I['created_name']) ?> · <?= e(fmt_date(substr((string)$I['created_at'], 0, 10))) ?><?= $I['queued_at'] ? ' · ' . e(t('nl.queued_by', ['n' => (string)$I['queued_name'], 'd' => fmt_datetime($I['queued_at'])])) : '' ?></p></div>
   <div class="btn-row"><a class="btn btn--ghost btn--sm" href="<?= url('newsletter', ['id' => $id, 'preview' => 1]) ?>" target="_blank" rel="noopener">👁 <?= tt('nl.preview') ?></a>
     <form method="post" action="<?= $self ?>" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="nl_copy"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn btn--ghost btn--sm" type="submit">⧉ <?= tt('nl.copy') ?></button></form>

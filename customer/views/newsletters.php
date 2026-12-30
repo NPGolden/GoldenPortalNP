@@ -4,7 +4,7 @@ require __DIR__ . '/_layout.php';
 $u = require_staff(); if (!function_exists('nl_can') || !nl_can()) { http_response_code(403); layout_head(t('nl.title'), 'web_sales'); echo '<h1>' . tt('err.noaccess') . '</h1>'; layout_foot(); return; }
 $tab = in_array($_GET['tab'] ?? '', ['lists', 'subs', 'optout', 'settings'], true) ? (string)$_GET['tab'] : 'issues'; $self = url('newsletters'); $send = nl_can_send();
 $ks = function_exists('kym_has') && kym_has(); $fsite = $ks && in_array($_GET['site'] ?? '', ['golden', 'kyma'], true) ? (string)$_GET['site'] : null;   // R97-050: site filter of the subscriber and opt-out lists
-$rows = $tab === 'issues' ? nl_issues(nl_dept_has() ? 'sales' : null) : [];   /* R97-160: HR issues are on HR › Newsletters */ $lists = $tab === 'lists' ? nl_lists() : []; $LE = $tab === 'lists' && !empty($_GET['edit']) ? nl_list((int)$_GET['edit']) : null; $lnew = $tab === 'lists' && !empty($_GET['new']); $subs = $tab === 'subs' ? nl_subs($fsite) : []; $opt = $tab === 'optout' ? nl_optouts($fsite) : [];
+$fk = in_array($_GET['kind'] ?? '', ['sales', 'portal'], true) ? (string)$_GET['kind'] : '';   /* R97-457: portal issues are listed here too */ $rows = $tab === 'issues' ? nl_issues(nl_dept_has() ? ($fk ?: 'web') : null) : [];   /* R97-160: HR issues are on HR › Newsletters */ $lists = $tab === 'lists' ? nl_lists() : []; $LE = $tab === 'lists' && !empty($_GET['edit']) ? nl_list((int)$_GET['edit']) : null; $lnew = $tab === 'lists' && !empty($_GET['new']); $subs = $tab === 'subs' ? nl_subs($fsite) : []; $opt = $tab === 'optout' ? nl_optouts($fsite) : [];
 $siteTabs = function (string $tab) use ($ks, $fsite): string { if (!$ks) return ''; $o = '<div class="ws-per" style="display:flex;gap:6px;margin:0 0 10px;">'; foreach ([null => t('kym.all_sites'), 'golden' => 'Golden A/S', 'kyma' => 'KYMA'] as $k => $l) { $k = $k === '' ? null : $k; $o .= '<a class="btn btn--sm' . ($k === $fsite ? ' btn--gold' : ' btn--ghost') . '" href="' . url('newsletters', ['tab' => $tab] + ($k ? ['site' => $k] : [])) . '">' . e($l) . '</a>'; } return $o . '</div>'; };
 $nSub = (int) scalar("SELECT COUNT(*) FROM nl_subs WHERE status = 'confirmed'"); $nOpt = (int) scalar('SELECT COUNT(*) FROM nl_optout'); $today = (int) scalar("SELECT COUNT(*) FROM nl_sends WHERE status = 'sent' AND sent_at >= CURDATE()");
 if (!empty($_GET['sample'])) nl_md_sample_send();   // R97-175: the example block sheet of the import
@@ -19,9 +19,11 @@ web_sales_tabs('newsletters');
 <div class="card">
   <form method="post" action="<?= $self ?>" class="filters" data-lock><?= csrf_field() ?><input type="hidden" name="action" value="nl_create">
     <div class="field" style="flex:1;min-width:280px;"><label><?= tt('nl.new') ?></label><input name="title" maxlength="200" required placeholder="<?= tt('nl.title_ph') ?>"></div>
+    <?php if (nl_dept_has()): /* R97-457 */ ?><div class="field"><label><?= tt('nl.kind') ?></label><select name="dept" data-nosearch><option value="sales"><?= tt('nl.kind_web') ?></option><option value="portal"><?= tt('nl.kind_portal') ?></option></select></div><?php endif; ?>
     <?php if ($ks): ?><div class="field"><label><?= tt('kym.site') ?></label><select name="site" data-nosearch><?php foreach (KYM_SITES as $sk => $sl): ?><option value="<?= $sk ?>"><?= e($sl) ?></option><?php endforeach; ?></select></div><?php endif; ?>
     <div class="field"><label>&nbsp;</label><button class="btn btn--gold btn--sm" type="submit">+ <?= tt('nl.create') ?></button></div>
   </form>
+  <?php if (nl_dept_has()): ?><p class="hint" style="margin:8px 0 0;"><?= tt('nl.kind_hint') ?></p><?php endif; ?>
 </div>
 <div class="card" id="import"><details><summary><b>⇪ <?= tt('nl.imp_title') ?></b></summary>
   <div style="margin:10px 0 4px;padding:12px 16px;background:#FBF7EC;border-left:3px solid #C9A227;border-radius:6px;"><b><?= tt('nl.imp_how') ?></b>
@@ -30,6 +32,7 @@ web_sales_tabs('newsletters');
     <div class="field"><label><?= tt('nl.imp_md') ?></label><input type="file" name="md" accept=".md,.markdown,.txt,text/markdown,text/plain" required></div>
     <div class="field"><label><?= tt('nl.imp_dir') ?></label><input type="file" name="picdir[]" webkitdirectory multiple></div>
     <div class="field"><label><?= tt('nl.imp_pics') ?></label><input type="file" name="pics[]" accept="image/jpeg,image/png,image/gif" multiple></div>
+    <?php if (nl_dept_has()): /* R97-457 */ ?><div class="field"><label><?= tt('nl.kind') ?></label><select name="dept" data-nosearch><option value="sales"><?= tt('nl.kind_web') ?></option><option value="portal"><?= tt('nl.kind_portal') ?></option></select></div><?php endif; ?>
     <?php if ($ks): ?><div class="field"><label><?= tt('kym.site') ?></label><select name="site" data-nosearch><?php foreach (KYM_SITES as $sk => $sl): ?><option value="<?= $sk ?>"><?= e($sl) ?></option><?php endforeach; ?></select></div><?php endif; ?>
     <div class="field"><label>&nbsp;</label><button class="btn btn--gold btn--sm" type="submit">⇪ <?= tt('nl.imp_btn') ?></button></div>
   </form>
@@ -37,9 +40,10 @@ web_sales_tabs('newsletters');
 </details></div>
 <div class="card">
   <div class="card-head"><h2><?= tt('nl.t_issues') ?> <span class="count"><?= count($rows) ?></span></h2><span class="hint"><?= e(t('nl.today', ['n' => $today, 'm' => nl_daily()])) ?></span></div>
+  <?php if (nl_dept_has()): /* R97-457: one list, filtered by kind of reader */ ?><div class="ws-per" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;"><?php foreach (['' => t('nl.kind_all'), 'sales' => t('nl.kind_web'), 'portal' => '👤 ' . t('nl.kind_portal')] as $kk => $kl): ?><a class="btn btn--sm<?= (string)$kk === $fk ? ' btn--gold' : ' btn--ghost' ?>" href="<?= url('newsletters', $kk === '' ? [] : ['kind' => $kk]) ?>"><?= e($kl) ?></a><?php endforeach; ?></div><?php endif; ?>
   <?php if (!$rows): ?><p class="hint"><?= tt('nl.none') ?></p><?php else: ?>
   <div class="table-scroll"><table class="tbl"><thead><tr><th><?= tt('nl.c_title') ?></th><th><?= tt('th.status') ?></th><th class="num"><?= tt('nl.c_rcpt') ?></th><th class="num"><?= tt('nl.c_sent') ?></th><th class="num"><?= tt('nl.c_open') ?></th><th class="num"><?= tt('nl.c_click') ?></th><th class="num"><?= tt('nl.c_unsub') ?></th><th><?= tt('nl.c_when') ?></th></tr></thead><tbody>
-  <?php foreach ($rows as $r): $ns = (int)$r['n_sent']; ?><tr><td><a href="<?= url('newsletter', ['id' => (int)$r['id']]) ?>"><b><?= e($r['title']) ?></b></a><?= $ks ? ' ' . kym_pill($r['site'] ?? 'golden') : '' ?><br><span class="hint"><?= e($r['subject']) ?> · <?= e(strtoupper((string)$r['lang'])) ?></span></td><td><?= nl_pill((string)$r['status']) ?><?= nl_appr_pill($r) ?></td>
+  <?php foreach ($rows as $r): $ns = (int)$r['n_sent']; ?><tr><td><a href="<?= url('newsletter', ['id' => (int)$r['id']]) ?>"><b><?= e($r['title']) ?></b></a><?= ($r['dept'] ?? '') === 'portal' ? ' ' . pill('gold', '👤 ' . t('nl.kind_portal')) : '' ?><?= $ks ? ' ' . kym_pill($r['site'] ?? 'golden') : '' ?><br><span class="hint"><?= e($r['subject']) ?> · <?= e(strtoupper((string)$r['lang'])) ?></span></td><td><?= nl_pill((string)$r['status']) ?><?= nl_appr_pill($r) ?></td>
     <td class="num"><?= (int)$r['n_rcpt'] ?: '—' ?></td><td class="num"><?= $ns ?: '—' ?></td><td class="num"><?= $ns ? (int)$r['n_open'] . ' <span class="hint">' . e(nl_pct((int)$r['n_open'], $ns)) . '</span>' : '—' ?></td><td class="num"><?= $ns ? (int)$r['n_click'] . ' <span class="hint">' . e(nl_pct((int)$r['n_click'], $ns)) . '</span>' : '—' ?></td><td class="num"><?= (int)$r['n_unsub'] ?: '—' ?></td>
     <td class="date hint"><?= e(fmt_date(substr((string)($r['sent_at'] ?: $r['queued_at'] ?: $r['created_at']), 0, 10))) ?><br><?= e((string)($r['queued_name'] ?: $r['created_name'])) ?></td></tr><?php endforeach; ?>
   </tbody></table></div><?php endif; ?>

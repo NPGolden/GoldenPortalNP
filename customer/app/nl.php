@@ -48,9 +48,9 @@ function nl_dept_has(): bool { static $h = null; if ($h === null) { try { $h = n
 function nl_dept_of($d): string { return $d === 'hr' ? 'hr' : ($d === 'portal' ? 'portal' : 'sales'); }   // R97-456: portal = newsletters only for the people with a portal account
 function nl_dept(?array $I): string { return nl_dept_of($I['dept'] ?? 'sales'); }
 function nl_hr_can(): bool { return nl_has() && nl_dept_has() && is_staff() && function_exists('hr_can') && hr_can(); }
-function nl_can_dept(string $d): bool { if (!nl_has() || !is_staff()) return false; if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())) return true; if ($d === 'portal') return false;   /* R97-456: portal newsletters are written by management */ return $d === 'hr' ? nl_hr_can() : (function_exists('pi_is_sales') && pi_is_sales()); }
+function nl_can_dept(string $d): bool { if (!nl_has() || !is_staff()) return false; if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())) return true; /* R97-457: portal issues are written where the other newsletters of Web Sales are */ return $d === 'hr' ? nl_hr_can() : (function_exists('pi_is_sales') && pi_is_sales()); }
 function nl_can_issue(array $I): bool { return nl_can_dept(nl_dept($I)); }
-function nl_list_url(?array $I = null): string { $d = nl_dept($I); return url($d === 'hr' ? 'hr_newsletters' : ($d === 'portal' ? 'portal_newsletters' : 'newsletters')); }
+function nl_list_url(?array $I = null): string { $d = nl_dept($I); return url($d === 'hr' ? 'hr_newsletters' : 'newsletters'); }   // R97-457: portal issues are on the Web Sales list
 /** Organisations of the HR types with their contact persons that have an e-mail — the audience of the HR newsletters. */
 function nl_hr_partners(): array {
     if (!function_exists('co_has') || !co_has()) return []; $in = "'" . implode("','", NL_HR_GROUPS) . "'"; $roles = co_roles_has(); $out = [];
@@ -106,7 +106,7 @@ function nl_issue(int $id): ?array {
     return $r;
 }
 function nl_issues(?string $dept = null): array {
-    $w = $dept !== null && nl_dept_has() ? ' WHERE i.dept = ' . db()->quote(nl_dept_of($dept)) : ($dept === 'hr' ? ' WHERE 1 = 0' : '');   // R97-160
+    $w = $dept === 'web' ? (nl_dept_has() ? " WHERE i.dept IN ('sales','portal')" : '') /* R97-457: Web Sales lists its own and the portal issues together */ : ($dept !== null && nl_dept_has() ? ' WHERE i.dept = ' . db()->quote(nl_dept_of($dept)) : ($dept === 'hr' ? ' WHERE 1 = 0' : ''));   // R97-160
     return nl_has() ? all("SELECT i.*, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id) n_rcpt, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.status = 'sent') n_sent,
         (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.opened_at IS NOT NULL) n_open, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.clicked_at IS NOT NULL) n_click,
         (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.unsub_at IS NOT NULL) n_unsub FROM nl_issues i" . $w . " ORDER BY i.id DESC LIMIT 200") : [];
@@ -769,7 +769,7 @@ function nl_handle_action(string $action): bool {
         case 'nl_save': nl_save_from_post($id); if (nl_appr_recheck($id)) flash('info', t('nl.ap_reset')); flash('good', t('nl.saved')); $back(!empty($_POST['add']) ? '#blocks' : '');
         case 'nl_hr_partner': nl_hr_partner_add_from_post(); flash('good', t('nl.hr_p_added')); redirect('hr_newsletters', ['_r' => uniqid()], '#partners');
         case 'nl_copy': $id = nl_copy($id); flash('good', t('nl.copied')); redirect('newsletter', ['id' => $id]);
-        case 'nl_delete': nl_delete($id); flash('good', t('nl.deleted')); redirect(['hr' => 'hr_newsletters', 'portal' => 'portal_newsletters'][nl_dept($I0)] ?? 'newsletters', ['_r' => uniqid()]);
+        case 'nl_delete': nl_delete($id); flash('good', t('nl.deleted')); redirect(nl_dept($I0) === 'hr' ? 'hr_newsletters' : 'newsletters', ['_r' => uniqid()]);
         case 'nl_ai': $sv(); $n = nl_ai_draft($id, (string)($_POST['brief'] ?? ''), !empty($_POST['news']), !empty($_POST['replace'])); flash('good', t('nl.ai_done', ['n' => $n])); $back('#blocks');
         case 'nl_test': $sv(); $to = nl_send_test($id); flash('good', t('nl.test_sent', ['e' => $to])); $back();
         /* R97-203: language versions */

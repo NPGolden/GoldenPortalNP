@@ -6,6 +6,7 @@ return [
   'lede'  => 'How to follow your vessels and projects, approve documents, raise tickets, accept service reports and keep track of what changed — from any browser, on a computer, tablet or phone.',
   'sections' => [
     ['id' => 'signin', 'title' => 'Signing in', 'body' => [
+      'News (v1.349.1): nothing changes - news for customers arrives by e-mail and on the bell and stays on the page News.',
       'News (v1.349.0): Golden A/S may send you news written for the customers of the portal. You receive it by e-mail and on the bell, and it stays on the page News of the menu. If you unsubscribe from the e-mail you still find the news in the portal.',
       'Documents sent to you for acceptance (v1.348.2): if a document was accepted or closed in the meantime you no longer receive reminders for it, and an old link tells you that nothing more is needed from you.',
       'Your portal (v1.348.1): the page of a vessel lists the technicians and disciplines that attended with the number of visits; hours are on each service report. News for customers is in this manual.',

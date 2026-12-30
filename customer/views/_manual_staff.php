@@ -9,6 +9,7 @@ return [
       'Version 1.346.1: the notice of the celebrations of the day (birthdays, name days, anniversaries, welcomes) and the Monday digest of the Community now arrive from 07:00 and are written in the language of your account. Nothing else changes for you; the first dashboard of the morning opens faster.',
       'Version 1.342.6: nothing changes for you. The lists of In / Out that your manager and HR use open faster.',
       'Version 1.339.0: nothing changes for you. The dashboard and the pages with a supplier list open a little faster.',
+      'News (v1.349.1): nothing changes for readers - newsletters for company users arrive by e-mail and on the bell and stay on the page News.',
       'News (v1.349.0): newsletters of the company for its people arrive by e-mail and on the bell, and stay on the page News of the menu, where you can read them again.',
       'Documents sent for acceptance by e-mail (v1.348.2): when a document is accepted another way (portal, app, paper), the people who had received a link no longer get reminders, and an old link tells them that nothing more is needed.',
       'Customer accounts (v1.348.1): customers no longer see the hours added up per technician and discipline on the vessel page and in the vessel report, the invoicing state of sub-projects, nor the titles of the releases. Nothing changes in what you see.',

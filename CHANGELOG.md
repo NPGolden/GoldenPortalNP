@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.349.0** (build 2026-12-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.349.1** (build 2026-12-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.349.1 | GAS-CP-R97-457 | 2026-12-30 | Portal newsletters moved into Web Sales - Newsletters: one list, one set of statistics and sending rules; the separate menu line and page are removed | — |
 | 1.349.0 | GAS-CP-R97-456 | 2026-12-30 | Portal newsletters: newsletters only for the people with a portal account - company users and customers as two separate kinds of reader; sent by e-mail and read inside the portal on the page News | — |
 | 1.348.2 | GAS-CP-R97-455 | 2026-12-30 | Acceptance by e-mail link: no reminders for a document that was already accepted or closed; its open links are closed; clearer text on the link page | — |
 | 1.348.1 | GAS-CP-R97-454 | 2026-12-24 | Review of what a customer account sees: hours added up per technician and discipline, invoicing state of sub-projects and titles of the releases are no longer shown to customers | — |
