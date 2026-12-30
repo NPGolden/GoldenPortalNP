@@ -10,6 +10,14 @@
  * Read-only. Delete when done.
  */
 declare(strict_types=1);
+/* GAS-CP-R97-458: not for the public. It runs from the command line, or over HTTPS only with the softone.sync_key of app/config.php
+   (header X-Sync-Key, or ?key=). Without it the address answers Not found. */
+if (PHP_SAPI !== 'cli') {
+    $gk = ''; try { $gf = dirname(__DIR__) . '/app/config.php'; $gc = is_file($gf) ? (array) require $gf : []; $gk = trim((string)($gc['softone']['sync_key'] ?? '')); } catch (Throwable $e) { $gk = ''; }
+    $gv = trim((string)($_SERVER['HTTP_X_SYNC_KEY'] ?? ($_GET['key'] ?? '')));
+    if (strlen($gk) < 16 || $gv === '' || !hash_equals($gk, $gv)) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); exit("Not found\n"); }
+    unset($gk, $gv, $gc, $gf);
+}
 error_reporting(E_ALL); ini_set('display_errors', '1');
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');

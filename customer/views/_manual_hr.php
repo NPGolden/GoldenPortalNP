@@ -6,6 +6,7 @@ return [
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
       'Version 1.346.2: nothing changes in HR. The page of a purchase order with many lines opens faster.',
+      'Security (v1.349.2): technical check pages of the installation are closed to the public; they listed account e-mail addresses and roles, no HR or payroll data.',
       'Newsletters (v1.349.1): newsletters for portal users are now under Web Sales, Newsletters; HR newsletters stay under HR.',
       'Portal newsletters (v1.349.0): beside HR newsletters to schools and partners there are now newsletters for the people with a portal account; they are written by management. The page News is also in the HR menu when there is something to read.',
       'Documents sent for acceptance by e-mail (v1.348.2): no reminders for documents already answered; nothing changes for HR.',

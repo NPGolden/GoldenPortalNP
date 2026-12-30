@@ -7296,3 +7296,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Create with Readers = Portal users: refused for an engineer, done by the CEO account; without the field the issue is a normal one. List: all three issues, the mark on the portal one; filter Portal users / Contacts and subscribers; old address forwards. Portal issue opens in the editor with the two account kinds; delete returns to the list. Picture of the page looked at; no Portal newsletters line in the menu.
 
 **Not tested.** A Sales account (the bench has none); real sending.
+
+## §736 Security: installation self-check and post-upload check closed to the public; views and lang folders deny direct requests (GAS-CP-R97-458, v1.349.2)
+
+**Found in the cybersecurity check of the revision.** `install/cp_selfcheck.php` and `install/preflight.php` could be opened without sign-in. The self-check listed every account (id, e-mail, role, active, lock state, failed sign-ins), the database host, name and user, PHP version and extensions, migrations and file sizes. No password hashes, database password, keys or business data.
+
+**Change.** Both files start with a guard: command line, or `softone.sync_key` of `app/config.php` in the header `X-Sync-Key` or as `key`; otherwise 404 Not found (a configured key shorter than 16 characters refuses everything). New `views/.htaccess` and `lang/.htaccess` with the rule of `app/.htaccess` (Require all denied).
+
+**Tests.** Local server: no key, wrong key, wrong header and a truncated key answer 404; the right key by header and by address answers 200; the command line runs. After the deploy the live addresses were requested without a key.
+
+**To do by the company.** See the IT and Cybersecurity handbook entry of v1.349.2: logs, phishing warning, two-factor for all staff, database user password, firewall rule for the install folder.
