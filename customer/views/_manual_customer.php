@@ -6,6 +6,7 @@ return [
   'lede'  => 'How to follow your vessels and projects, approve documents, raise tickets, accept service reports and keep track of what changed — from any browser, on a computer, tablet or phone.',
   'sections' => [
     ['id' => 'signin', 'title' => 'Signing in', 'body' => [
+      'Documents sent to you for acceptance (v1.348.2): if a document was accepted or closed in the meantime you no longer receive reminders for it, and an old link tells you that nothing more is needed from you.',
       'Your portal (v1.348.1): the page of a vessel lists the technicians and disciplines that attended with the number of visits; hours are on each service report. News for customers is in this manual.',
       'Confirmation of the identification of your vessel (v1.348.0): the confirmation page now also asks whether the vessel is in private or commercial use and lets you attach a copy of the certificate of registry (PDF, JPG or PNG, up to 10 MB). The copy is seen by Golden A/S staff only. The use is shown at the top of the ID card on the page of your vessel.',
       'Flag of your vessel (v1.347.1): on the page of your vessel and on the confirmation page of the identification the flag is shown with its picture.',

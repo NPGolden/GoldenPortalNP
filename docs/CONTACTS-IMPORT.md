@@ -7262,3 +7262,15 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Pages rendered as customer and as staff after the change: no warnings; customer pages carry no invoicing marks and no release list, staff pages still do. The hours tables could not be rendered with data (the bench has no service reports for the customer) - checked by reading.
 
 **Not tested.** With live customer accounts and data; two customers with records against each other.
+
+## §733 Acceptance by e-mail link: no reminder for a document already accepted or closed (GAS-CP-R97-455, v1.348.2)
+
+**Reported.** A recipient received the reminder of a delivery note several times; the link answered This document has already been answered.
+
+**Cause.** `dl_sweep()` chose the links to remind only by the link itself (not used, not cancelled, age). A delivery note accepted in the portal, in the app or on paper does not pass through `dl_decide()`, so the links of the other recipients stayed open and were reminded after 3 and 7 days, each time with a new token.
+
+**Change.** `app/dl.php` `dl_sweep()`: before a reminder `dl_info()` is read; when the document is gone or not open, all open links of the document are closed (`cancel_note = decided`) and no mail is sent. `sign.php`: the page of a closed document shows the new text `dl.p_closed` (six languages) instead of asking for a new link.
+
+**Tests (bench).** Two documents with links older than three days: the one already accepted - link closed, not reminded; the one still waiting - reminded once. The live records were not opened.
+
+**Not tested.** With the delivery note of the report; real mail.

@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.348.1** (build 2026-12-24). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.348.2** (build 2026-12-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.348.2 | GAS-CP-R97-455 | 2026-12-30 | Acceptance by e-mail link: no reminders for a document that was already accepted or closed; its open links are closed; clearer text on the link page | — |
 | 1.348.1 | GAS-CP-R97-454 | 2026-12-24 | Review of what a customer account sees: hours added up per technician and discipline, invoicing state of sub-projects and titles of the releases are no longer shown to customers | — |
 | 1.348.0 | GAS-CP-R97-453 | 2026-12-24 | Vessels: private or commercial use - asked in the confirmation of the identification together with the certificate of registry, kept on the vessel and shown at the top of the ID card | `install/migrate_cp_r97_453_vessel_use.sql` |
 | 1.347.1 | GAS-CP-R97-452 | 2026-12-24 | Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification | — |

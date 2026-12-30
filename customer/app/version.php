@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.348.1';
-const CP_BUILD   = '2026-12-24';
+const CP_VERSION = '1.348.2';
+const CP_BUILD   = '2026-12-30';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-455', 'version' => '1.348.2', 'date' => '2026-12-30', 'title' => 'Acceptance by e-mail link: no reminders for a document that was already accepted or closed; its open links are closed; clearer text on the link page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-454', 'version' => '1.348.1', 'date' => '2026-12-24', 'title' => 'Review of what a customer account sees: hours added up per technician and discipline, invoicing state of sub-projects and titles of the releases are no longer shown to customers', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-453', 'version' => '1.348.0', 'date' => '2026-12-24', 'title' => 'Vessels: private or commercial use - asked in the confirmation of the identification together with the certificate of registry, kept on the vessel and shown at the top of the ID card', 'db' => 'install/migrate_cp_r97_453_vessel_use.sql', 'check' => 'r9dj'],
         ['ref' => 'GAS-CP-R97-452', 'version' => '1.347.1', 'date' => '2026-12-24', 'title' => 'Vessels: picture of the flag beside the flag of the vessel - ID card, vessel list and the confirmation page of the identification', 'db' => null, 'check' => null],

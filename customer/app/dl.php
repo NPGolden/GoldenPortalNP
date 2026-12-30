@@ -385,7 +385,11 @@ function dl_sweep(): int {
     if (!dl_has() || time() - (int) cp_setting('dl_sweep_at', '0') < 600) return 0; cp_setting_set('dl_sweep_at', (string) time()); $n = 0;
     $rows = all("SELECT * FROM doc_links WHERE used_at IS NULL AND cancelled_at IS NULL AND ((doc = 'fsr' AND remind_n = 0 AND created_at < NOW() - INTERVAL 8 HOUR AND expires_at > NOW() + INTERVAL 2 HOUR)
                   OR (doc <> 'fsr' AND expires_at > NOW() + INTERVAL 12 HOUR AND ((remind_n = 0 AND created_at < NOW() - INTERVAL 3 DAY) OR (remind_n = 1 AND created_at < NOW() - INTERVAL 7 DAY)))) ORDER BY id LIMIT 10");
-    foreach ($rows as $L) { $token = dl_token();
+    foreach ($rows as $L) {
+        /* R97-455: no reminder for a document that is no longer waiting (accepted in the portal or the app, answered through another link, withdrawn, deleted) - its open links are closed instead. */
+        try { $I = dl_info((string)$L['doc'], (int)$L['doc_id']); } catch (Throwable $e) { $I = null; }
+        if (!$I || empty($I['open'])) { q("UPDATE doc_links SET cancelled_at = NOW(), cancel_note = 'decided' WHERE doc = ? AND doc_id = ? AND used_at IS NULL AND cancelled_at IS NULL", [(string)$L['doc'], (int)$L['doc_id']]); continue; }
+        $token = dl_token();
         q('UPDATE doc_links SET token_hash = ?, remind_n = remind_n + 1, last_remind_at = NOW(), code_hash = NULL, pass_hash = NULL, verified_at = NULL WHERE id = ?', [dl_hash($token), (int)$L['id']]);
         $ok = dl_mail_link($L, $token, true); dl_mail_result($L, 'reminder', $ok); if ($ok) $n++; }
     try { $n += dl_bounce_check(); $n += dl_expiry_tell(); } catch (Throwable $e) { error_log('[dl] checks: ' . $e->getMessage()); }

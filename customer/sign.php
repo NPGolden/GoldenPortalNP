@@ -38,7 +38,7 @@ try {
     if ($L['cancelled_at'] || (int)$L['is_expired']) $page($title, $no, $box(t((int)$L['is_expired'] && !$L['cancelled_at'] ? 'dl.p_expired' : 'dl.p_invalid'), t('dl.p_ask', ['u' => (string)$L['created_name']]), 'bad'), 410);
     $I = dl_run_as($L) ? dl_info((string)$L['doc'], (int)$L['doc_id']) : null;
     if (!$I) $page($title, $no, $box(t('dl.p_invalid'), t('dl.p_ask', ['u' => (string)$L['created_name']]), 'bad'), 410);
-    if (!$I['open']) $page($title, $no, $box(t('dl.closed'), t('dl.p_ask', ['u' => (string)$L['created_name']]), 'mute'), 410);
+    if (!$I['open']) $page($title, $no, $box(t('dl.closed'), t('dl.p_closed'), 'mute'), 410);   // R97-455: nothing more is needed - do not send the reader to ask for a new link
     $doc = (string)$L['doc']; $r = $I['r']; $cookie = 'gasdl' . (int)$L['id']; $passOk = dl_pass_ok($L, (string)($_COOKIE[$cookie] ?? '')); $err = ''; $post = [];
     $go = function (string $m = '') use ($self): void { header('Location: ' . $self . ($m !== '' ? '&m=' . $m : ''), true, 303); exit; };
 
