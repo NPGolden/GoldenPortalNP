@@ -21,13 +21,13 @@ const NL_LANGS = ['en' => 'English', 'el' => 'Ελληνικά', 'it' => 'Italia
 const NL_LANG_EN = ['en' => 'British English', 'el' => 'Greek', 'it' => 'Italian', 'ru' => 'Russian', 'uk' => 'Ukrainian', 'de' => 'German', 'nl' => 'Dutch'];
 /** Greeting and footer of the message in the languages the portal itself is not written in (and Ukrainian, whose portal texts of the newsletter were never translated). */
 const NL_FIXED = [
-    'ru' => ['nl.hello' => 'Уважаемые дамы и господа,', 'nl.hello_name' => 'Уважаемый(ая) {n},', 'nl.f_unsub' => 'Отписаться', 'nl.f_privacy' => 'Политика конфиденциальности',
+    'ru' => ['nl.f_why_portal' => 'Вы получили это сообщение, потому что у вас есть учётная запись на портале Golden A/S.', 'nl.hello' => 'Уважаемые дамы и господа,', 'nl.hello_name' => 'Уважаемый(ая) {n},', 'nl.f_unsub' => 'Отписаться', 'nl.f_privacy' => 'Политика конфиденциальности',
              'nl.f_why' => 'Вы получили это сообщение, потому что являетесь деловым контактом Golden A/S или подписались на нашем сайте.', 'nl.f_why_kyma' => 'Вы получили это сообщение, потому что являетесь деловым контактом KYMA Marine Power или подписались на kyma-marinepower.eu.'],
-    'uk' => ['nl.hello' => 'Шановні пані та панове,', 'nl.hello_name' => 'Шановний(а) {n},', 'nl.f_unsub' => 'Відписатися', 'nl.f_privacy' => 'Політика конфіденційності',
+    'uk' => ['nl.f_why_portal' => 'Ви отримали це повідомлення, оскільки маєте обліковий запис на порталі Golden A/S.', 'nl.hello' => 'Шановні пані та панове,', 'nl.hello_name' => 'Шановний(а) {n},', 'nl.f_unsub' => 'Відписатися', 'nl.f_privacy' => 'Політика конфіденційності',
              'nl.f_why' => 'Ви отримали це повідомлення, оскільки є діловим контактом Golden A/S або підписалися на нашому сайті.', 'nl.f_why_kyma' => 'Ви отримали це повідомлення, оскільки є діловим контактом KYMA Marine Power або підписалися на kyma-marinepower.eu.'],
-    'de' => ['nl.hello' => 'Sehr geehrte Damen und Herren,', 'nl.hello_name' => 'Guten Tag {n},', 'nl.f_unsub' => 'Abmelden', 'nl.f_privacy' => 'Datenschutzerklärung',
+    'de' => ['nl.f_why_portal' => 'Sie erhalten diese Nachricht, weil Sie ein Konto im Portal von Golden A/S haben.', 'nl.hello' => 'Sehr geehrte Damen und Herren,', 'nl.hello_name' => 'Guten Tag {n},', 'nl.f_unsub' => 'Abmelden', 'nl.f_privacy' => 'Datenschutzerklärung',
              'nl.f_why' => 'Sie erhalten diese Nachricht, weil Sie ein Geschäftskontakt von Golden A/S sind oder sich auf unserer Website angemeldet haben.', 'nl.f_why_kyma' => 'Sie erhalten diese Nachricht, weil Sie ein Geschäftskontakt von KYMA Marine Power sind oder sich auf kyma-marinepower.eu angemeldet haben.'],
-    'nl' => ['nl.hello' => 'Geachte heer, mevrouw,', 'nl.hello_name' => 'Beste {n},', 'nl.f_unsub' => 'Uitschrijven', 'nl.f_privacy' => 'Privacybeleid',
+    'nl' => ['nl.f_why_portal' => 'U ontvangt dit bericht omdat u een account heeft in het portaal van Golden A/S.', 'nl.hello' => 'Geachte heer, mevrouw,', 'nl.hello_name' => 'Beste {n},', 'nl.f_unsub' => 'Uitschrijven', 'nl.f_privacy' => 'Privacybeleid',
              'nl.f_why' => 'U ontvangt dit bericht omdat u een zakelijk contact van Golden A/S bent of u zich op onze website heeft aangemeld.', 'nl.f_why_kyma' => 'U ontvangt dit bericht omdat u een zakelijk contact van KYMA Marine Power bent of u zich op kyma-marinepower.eu heeft aangemeld.'],
 ];
 function nl_lang_ok(?string $l): string { return isset(NL_LANGS[(string)$l]) ? (string)$l : 'en'; }
@@ -45,11 +45,12 @@ function nl_can(): bool { return nl_has() && is_staff() && (is_cp_admin() || (fu
  * (and addresses typed by hand): never the customer lists or the website subscribers. */
 const NL_HR_GROUPS = ['school', 'rp_agency', 'rp_public', 'rp_assoc', 'rp_training'];
 function nl_dept_has(): bool { static $h = null; if ($h === null) { try { $h = nl_has() && (bool) scalar("SHOW COLUMNS FROM nl_issues LIKE 'dept'"); } catch (Throwable $e) { $h = false; } } return $h; }
-function nl_dept(?array $I): string { return ($I['dept'] ?? 'sales') === 'hr' ? 'hr' : 'sales'; }
+function nl_dept_of($d): string { return $d === 'hr' ? 'hr' : ($d === 'portal' ? 'portal' : 'sales'); }   // R97-456: portal = newsletters only for the people with a portal account
+function nl_dept(?array $I): string { return nl_dept_of($I['dept'] ?? 'sales'); }
 function nl_hr_can(): bool { return nl_has() && nl_dept_has() && is_staff() && function_exists('hr_can') && hr_can(); }
-function nl_can_dept(string $d): bool { if (!nl_has() || !is_staff()) return false; if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())) return true; return $d === 'hr' ? nl_hr_can() : (function_exists('pi_is_sales') && pi_is_sales()); }
+function nl_can_dept(string $d): bool { if (!nl_has() || !is_staff()) return false; if (is_cp_admin() || (function_exists('mgmt_can') && mgmt_can())) return true; if ($d === 'portal') return false;   /* R97-456: portal newsletters are written by management */ return $d === 'hr' ? nl_hr_can() : (function_exists('pi_is_sales') && pi_is_sales()); }
 function nl_can_issue(array $I): bool { return nl_can_dept(nl_dept($I)); }
-function nl_list_url(?array $I = null): string { return url(nl_dept($I) === 'hr' ? 'hr_newsletters' : 'newsletters'); }
+function nl_list_url(?array $I = null): string { $d = nl_dept($I); return url($d === 'hr' ? 'hr_newsletters' : ($d === 'portal' ? 'portal_newsletters' : 'newsletters')); }
 /** Organisations of the HR types with their contact persons that have an e-mail — the audience of the HR newsletters. */
 function nl_hr_partners(): array {
     if (!function_exists('co_has') || !co_has()) return []; $in = "'" . implode("','", NL_HR_GROUPS) . "'"; $roles = co_roles_has(); $out = [];
@@ -94,7 +95,7 @@ function nl_token(): string { $a = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh
 function nl_base(): string { $b = trim((string) cfg('app.base_url', '')); if ($b === '' || str_contains($b, '127.0.0.1') || str_contains($b, 'localhost')) { $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'); $host = preg_replace('/[^A-Za-z0-9.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'goldensas.com')); $dir = rtrim(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/customer/index.php')), '/'); $b = ($https ? 'https' : 'http') . '://' . $host . $dir; } return rtrim($b, '/'); }
 function nl_dir(): string { $d = dirname(__DIR__) . '/storage/nl'; if (!is_dir($d)) @mkdir($d, 0750, true); return $d; }
 function nl_pill(string $s): string { return pill(['draft' => 'mute', 'sending' => 'gold', 'sent' => 'green', 'cancelled' => 'bad'][$s] ?? 'mute', t('nl.s_' . $s)); }
-function nl_groups(string $dept = 'sales'): array { $g = []; if ($dept === 'hr') { foreach (NL_HR_GROUPS as $k) $g[$k] = t('co.kind_' . $k); return $g; } foreach (['customer', 'yard', 'owner', 'management', 'supplier', 'class', 'consultant', 'broker', 'agent'] as $k) $g[$k] = $k === 'customer' ? t('co.role_customer') : t('co.kind_' . $k); return $g; }
+function nl_groups(string $dept = 'sales'): array { $g = []; if ($dept === 'portal') return ['pu_staff' => t('nl.pu_staff'), 'pu_customer' => t('nl.pu_customer')];   /* R97-456 */ if ($dept === 'hr') { foreach (NL_HR_GROUPS as $k) $g[$k] = t('co.kind_' . $k); return $g; } foreach (['customer', 'yard', 'owner', 'management', 'supplier', 'class', 'consultant', 'broker', 'agent'] as $k) $g[$k] = $k === 'customer' ? t('co.role_customer') : t('co.kind_' . $k); return $g; }
 function nl_url_ok(string $u): string { $u = trim($u); if ($u === '' || strlen($u) > 600 || !preg_match('#^https?://[^\s<>"\']+$#i', $u)) return ''; return $u; }
 
 /* ---------------------------------------------------------------- issues */
@@ -105,18 +106,19 @@ function nl_issue(int $id): ?array {
     return $r;
 }
 function nl_issues(?string $dept = null): array {
-    $w = $dept !== null && nl_dept_has() ? ' WHERE i.dept = ' . db()->quote($dept === 'hr' ? 'hr' : 'sales') : ($dept === 'hr' ? ' WHERE 1 = 0' : '');   // R97-160
+    $w = $dept !== null && nl_dept_has() ? ' WHERE i.dept = ' . db()->quote(nl_dept_of($dept)) : ($dept === 'hr' ? ' WHERE 1 = 0' : '');   // R97-160
     return nl_has() ? all("SELECT i.*, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id) n_rcpt, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.status = 'sent') n_sent,
         (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.opened_at IS NOT NULL) n_open, (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.clicked_at IS NOT NULL) n_click,
         (SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = i.id AND s.unsub_at IS NOT NULL) n_unsub FROM nl_issues i" . $w . " ORDER BY i.id DESC LIMIT 200") : [];
 }
 function nl_create(string $title, string $site = 'golden', string $dept = 'sales'): int {
     $title = mb_substr(trim($title), 0, 200); if ($title === '') throw new RuntimeException(t('nl.need_title')); $u = current_user(); $site = kym_has() ? kym_site($site) : 'golden';
-    $dept = $dept === 'hr' && nl_dept_has() ? 'hr' : 'sales'; if ($dept === 'hr') $site = 'golden';
+    $dept = nl_dept_has() ? nl_dept_of($dept) : 'sales'; if ($dept !== 'sales') $site = 'golden';
     $blocks = [['t' => 'h', 'text' => $title], ['t' => 'p', 'text' => ''], ['t' => 'btn', 'label' => t($dept === 'hr' ? 'nl.hr_btn' : 'nl.read_more'), 'url' => $dept === 'hr' ? 'https://www.goldenas.com.gr/careers.html' : KYM_HOME[$site]]];
     q('INSERT INTO nl_issues (title, subject, lang, blocks, audience, created_by, created_name) VALUES (?,?,?,?,?,?,?)', [$title, $title, 'en', json_encode($blocks, JSON_UNESCAPED_UNICODE), json_encode(['groups' => [], 'topics' => []]), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')]);
     $nid = (int) db()->lastInsertId(); if (kym_has()) q('UPDATE nl_issues SET site = ? WHERE id = ?', [$site, $nid]);   // R97-050: an issue belongs to one website
-    if ($dept === 'hr') q("UPDATE nl_issues SET dept = 'hr' WHERE id = ?", [$nid]);
+    if ($dept !== 'sales') q('UPDATE nl_issues SET dept = ? WHERE id = ?', [$dept, $nid]);
+    if ($dept === 'portal') q('UPDATE nl_issues SET blocks = ?, audience = ? WHERE id = ?', [json_encode([['t' => 'h', 'text' => $title], ['t' => 'p', 'text' => ''], ['t' => 'btn', 'label' => t('nl.pu_btn'), 'url' => rtrim(nl_base(), '/') . '/']], JSON_UNESCAPED_UNICODE), json_encode(['groups' => []]), $nid]);   // R97-456
     return $nid;
 }
 function nl_editable(array $I): void { if ($I['status'] !== 'draft') throw new RuntimeException(t('nl.locked')); if (($I['appr_state'] ?? '') === 'pending') throw new RuntimeException(t('nl.ap_locked')); }
@@ -167,11 +169,12 @@ function nl_save_from_post(int $id): void {
     usort($blocks, fn($a, $b) => $a['pos'] <=> $b['pos']); foreach ($blocks as &$x) unset($x['pos']); unset($x);
     $add = (string)($_POST['add'] ?? ''); if (in_array($add, NL_BLOCKS, true) && count($blocks) < NL_MAX_BLOCKS) $blocks[] = ['t' => $add, 'k' => nl_bkey()];
     $dp = nl_dept($I);   // R97-160: an HR issue has no lists and no website subscribers
-    $aud = ['lists' => $dp === 'hr' ? [] : array_values(array_filter(array_map('intval', (array)($_POST['lists'] ?? [])))), 'groups' => array_values(array_intersect(array_keys(nl_groups($dp)), (array)($_POST['groups'] ?? []))), 'topics' => $dp === 'hr' ? [] : array_values(array_intersect(NL_TOPICS, (array)($_POST['topics'] ?? []))),
+    if ($dp === 'portal') { $_POST['lists'] = []; $_POST['topics'] = []; $_POST['country'] = ''; $_POST['extra'] = ''; }   // R97-456: only the two kinds of portal account
+    $aud = ['lists' => $dp !== 'sales' ? [] : array_values(array_filter(array_map('intval', (array)($_POST['lists'] ?? [])))), 'groups' => array_values(array_intersect(array_keys(nl_groups($dp)), (array)($_POST['groups'] ?? []))), 'topics' => $dp === 'hr' ? [] : array_values(array_intersect(NL_TOPICS, (array)($_POST['topics'] ?? []))),
             'country' => $s('country', 80), 'extra' => $s('extra', 4000)];
     q('UPDATE nl_issues SET title = ?, subject = ?, preheader = ?, lang = ?, blocks = ?, audience = ? WHERE id = ?', [$title, $subject, $s('preheader', 200) ?: null, $lang, json_encode($blocks, JSON_UNESCAPED_UNICODE), json_encode($aud, JSON_UNESCAPED_UNICODE), $id]);
     if (nl_tr_has() && !empty($I['tr'][$lang])) { $tr = $I['tr']; unset($tr[$lang]); q('UPDATE nl_issues SET tr = ? WHERE id = ?', [$tr ? json_encode($tr, JSON_UNESCAPED_UNICODE) : null, $id]); }   // the language of the issue itself has no version
-    if (nl_web_has() && $dp !== 'hr') { $wp = !empty($_POST['web_publish']) && nl_site_of($I) === 'golden' ? 1 : 0; $raw = $s('web_slug', 80); $slug = $raw !== '' || $wp ? nl_slug_free($raw !== '' ? $raw : $title, $id) : ''; q('UPDATE nl_issues SET web_publish = ?, web_slug = ? WHERE id = ?', [$wp, $slug !== '' ? $slug : null, $id]); }   // R97-176
+    if (nl_web_has() && $dp === 'sales') { $wp = !empty($_POST['web_publish']) && nl_site_of($I) === 'golden' ? 1 : 0; $raw = $s('web_slug', 80); $slug = $raw !== '' || $wp ? nl_slug_free($raw !== '' ? $raw : $title, $id) : ''; q('UPDATE nl_issues SET web_publish = ?, web_slug = ? WHERE id = ?', [$wp, $slug !== '' ? $slug : null, $id]); }   // R97-176
 }
 /** An uploaded picture: JPEG / PNG / GIF up to 2 MB, checked by its content, stored outside the web root, served by token. */
 function nl_image_store(int $issueId, string $tmp, int $size): string {
@@ -181,11 +184,12 @@ function nl_image_store(int $issueId, string $tmp, int $size): string {
     q('INSERT INTO nl_images (issue_id, token, mime, file) VALUES (?,?,?,?)', [$issueId, $tok, $ext[1], $file]); return $tok;
 }
 function nl_delete(int $id): void { $I = nl_issue($id); if (!$I) return; if ($I['status'] !== 'draft') throw new RuntimeException(t('nl.locked')); foreach (all('SELECT file FROM nl_images WHERE issue_id = ?', [$id]) as $f) @unlink(nl_dir() . '/' . basename((string)$f['file'])); q('DELETE FROM nl_images WHERE issue_id = ?', [$id]); q('DELETE FROM nl_issues WHERE id = ?', [$id]); }
-function nl_copy(int $id): int { $I = nl_issue($id); if (!$I) throw new RuntimeException(t('err.notfound')); $u = current_user(); q('INSERT INTO nl_issues (title, subject, preheader, lang, blocks, audience, created_by, created_name) VALUES (?,?,?,?,?,?,?,?)', [mb_substr($I['title'] . ' (copy)', 0, 200), $I['subject'], $I['preheader'], $I['lang'], json_encode($I['blocks'], JSON_UNESCAPED_UNICODE), json_encode($I['audience'], JSON_UNESCAPED_UNICODE), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')]); $nid = (int) db()->lastInsertId(); if (kym_has()) q('UPDATE nl_issues SET site = ? WHERE id = ?', [nl_site_of($I), $nid]); if (nl_dept($I) === 'hr' && nl_dept_has()) q("UPDATE nl_issues SET dept = 'hr' WHERE id = ?", [$nid]); if (nl_tr_has() && !empty($I['tr'])) q('UPDATE nl_issues SET tr = ? WHERE id = ?', [json_encode($I['tr'], JSON_UNESCAPED_UNICODE), $nid]); return $nid; }   // R97-050: a copy stays with its website
+function nl_copy(int $id): int { $I = nl_issue($id); if (!$I) throw new RuntimeException(t('err.notfound')); $u = current_user(); q('INSERT INTO nl_issues (title, subject, preheader, lang, blocks, audience, created_by, created_name) VALUES (?,?,?,?,?,?,?,?)', [mb_substr($I['title'] . ' (copy)', 0, 200), $I['subject'], $I['preheader'], $I['lang'], json_encode($I['blocks'], JSON_UNESCAPED_UNICODE), json_encode($I['audience'], JSON_UNESCAPED_UNICODE), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? '')]); $nid = (int) db()->lastInsertId(); if (kym_has()) q('UPDATE nl_issues SET site = ? WHERE id = ?', [nl_site_of($I), $nid]); if (nl_dept($I) !== 'sales' && nl_dept_has()) q('UPDATE nl_issues SET dept = ? WHERE id = ?', [nl_dept($I), $nid]); if (nl_tr_has() && !empty($I['tr'])) q('UPDATE nl_issues SET tr = ? WHERE id = ?', [json_encode($I['tr'], JSON_UNESCAPED_UNICODE), $nid]); return $nid; }   // R97-050: a copy stays with its website
 
 /* ---------------------------------------------------------------- audience */
 /** The recipients an audience resolves to: email => [email, name, contact_id, company_id, company, grp]. Opt-outs removed, one row per address. */
 function nl_audience(array $aud, string $site = 'golden', string $dept = 'sales'): array {
+    if ($dept === 'portal') return nl_pu_audience($aud);   // R97-456
     if ($dept === 'hr') { $aud['lists'] = []; $aud['topics'] = []; }   // R97-160
     /* R97-050: the audience of an issue is of its website only — its own opt-out list, its own subscribers, and contacts that carry its brand.
        A KYMA issue never reaches a Golden-only contact and the reverse; an address typed under "extra" is the only exception, because it is typed on purpose. */
@@ -208,8 +212,48 @@ function nl_audience(array $aud, string $site = 'golden', string $dept = 'sales'
     foreach (preg_split('/[\s,;]+/', (string)($aud['extra'] ?? '')) ?: [] as $e) $put($e, '', null, null, '', 'extra');
     return $out;
 }
+/* ------------------------------------------------------------------ R97-456: newsletters only for the people with a portal account */
+const NL_PU_GROUPS = ['pu_staff', 'pu_customer'];
+/** Active portal accounts of the chosen kinds: company users (pu_staff) and customers (pu_customer). [id, email, name, grp, company] */
+function nl_pu_accounts(array $groups): array {
+    $groups = array_values(array_intersect(NL_PU_GROUPS, $groups)); if (!$groups) return []; $out = [];
+    $rows = all("SELECT cu.id, cu.email, cu.full_name, cu.role, c.name AS company FROM customer_users cu LEFT JOIN customers c ON c.id = cu.customer_id WHERE cu.is_active = 1 AND cu.email IS NOT NULL AND cu.email <> ''" . ((bool) scalar("SHOW COLUMNS FROM customer_users LIKE 'is_demo'") ? ' AND COALESCE(cu.is_demo, 0) = 0' : '') . ' ORDER BY cu.full_name');
+    foreach ($rows as $r) { $g = (string)$r['role'] === 'customer' ? 'pu_customer' : 'pu_staff'; if (in_array($g, $groups, true)) $out[] = ['id' => (int)$r['id'], 'email' => mb_strtolower(trim((string)$r['email'])), 'name' => (string)$r['full_name'], 'grp' => $g, 'company' => $g === 'pu_customer' ? (string)($r['company'] ?? '') : 'Golden A/S']; }
+    return $out;
+}
+/** Recipients of the e-mail of a portal issue: the accounts of the ticked kinds, without the addresses that opted out of newsletters. */
+function nl_pu_audience(array $aud): array {
+    $opt = []; $ob = []; foreach (all('SELECT LOWER(email) e FROM nl_optout WHERE 1=1' . nl_w('golden', $ob), $ob) as $r) $opt[$r['e']] = 1; $out = [];
+    foreach (nl_pu_accounts((array)($aud['groups'] ?? [])) as $a) { $e = $a['email']; if (!filter_var($e, FILTER_VALIDATE_EMAIL) || isset($opt[$e]) || isset($out[$e]) || count($out) >= NL_MAX_RCPT) continue; $out[$e] = ['email' => $e, 'name' => mb_substr($a['name'], 0, 160), 'contact_id' => null, 'company_id' => null, 'company' => mb_substr($a['company'], 0, 200), 'grp' => $a['grp']]; }
+    return $out;
+}
+/** Which kind of reader the signed-in person is. */
+function nl_pu_cat(): string { return is_staff() ? 'pu_staff' : 'pu_customer'; }
+/** May the signed-in person read this issue inside the portal? Sent (or being sent) portal issues addressed to the kind of the account; the writers see all. */
+function nl_pu_can_read(?array $I): bool { if (!$I || nl_dept($I) !== 'portal') return false; if (nl_can_dept('portal')) return true; return in_array($I['status'], ['sending', 'sent'], true) && in_array(nl_pu_cat(), (array)($I['audience']['groups'] ?? []), true); }
+/** The issues the signed-in person may read, newest first. */
+function nl_pu_issues(): array {
+    if (!nl_has() || !nl_dept_has()) return []; $o = [];
+    foreach (all("SELECT id FROM nl_issues WHERE dept = 'portal' AND status IN ('sending','sent') AND audience LIKE ? ORDER BY COALESCE(queued_at, created_at) DESC LIMIT 200", ['%"' . nl_pu_cat() . '"%']) as $r) { $I = nl_issue((int)$r['id']); if ($I && nl_pu_can_read($I)) $o[] = $I; }
+    return $o;
+}
+function nl_pu_any(): bool { static $c = null; if ($c === null) { try { $c = nl_has() && nl_dept_has() && (bool) scalar("SELECT 1 FROM nl_issues WHERE dept = 'portal' AND status IN ('sending','sent') AND audience LIKE ? LIMIT 1", ['%"' . nl_pu_cat() . '"%']); } catch (Throwable $e) { $c = false; } } return $c; }
+/** The issue as the reader gets it inside the portal: own language when that version is ready, links open in a new tab, no tracking. */
+function nl_pu_html(array $I): string {
+    $lg = function_exists('locale') ? (string) locale() : 'en'; if (nl_tr_has() && $lg !== (string)$I['lang'] && in_array($lg, nl_tr_ready($I), true)) $I = nl_in_lang($I, $lg);
+    $h = nl_preview_html($I); $h = (string) preg_replace('~<a href="#"[^>]*>[^<]*</a>\s*&middot;\s*~u', '', $h, 1);   // no unsubscribe link inside the portal: the e-mail copy carries it
+    return preg_match('/<head[^>]*>/i', $h) ? (string) preg_replace('/<head[^>]*>/i', '$0<base target="_blank">', $h, 1) : '<base target="_blank">' . $h;
+}
+/** The reader opened the issue in the portal: counted as an open of his copy. */
+function nl_pu_opened(array $I): void { try { $u = current_user(); q('UPDATE nl_sends SET opens = opens + 1, opened_at = COALESCE(opened_at, NOW()) WHERE issue_id = ? AND email = ?', [(int)$I['id'], mb_strtolower(trim((string)($u['email'] ?? '')))]); } catch (Throwable $e) {} }
+/** Bell (and phone) notice to every account of the ticked kinds when the issue is released - also to those who opted out of the e-mail. */
+function nl_pu_notify(array $I): void {
+    try { $ids = array_column(nl_pu_accounts((array)($I['audience']['groups'] ?? [])), 'id'); $u = current_user(); if (!$ids || !function_exists('nf_push')) return;
+        foreach (array_chunk($ids, 400) as $ch) nf_push($ch, 'news', 'nl:' . (int)$I['id'], t('nl.pu_nf', ['t' => (string)($I['subject'] ?: $I['title'])]), mb_substr((string)($I['preheader'] ?? ''), 0, 200) ?: null, url('news', ['id' => (int)$I['id']]), (int)($u['id'] ?? 0) ?: null, (string)($u['full_name'] ?? ''));
+    } catch (Throwable $e) { error_log('[nl] portal notice: ' . $e->getMessage()); }
+}
 function nl_audience_counts(array $rcpt): array { $c = []; foreach ($rcpt as $r) $c[$r['grp']] = ($c[$r['grp']] ?? 0) + 1; return $c; }
-function nl_group_label(string $g): string { if (str_starts_with($g, 'c:')) return function_exists('ct_categories') ? (ct_categories()[substr($g, 2)] ?? substr($g, 2)) : substr($g, 2); return $g === 'web' ? t('nl.g_web') : ($g === 'extra' ? t('nl.g_extra') : (nl_groups()[$g] ?? (nl_groups('hr')[$g] ?? $g))); }
+function nl_group_label(string $g): string { if (in_array($g, ['pu_staff', 'pu_customer'], true)) return t('nl.' . $g);   /* R97-456 */ if (str_starts_with($g, 'c:')) return function_exists('ct_categories') ? (ct_categories()[substr($g, 2)] ?? substr($g, 2)) : substr($g, 2); return $g === 'web' ? t('nl.g_web') : ($g === 'extra' ? t('nl.g_extra') : (nl_groups()[$g] ?? (nl_groups('hr')[$g] ?? $g))); }
 
 /* ---------------------------------------------------------------- publishing on the website (GAS-CP-R97-176) */
 function nl_web_has(): bool { static $h = null; if ($h === null) { try { $h = nl_has() && (bool) scalar("SHOW COLUMNS FROM nl_issues LIKE 'web_slug'"); } catch (Throwable $e) { $h = false; } } return $h; }
@@ -220,7 +264,7 @@ function nl_slug_free(string $raw, int $id): string { $s = nl_slug($raw); if ($s
 /** An issue that is being sent or was sent is put on, or taken off, the News page of the website (management / administrators). */
 function nl_web_toggle(int $id): bool {
     if (!nl_can_send() || !nl_web_has()) throw new RuntimeException(t('err.noaccess')); $I = nl_issue($id); if (!$I) throw new RuntimeException(t('err.notfound'));
-    if (nl_dept($I) === 'hr' || nl_site_of($I) !== 'golden' || !in_array($I['status'], ['sending', 'sent'], true)) throw new RuntimeException(t('nl.locked'));
+    if (nl_dept($I) !== 'sales' || nl_site_of($I) !== 'golden' || !in_array($I['status'], ['sending', 'sent'], true)) throw new RuntimeException(t('nl.locked'));
     if (!empty($I['web_publish'])) { q('UPDATE nl_issues SET web_publish = 0 WHERE id = ?', [$id]); return false; }
     q('UPDATE nl_issues SET web_publish = 1, web_slug = ?, web_at = COALESCE(web_at, NOW()) WHERE id = ?', [nl_slug_free((string)($I['web_slug'] ?? '') !== '' ? (string)$I['web_slug'] : (string)$I['title'], $id), $id]); return true;
 }
@@ -321,7 +365,7 @@ function nl_import_from_post(string $dept, string $site): array {
         $tok = []; foreach ($P['files'] as $k) $tok[$k] = nl_image_store($id, $have[$k][0], $have[$k][1]);
         $blocks = []; foreach ($P['blocks'] as $b) { if (isset($b['file'])) { $b['img'] = $tok[$b['file']] ?? ''; unset($b['file']); } $blocks[] = $b; }
         q('UPDATE nl_issues SET subject = ?, preheader = ?, lang = ?, blocks = ? WHERE id = ?', [$subject !== '' ? $subject : $title, mb_substr($H['preheader'], 0, 200) ?: null, $lang, json_encode($blocks, JSON_UNESCAPED_UNICODE), $id]);
-        if (nl_web_has() && $dept !== 'hr' && ($H['slug'] !== '' || in_array(strtolower($H['web']), ['yes', 'true', '1', 'on'], true))) q('UPDATE nl_issues SET web_publish = ?, web_slug = ? WHERE id = ?', [in_array(strtolower($H['web']), ['yes', 'true', '1', 'on'], true) ? 1 : 0, nl_slug_free($H['slug'] !== '' ? $H['slug'] : $title, $id), $id]);   // R97-176
+        if (nl_web_has() && $dept === 'sales' && ($H['slug'] !== '' || in_array(strtolower($H['web']), ['yes', 'true', '1', 'on'], true))) q('UPDATE nl_issues SET web_publish = ?, web_slug = ? WHERE id = ?', [in_array(strtolower($H['web']), ['yes', 'true', '1', 'on'], true) ? 1 : 0, nl_slug_free($H['slug'] !== '' ? $H['slug'] : $title, $id), $id]);   // R97-176
     } catch (Throwable $e) { try { nl_delete($id); } catch (Throwable $x) {} throw $e; }
     return [$id, count($P['blocks']), count($P['files'])];
 }
@@ -367,7 +411,7 @@ function nl_render(array $I, callable $link, bool $preview = false): string {
          . '<tr><td style="padding:26px 24px 10px;">' . ($preview ? '' : '<p style="margin:0 0 14px;font:15px/1.6 Aptos,Calibri,Arial,sans-serif;color:#243140;">%%NAME%%</p>') . $body . '</td></tr>'
          . '<tr><td style="background:#F6F7F9;border-top:1px solid #E3E7EC;padding:16px 24px;font:12px/1.5 Aptos,Calibri,Arial,sans-serif;color:#6A7179;text-align:center;">'
          . $BR['footer'] . ' &middot; <a href="' . e($BR['home']) . '" style="color:#6A7179;">' . e($BR['host']) . '</a><br>'
-         . e($T($BR['site'] === 'kyma' ? 'nl.f_why_kyma' : 'nl.f_why')) . ' <a href="%%UNSUB%%" style="color:#1F3A5F;">' . e($T('nl.f_unsub')) . '</a> &middot; <a href="' . e($BR['privacy']) . '" style="color:#6A7179;">' . e($T('nl.f_privacy')) . '</a></td></tr>'
+         . e($T(nl_dept($I) === 'portal' ? 'nl.f_why_portal' /* R97-456 */ : ($BR['site'] === 'kyma' ? 'nl.f_why_kyma' : 'nl.f_why'))) . ' <a href="%%UNSUB%%" style="color:#1F3A5F;">' . e($T('nl.f_unsub')) . '</a> &middot; <a href="' . e($BR['privacy']) . '" style="color:#6A7179;">' . e($T('nl.f_privacy')) . '</a></td></tr>'
          . '</table></td></tr></table>' . ($preview ? '' : '<img src="%%OPEN%%" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;">') . '</body></html>';
 }
 function nl_preview_html(array $I): string { return strtr(nl_render($I, fn($u) => $u, true), ['%%UNSUB%%' => '#']); }
@@ -428,6 +472,7 @@ function nl_queue(int $id): int {
         if (nl_web_has()) q('UPDATE nl_issues SET web_at = COALESCE(web_at, NOW()) WHERE id = ? AND web_publish = 1 AND web_slug IS NOT NULL', [$id]);   // R97-176: the article appears on the website when sending starts
         db()->commit();
     } catch (Throwable $e) { db()->rollBack(); throw $e; }
+    if (nl_dept($I) === 'portal') nl_pu_notify($I);   // R97-456: the people of the portal are also told by the bell
     return count($rc);
 }
 function nl_cancel(int $id): int { if (!nl_can_send()) throw new RuntimeException(t('err.noaccess')); $c = q("UPDATE nl_sends SET status = 'skipped' WHERE issue_id = ? AND status = 'queued'", [$id])->rowCount(); q("UPDATE nl_issues SET status = IF((SELECT COUNT(*) FROM nl_sends s WHERE s.issue_id = nl_issues.id AND s.status = 'sent') > 0, 'sent', 'cancelled'), sent_at = NOW() WHERE id = ? AND status = 'sending'", [$id]); return $c; }
@@ -718,13 +763,13 @@ function nl_handle_action(string $action): bool {
         case 'nl_appr_approve': nl_appr_decide($id, true, (string)($_POST['appr_reply'] ?? '')); flash('good', t('nl.ap_approved')); $back('#approval');
         case 'nl_appr_approve_send': nl_appr_decide($id, true, (string)($_POST['appr_reply'] ?? '')); $n = nl_queue($id); flash('good', t('nl.queued', ['n' => $n])); $back('#stats');
         case 'nl_appr_return': nl_appr_decide($id, false, (string)($_POST['appr_reply'] ?? '')); flash('good', t('nl.ap_returned')); $back('#approval');
-        case 'nl_create': $nd = ($_POST['dept'] ?? '') === 'hr' ? 'hr' : 'sales'; if (!nl_can_dept($nd)) throw new RuntimeException(t('err.noaccess')); $id = nl_create((string)($_POST['title'] ?? ''), (string)($_POST['site'] ?? 'golden'), $nd); flash('good', t('nl.created')); redirect('newsletter', ['id' => $id]);
-        case 'nl_import': $nd = ($_POST['dept'] ?? '') === 'hr' ? 'hr' : 'sales'; if (!nl_can_dept($nd)) throw new RuntimeException(t('err.noaccess')); [$id, $nb, $np] = nl_import_from_post($nd, (string)($_POST['site'] ?? 'golden')); flash('good', t('nl.imp_done', ['b' => $nb, 'p' => $np])); redirect('newsletter', ['id' => $id]);   // R97-175
+        case 'nl_create': $nd = nl_dept_of($_POST['dept'] ?? ''); if (!nl_can_dept($nd)) throw new RuntimeException(t('err.noaccess')); $id = nl_create((string)($_POST['title'] ?? ''), (string)($_POST['site'] ?? 'golden'), $nd); flash('good', t('nl.created')); redirect('newsletter', ['id' => $id]);
+        case 'nl_import': $nd = nl_dept_of($_POST['dept'] ?? ''); if (!nl_can_dept($nd)) throw new RuntimeException(t('err.noaccess')); [$id, $nb, $np] = nl_import_from_post($nd, (string)($_POST['site'] ?? 'golden')); flash('good', t('nl.imp_done', ['b' => $nb, 'p' => $np])); redirect('newsletter', ['id' => $id]);   // R97-175
         case 'nl_web': $on = nl_web_toggle($id); flash('good', t($on ? 'nl.web_done_on' : 'nl.web_done_off')); $back();   // R97-176
         case 'nl_save': nl_save_from_post($id); if (nl_appr_recheck($id)) flash('info', t('nl.ap_reset')); flash('good', t('nl.saved')); $back(!empty($_POST['add']) ? '#blocks' : '');
         case 'nl_hr_partner': nl_hr_partner_add_from_post(); flash('good', t('nl.hr_p_added')); redirect('hr_newsletters', ['_r' => uniqid()], '#partners');
         case 'nl_copy': $id = nl_copy($id); flash('good', t('nl.copied')); redirect('newsletter', ['id' => $id]);
-        case 'nl_delete': nl_delete($id); flash('good', t('nl.deleted')); redirect(nl_dept($I0) === 'hr' ? 'hr_newsletters' : 'newsletters', ['_r' => uniqid()]);
+        case 'nl_delete': nl_delete($id); flash('good', t('nl.deleted')); redirect(['hr' => 'hr_newsletters', 'portal' => 'portal_newsletters'][nl_dept($I0)] ?? 'newsletters', ['_r' => uniqid()]);
         case 'nl_ai': $sv(); $n = nl_ai_draft($id, (string)($_POST['brief'] ?? ''), !empty($_POST['news']), !empty($_POST['replace'])); flash('good', t('nl.ai_done', ['n' => $n])); $back('#blocks');
         case 'nl_test': $sv(); $to = nl_send_test($id); flash('good', t('nl.test_sent', ['e' => $to])); $back();
         /* R97-203: language versions */
