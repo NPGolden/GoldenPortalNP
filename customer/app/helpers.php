@@ -46,9 +46,16 @@ function gate_token_ok(string $t): bool {
 
 function cp_is_gate(): bool { return in_array((string)($_GET['p'] ?? 'login'), ['login', 'twofa'], true); }
 
-/** Season decoration (GAS-CP-R97-408): 'xmas' from 15 December to 6 January in the company's time zone, otherwise ''.
- *  Style only: an attribute on <body> read by assets/portal.css — no script, no request, no data. */
-function season_now(?int $ts = null): string { $md = (int) date('nd', $ts ?? time()); return ($md >= 1215 || $md <= 106) ? 'xmas' : ''; }
+/** Season decoration (GAS-CP-R97-408, standing calendar GAS-CP-R97-460): the mark of the season running today in the
+ *  company's time zone, otherwise ''. It comes and goes by the date every year; nobody switches it.
+ *    xmas   — 1 December to 10 January (both days included), over the turn of the year.
+ *  A further season (Easter) is added here as one more line with its own mark and dates; assets/portal.css draws each
+ *  mark by its own rules (body[data-season="<mark>"]). Style only: no script, no request, no data. */
+function season_now(?int $ts = null): string {
+    $md = (int) date('nd', $ts ?? time());                 // month and day as a number: 1 December = 1201, 10 January = 110
+    if ($md >= 1201 || $md <= 110) return 'xmas';
+    return '';
+}
 function season_attr(): string { $s = season_now(); return $s !== '' ? ' data-season="' . $s . '"' : ''; }
 
 /** Per-request nonce for inline <script> tags (Content-Security-Policy, R53-001). */

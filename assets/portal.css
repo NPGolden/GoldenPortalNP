@@ -2218,13 +2218,14 @@ html[data-theme="dark"] [style*="color:#8a6d00"], html[data-theme="dark"] [style
 html[data-theme="dark"] [style*="color:#666"], html[data-theme="dark"] [style*="color:#555"], html[data-theme="dark"] [style*="color: #666"], html[data-theme="dark"] [style*="color: #555"], html[data-theme="dark"] [style*="color:#1f3a5f"], html[data-theme="dark"] [style*="color:#1F3A5F"], html[data-theme="dark"] [style*="color:#0b1e2d"], html[data-theme="dark"] [style*="color:#0B1E2D"] { color: var(--ink-2) !important; }
 
 /* ------------------------------------------- season decoration (GAS-CP-R97-408)
-   Shown only while <body> carries data-season (15 December – 6 January, set by season_attr()).
+   Shown only while <body> carries data-season="xmas" (1 December – 10 January every year, set by season_attr()).
+   Another season gets its own mark and its own rules below; these rules do not apply to it.
    Sign-in page: gold and white snowfall behind the card. Inside: a string of lights under the top bar.
    Style only; nothing here can be clicked, and movement stops under "reduce motion". */
-body[data-season] .gate { position: relative; overflow: hidden; }
-body[data-season] .gate > div { position: relative; z-index: 1; }
-body[data-season] .gate::before, body[data-season] .gate::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; }
-body[data-season] .gate::before {
+body[data-season="xmas"] .gate { position: relative; overflow: hidden; }
+body[data-season="xmas"] .gate > div { position: relative; z-index: 1; }
+body[data-season="xmas"] .gate::before, body[data-season="xmas"] .gate::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; }
+body[data-season="xmas"] .gate::before {
   background-image:
     radial-gradient(circle at 40px 60px, #E3C583 0, #E3C583 3px, transparent 3.7px),
     radial-gradient(circle at 440px 60px, #E3C583 0, #E3C583 3px, transparent 3.7px),
@@ -2238,7 +2239,7 @@ body[data-season] .gate::before {
     radial-gradient(circle at 240px 450px, #E3C583 0, #E3C583 2.5px, transparent 3.2px);
   background-size: 480px 600px; background-position: center 0; animation: season-fall-a 45s linear infinite;
 }
-body[data-season] .gate::after {
+body[data-season="xmas"] .gate::after {
   background-image:
     radial-gradient(circle at 60px 40px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
     radial-gradient(circle at 300px 40px, rgba(255,255,255,.72) 0, rgba(255,255,255,.72) 2px, transparent 2.7px),
@@ -2254,12 +2255,12 @@ body[data-season] .gate::after {
 @keyframes season-fall-a { from { background-position: center 0; } to { background-position: center 600px; } }
 @keyframes season-fall-b { from { background-position: center 0; } to { background-position: center 480px; } }
 .gate-season { text-align: center; color: #E8C777; font-size: 15px; letter-spacing: .02em; margin: 16px 0 0; }
-body[data-season] .topbar::after {
+body[data-season="xmas"] .topbar::after {
   content: ''; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; height: 18px; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='18' viewBox='0 0 64 18'%3E%3Cpath d='M0 2Q32 11 64 2' fill='none' stroke='%238A99A6' stroke-width='1.2'/%3E%3Cg fill='%238A99A6'%3E%3Crect x='14.8' y='4.6' width='2.4' height='2.4'/%3E%3Crect x='30.8' y='5.7' width='2.4' height='2.4'/%3E%3Crect x='46.8' y='4.6' width='2.4' height='2.4'/%3E%3C/g%3E%3Cellipse cx='16' cy='10.6' rx='2.8' ry='4' fill='%23C89B3C'/%3E%3Cellipse cx='32' cy='11.7' rx='2.8' ry='4' fill='%233E9C74'/%3E%3Cellipse cx='48' cy='10.6' rx='2.8' ry='4' fill='%23C89B3C'/%3E%3C/svg%3E") repeat-x center top / 64px 18px;
 }
-@media (prefers-reduced-motion: reduce) { body[data-season] .gate::before, body[data-season] .gate::after { animation: none; } }
-@media print { body[data-season] .topbar::after, body[data-season] .gate::before, body[data-season] .gate::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { body[data-season="xmas"] .gate::before, body[data-season="xmas"] .gate::after { animation: none; } }
+@media print { body[data-season="xmas"] .topbar::after, body[data-season="xmas"] .gate::before, body[data-season="xmas"] .gate::after { display: none; } }
 /* R97-416: favourites of the menu — the star on a menu line, the group under the first lines */
 .rail-link .fav-s { margin-left: auto; flex: 0 0 20px; width: 20px; height: 20px; line-height: 20px; text-align: center; font-size: 14px; color: #8FA0AE; opacity: 0; cursor: pointer; border-radius: 4px; }
 .rail-link .fav-s::before { content: "\2606"; }

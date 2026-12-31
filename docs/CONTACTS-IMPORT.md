@@ -7322,3 +7322,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented contacts, test transport).** Nothing ticked: message. No request token: refused, nothing recorded. Engineer account: refused. Mixed selection of 11 entries (valid, no e-mail, no greetings, outside the period, unknown number, doubles, malformed): 4 drafts, 4 named with the reason, malformed and doubles ignored. Greek name with last tone formal, «as proposed»: Greek formal text with the vocative. Same contact again: «already prepared». Greek + Formal for all: both in Greek formal, kept form of address used. Draft refused by the transport: nothing recorded, logged as failed. Hour limit reached: stopped with the message. Single wish from the message page: unchanged. List and message pages: no warnings.
 
 **Not tested.** A real draft in Microsoft 365 from the selection before the release; an assistant account preparing on behalf (the bench has none).
+
+## §738 Season decoration made standing: 1 December – 10 January every year; rules kept per season (GAS-CP-R97-460, v1.350.1)
+
+**Asked.** «Make this standard and it will be energized on December of the previous year and stops on January 10th of next year. Then we will do the same for Easter; both of them will come and go based on dates.»
+
+**Read as.** From 1 December to 10 January, the last day included, every year. Easter is the next step and is not built in this release.
+
+**Database.** None.
+
+**Code.** `app/helpers.php` — `season_now()` is the standing calendar: one line per season, mark `xmas` from 1 December to 10 January (before: 15 December – 6 January, §686). `assets/portal.css` — the eight rules of the decoration are bound to `body[data-season="xmas"]` (before: to any mark), so a second season draws only its own rules. Views and texts unchanged.
+
+**Adding a season.** One line in `season_now()` with its mark and dates (for Easter the dates follow the Easter Sunday of the year), one block of rules in the stylesheet under `body[data-season="<mark>"]`, and if wanted a greeting text.
+
+**Cybersecurity.** Style only, as §686: fixed word set on the server by the date, no script, no request, no cookie, no data; content security policy unchanged. A mark without rules draws nothing. Proposals unchanged: (1) a switch in Settings to stop a decoration without a release; (2) the repository is listed as public — confirm that this is intended.
+
+**Tests (bench).** Date rule on 30/11, 01/12, 31/12, 01/01, 10/01, 11/01 and four dates in the year; sign-in page and frame drawn again with the real stylesheet (snow and lights present under the mark `xmas`, absent under another mark); PHP lint; equal key counts.
+
+**Not tested.** The live pages inside the portal with an account; real phones.

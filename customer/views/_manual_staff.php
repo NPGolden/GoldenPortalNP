@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Season decoration (v1.350.1): from now on it is shown every year from 1 December to 10 January. Nothing changes in your work.',
       'Wishes to contacts (v1.350.0), for those who prepare wishes: tick several contacts on the list and press Place drafts in Outlook for the ticked - one personal draft each lands in Outlook, where you read and send them. On the message page, choosing Friendly or Formal now changes the text at once.',
       'Version 1.346.2: nothing changes for you. The page of a purchase order with many lines opens faster.',
       'Version 1.346.1: the notice of the celebrations of the day (birthdays, name days, anniversaries, welcomes) and the Monday digest of the Community now arrive from 07:00 and are written in the language of your account. Nothing else changes for you; the first dashboard of the morning opens faster.',
@@ -56,7 +57,7 @@ return [
       'Transport request (v1.335.2): if the Management has named you, the menu shows Transport request. Write what must be carried, from where, to where and when; those who programme the drivers are told, and under My requests you see the driver and the day once it is programmed. You can take a request back while it is still waiting.',
       'Private contacts (v1.335.1): the numbers of people shown on organisations and in Contacts count only the contacts you may see.',
       'Private contacts (v1.335.0): the management may mark a contact as private. Such a contact is not shown to other users anywhere in the portal; if a link to a contact answers Not found, it may be one of them.',
-      'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Nothing changes in your work.',
+      'Season decoration (v1.334.1): from 1 December to 10 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Nothing changes in your work.',
       'CRM (v1.334.0): a weekly list for Sales and a procedure for requests about personal data of contacts. Nothing changes for you if you do not see the commercial pages.',
       'CRM (v1.333.0): events, suggestions and agreed terms for Sales and the project managers. Nothing changes for you if you do not see the commercial pages.',
       'CRM (v1.332.0): customers can be asked for their opinion after a service visit or a project. Nothing changes for you if you do not see the commercial pages.',

@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Season decoration (v1.350.1): shown every year from 1 December to 10 January, to you and to your customers.',
       'Wishes to contacts (v1.350.0). Colleagues of Sales and Management can tick several contacts and have one personal draft each placed in their Outlook with one press. Nothing changes in the project work.',
       'Security (v1.349.2): technical check pages of the installation that could be opened without sign-in are closed. They listed account e-mail addresses and roles, not passwords or project data. Be alert to e-mails that pretend to come from the portal.',
       'Newsletters (v1.349.1). Newsletters for portal users are created under Commercial, Web Sales, Newsletters by choosing Readers: Portal users; they are listed and measured with the other issues. The menu line Portal newsletters no longer exists.',
@@ -56,7 +57,7 @@ return [
       'Transport request (v1.335.2): general purpose requests from the people named by the Management arrive in To be programmed of Transport and drivers with the name of the person who asked. Programme them like any other transport.',
       'Private contacts (v1.335.1): the number of people of an organisation or a yard counts only the contacts you may see; a private contact is opened by the management with the authenticator code.',
       'Private contacts (v1.335.0): a contact marked private by the management is not listed among the people of a vessel, an organisation or a sub-project and is not offered as a recipient. In the CRM an opportunity linked to one does not name the person.',
-      'Season decoration (v1.334.1): from 15 December to 6 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Your customers see the same.',
+      'Season decoration (v1.334.1): from 1 December to 10 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of lights under the top bar. Your customers see the same.',
       'CRM (v1.334.0): on Monday you receive by e-mail what waits for you in the CRM. On an offer sent more than 7 days ago and not answered, press Prepare a reminder: the message is ready in the e-mail card and you send it.',
       'CRM (v1.333.0): record your shipyard visits as events and the people you met there; read the agreed terms of a customer on the page of the account before you price; look at CRM › Suggestions for units out of warranty soon and old units on your vessels.',
       'CRM › Satisfaction (v1.332.0): after an accepted service report or at the end of a project, press ⭐ Ask for feedback; the message with the personal link is prepared in the e-mail card and you send it. You are told when the customer answers; a low answer waits for your follow-up. A complaint of a customer is written from CRM › Complaints into the quality register.',
