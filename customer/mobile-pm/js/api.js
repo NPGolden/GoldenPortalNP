@@ -3,7 +3,7 @@
  * Mock mode: localStorage gpm.mock = "1", or ?mock=1 on the URL. */
 (function () { try { window.__gasAct = Date.now(); ["pointerdown", "keydown", "touchstart"].forEach(function (e) { window.addEventListener(e, function () { window.__gasAct = Date.now(); }, { passive: true, capture: true }); }); } catch (e) {} })();   // R97-237: when the screen was last touched — sent as X-Idle so an app left open does not keep its user «online»
 window.API = (() => {
-  const VERSION = "1.0.37";
+  const VERSION = "1.0.38";
   const BASE = (document.querySelector('meta[name="gas-api"]') || {}).content || "../api/v1";
   let MOCK = false;
   const demoOn = () => { try { return localStorage.getItem("gpm.demo") === "1"; } catch (e) { return false; } };   // R97-169
@@ -86,6 +86,7 @@ window.API = (() => {
     pushToken: (token, service) => call("POST", "/devices/push-token", { token, service }),
     assist: (body) => call("POST", "/assist", body),
     items: (q) => call("GET", `/items?q=${encodeURIComponent(q)}${q.length < 2 ? "&recent=1" : ""}`),
+    scan: (code) => call("GET", `/scan?code=${encodeURIComponent(code)}`), scanPropose: (code, hint) => call("POST", "/scan/propose", { code, hint: hint || "" }),   // R97-462: inventory item of a scanned code; search by the assistant when it is not in the inventory
     requisitions: (status) => call("GET", `/requisitions?status=${encodeURIComponent(status || "open")}`), requisition: (id) => call("GET", `/requisitions/${id}`), requisitionOptions: () => call("GET", "/requisitions/options"), requisitionCreate: (body) => call("POST", "/requisitions", body), requisitionCancel: (id, note) => call("POST", `/requisitions/${id}/cancel`, { note }), requisitionDecide: (id, decision, note) => call("POST", `/requisitions/${id}/decide`, { decision, note }),   // R82-003 part ordering
 
     hr: (year) => call("GET", `/hr?year=${year || new Date().getFullYear()}`),

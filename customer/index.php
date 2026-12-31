@@ -131,6 +131,7 @@ require __DIR__ . '/app/bg.php';
 require __DIR__ . '/app/wp.php';
 require __DIR__ . '/app/rl.php';
 require __DIR__ . '/app/ob.php';
+require __DIR__ . '/app/scn.php';   // R97-462: scanned codes — inventory item of a barcode / QR / DataMatrix, assistant search for an unknown code
 require __DIR__ . '/app/et.php';
 require __DIR__ . '/app/em.php';
 require __DIR__ . '/app/jo.php';
@@ -205,6 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'bg') { if (!current_user
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ai') { require_login(); ai_endpoint(); }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'vid_ai') { require_login(); if (function_exists('vid_ai_endpoint')) vid_ai_endpoint(); http_response_code(404); exit; }   // R97-451: the assistant searches the identification of a vessel (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ob_part') { require_login(); if (function_exists('ob_part_endpoint')) ob_part_endpoint(); http_response_code(404); exit; }   // R97-445: assistant on the free line of an offer (JSON; token checked by header inside)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'scan') { require_login(); if (function_exists('scn_endpoint')) scn_endpoint(); http_response_code(404); exit; }   // R97-462: scanned code looked up in the inventory / searched by the assistant (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'pk') { pk_endpoint(); }   // R71-001: passkey JSON endpoint (its own CSRF / challenge checks)   // R50-001: assistant endpoint (JSON; CSRF checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     up_overflow_check();   // R76-003: oversized upload → clear message, not "session expired"

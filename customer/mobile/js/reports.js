@@ -289,7 +289,9 @@ window.REPORTS = (() => {
                 const it = pick ? its.find((x) => x.code === q || x.barcode === q) || its[0] : its[0]; if (pick || its.length === 1) { pc.value = it.code; if (!pn.value.trim() || pick) pn.value = it.desc; hint.textContent = `${it.code} · ${it.desc} · ${t("rep.partfree")} ${it.free} ${it.unit}`; }
                 else hint.innerHTML = its.slice(0, 6).map((x) => `<a href="#" data-code="${esc(x.code)}" data-desc="${esc(x.desc)}">${esc(x.code)}</a> ${esc(x.desc)}`).join("<br>"); hint.querySelectorAll("a").forEach((a) => a.onclick = (e) => { e.preventDefault(); pc.value = a.dataset.code; pn.value = a.dataset.desc; hint.textContent = `${a.dataset.code} · ${a.dataset.desc}`; }); } catch (e) { hint.textContent = ""; } };
             if (pc && !pc.readOnly) pc.oninput = () => { clearTimeout(tm); tm = setTimeout(() => lookup(pc.value.trim(), false), 350); };
-            const scanBtn = row.querySelector(".scan"); if (scanBtn) scanBtn.onclick = async () => { const code = await scanBarcode(); if (code) { pc.value = code; lookup(code, true); } }; });
+            const scanBtn = row.querySelector(".scan"); if (scanBtn) scanBtn.onclick = async () => { const code = await scanBarcode(); if (!code) return; if (!window.SCAN || !navigator.onLine) { pc.value = code; lookup(code, true); return; }
+                /* R97-462: inventory item by our code, maker part number, barcode, serial number or lot; an unknown code stays as text and the assistant proposes maker and description from the internet */
+                await SCAN.resolve(code, { box: hint, onItem: (it) => { pc.value = it.code; pn.value = it.desc; }, onFree: (p) => { pc.value = ""; const txt = [p.maker, p.part_no, p.description].filter(Boolean).join(" ").trim(); if (txt && (p.description || !pn.value.trim())) pn.value = txt.slice(0, 200); } }); }; });
           tk.querySelector(".addissue").onclick = () => { tk.querySelector(".issues").insertAdjacentHTML("beforeend", issueRow("")); wire(); };
           tk.querySelector(".addline").onclick = () => { const last = [...tk.querySelectorAll(".tl")].slice(-1)[0]; const eid = last ? +last.querySelector(".le").value : ctx.me.uid; tk.querySelector(".lines").insertAdjacentHTML("beforeend", lineRow(newLine(eid, last ? last.querySelector(".ln").value : "08:00", last ? hm(Math.min(mins(last.querySelector(".ln").value) + 120, 1439)) : "17:00", "WT"), engs)); wire(); renderSummary(); };
           tk.querySelector(".addtravel").onclick = () => { tk.querySelector(".lines").insertAdjacentHTML("beforeend", lineRow(newLine(ctx.me.uid, "07:00", "08:00", "TT"), engs)); wire(); renderSummary(); };
@@ -342,20 +344,8 @@ window.REPORTS = (() => {
     <label>${t("rep.issues")}</label><div class="issues">${(tk.issues || []).map(issueRow).join("")}</div><button class="btn line sm addissue">${t("rep.addissue")}</button>
     <label>${t("rep.timelines")} <span class="muted">(≤ ${L.lines} · WT ${t("rep.wt")} · TT ${t("rep.tt")} · NC ${t("rep.nc")})</span></label><div class="lines">${(tk.times || []).map((l) => lineRow(l, engs)).join("")}</div>
     <div class="row2"><button class="btn line sm addline">${t("rep.addline")}</button><button class="btn line sm addtravel">${t("rep.addtravel")}</button></div></div>`;
-  /* R82-001: barcode scanning with the camera (BarcodeDetector where the browser has it; otherwise a photo is not decoded and the code is typed) */
-  async function scanBarcode() {
-    if (!("BarcodeDetector" in window) || !navigator.mediaDevices) { const v = prompt(t("rep.scan_manual")); return v ? v.trim() : null; }
-    return new Promise(async (resolve) => {
-      const wrap = document.createElement("div"); wrap.style.cssText = "position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column"; wrap.innerHTML = `<video autoplay playsinline muted style="flex:1;width:100%;object-fit:cover"></video><div style="padding:10px;display:flex;gap:8px;justify-content:center;background:#0B1E2D"><button type="button" class="btn line" id="scan-x" style="width:auto">${t("common.cancel")}</button></div><div style="position:absolute;top:40%;left:10%;right:10%;height:20%;border:2px solid #C89B3C;border-radius:12px;pointer-events:none"></div>`;
-      document.body.appendChild(wrap); const video = wrap.querySelector("video"); let stream = null, stop = false;
-      const done = (v) => { stop = true; if (stream) stream.getTracks().forEach((tr) => tr.stop()); wrap.remove(); resolve(v); };
-      wrap.querySelector("#scan-x").onclick = () => done(null);
-      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); video.srcObject = stream; } catch (e) { done(null); return; }
-      const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "code_39", "qr_code", "data_matrix", "upc_a", "upc_e", "itf"] });
-      const tick = async () => { if (stop) return; try { if (video.readyState >= 2) { const codes = await det.detect(video); if (codes.length) { if (navigator.vibrate) navigator.vibrate(60); done(codes[0].rawValue); return; } } } catch (e) {} setTimeout(tick, 250); }; tick();
-    });
-  }
-  window.scanBarcode = scanBarcode;   // R82-003: shared with the Parts (requisitions) screen
+  /* R82-001 / R97-462: barcode scanning with the camera — the scanner is js/scan.js, shared by every app (own decoder for the phones whose browser reads no codes) */
+  const scanBarcode = (o) => window.scanBarcode(o);
   const partRow = (p) => `<div class="part" data-row style="margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:10px"><div class="row2"><input class="pn" placeholder="${t("rep.partname")}" value="${esc(p.name)}"><select class="pt" style="max-width:130px">${PART_TYPES.map(([v, k]) => `<option value="${v}" ${p.type === v ? "selected" : ""}>${v} — ${t(k)}</option>`).join("")}</select>${rm}</div>
     <div class="row2" style="margin-top:4px"><input class="pc" placeholder="${t("rep.partcode")}" value="${esc(p.code || "")}" style="font-family:var(--mono)" ${p.move_id ? "readonly" : ""} autocomplete="off"><input class="pq" type="number" step="0.001" min="0.001" value="${p.qty || 1}" style="max-width:80px" ${p.move_id ? "readonly" : ""}><button type="button" class="btn line sm scan" style="width:auto;margin:0;padding:4px 10px" ${p.move_id ? "disabled" : ""}>📷</button>${p.move_id ? `<span class="chip">📦 ${t("rep.partissued")}</span>` : ""}</div><div class="pk-hint muted s"></div><input type="hidden" class="pm" value="${p.move_id || ""}"></div>`;
   const issueRow = (txt) => `<div class="row2 issue" data-row style="margin-top:6px"><input class="od" placeholder="${t("rep.issuedesc")}" value="${esc(txt)}">${rm}</div>`;

@@ -18429,4 +18429,7 @@ Golden A/S',
 'crm.rm_how_file' => 'Bozza creata come file di messaggio.',
 'season.greet' => 'Buone feste da Golden A/S',
 'season.greet.easter' => 'Buona Pasqua da Golden A/S',
+'scn.ai_page' => 'Codici articolo scansionati — ricerca su internet quando il codice non è in magazzino (app e portale)',
+'scn.ai_need' => 'Il codice è troppo corto per una ricerca — digita il codice articolo stampato sull\'etichetta.',
+'scn.err' => 'Non è stato possibile cercare il codice. Riprova o digitalo.',
 ];

@@ -18429,4 +18429,7 @@ Golden A/S',
 'crm.rm_how_file' => 'Draft made as a message file.',
 'season.greet' => 'Season\'s greetings from Golden A/S',
 'season.greet.easter' => 'Happy Easter from Golden A/S',
+'scn.ai_page' => 'Scanned part codes — search on the internet when the code is not in the inventory (apps and portal)',
+'scn.ai_need' => 'The code is too short for a search — type the part number printed on the label.',
+'scn.err' => 'The code could not be looked up. Try again, or type it.',
 ];

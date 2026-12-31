@@ -14675,5 +14675,8 @@
 "✓ done · … in progress · number = not yet · ! needs attention (delivery late, payment overdue, cancelled). Hover a circle for the detail; percentages only.": "✓ შესრულებულია · … მიმდინარეობს · რიცხვი = ჯერ არა · ! საჭიროებს ყურადღებას (მიწოდება დაგვიანებულია, გადახდა ვადაგადაცილებულია, გაუქმებულია). დეტალისთვის მიიტანეთ კურსორი წრეზე; მხოლოდ პროცენტები.",
 "✓ done · … in progress · number = to do · dashed = does not apply": "✓ შესრულებულია · … მიმდინარეობს · რიცხვი = გასაკეთებელი · წყვეტილი = არ ეხება",
 "✕ = no portal account with that name; the ticket keeps the agent's name but is not assigned.": "✕ = ამ სახელით პორტალის ანგარიში არ არის; მიმართვა ინარჩუნებს აგენტის სახელს, მაგრამ არ არის მინიჭებული.",
-"✨ beside a field translates that one text from the original into this language. Nothing is saved until you press Save.": "✨ ველის გვერდით ამ ერთ ტექსტს ორიგინალიდან ამ ენაზე თარგმნის. არაფერი ინახება, სანამ „შენახვას“ არ დააჭერთ."
+"✨ beside a field translates that one text from the original into this language. Nothing is saved until you press Save.": "✨ ველის გვერდით ამ ერთ ტექსტს ორიგინალიდან ამ ენაზე თარგმნის. არაფერი ინახება, სანამ „შენახვას“ არ დააჭერთ.",
+"Scanned part codes — search on the internet when the code is not in the inventory (apps and portal)": "დასკანერებული ნაწილების კოდები — ძებნა ინტერნეტში, როცა კოდი საწყობში არ არის (აპები და პორტალი)",
+"The code is too short for a search — type the part number printed on the label.": "კოდი ძალიან მოკლეა საძებნელად — აკრიფეთ ეტიკეტზე დაბეჭდილი ნაწილის ნომერი.",
+"The code could not be looked up. Try again, or type it.": "კოდის მოძებნა ვერ მოხერხდა. სცადეთ ხელახლა ან აკრიფეთ."
 }

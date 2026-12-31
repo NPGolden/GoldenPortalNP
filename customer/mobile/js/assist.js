@@ -21,7 +21,7 @@ window.ASSIST = (() => {
       <div class="ai-actions">${kinds.map(([k, l]) => `<button class="btn line sm" data-act="${k}">${t(l)}</button>`).join("")}</div>
       <input type="file" id="ai-img" accept="image/*" capture="environment" class="hidden">
       <div id="ai-out" class="ai-out hidden"></div>
-      <div class="row2" style="margin-top:8px"><input id="ai-q" placeholder="${t("ai.ask")}"><button class="btn navy sm" id="ai-send" style="margin:0">${t("ai.send")}</button></div>
+      <div class="row2" style="margin-top:8px"><input id="ai-q" data-scan="append" placeholder="${t("ai.ask")}"><button class="btn navy sm" id="ai-send" style="margin:0">${t("ai.send")}</button></div>
       <p class="muted" style="font-size:11px">${t("ai.disclaimer")}</p>`, null, (sh) => {
       const out = sh.querySelector("#ai-out"); let last = "";
       const show = (text, canInsert) => { last = text; out.classList.remove("hidden"); out.innerHTML = `<div class="ai-text">${esc(text).replace(/\n/g, "<br>")}</div><div class="row2" style="margin-top:8px">${canInsert && opts.setText ? `<button class="btn gold sm" id="ai-use">${t("ai.use")}</button>` : ""}<button class="btn line sm" id="ai-copy">${t("ai.copy")}</button></div>`;
