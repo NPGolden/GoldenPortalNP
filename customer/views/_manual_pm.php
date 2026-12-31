@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Wishes to contacts (v1.350.0). Colleagues of Sales and Management can tick several contacts and have one personal draft each placed in their Outlook with one press. Nothing changes in the project work.',
       'Security (v1.349.2): technical check pages of the installation that could be opened without sign-in are closed. They listed account e-mail addresses and roles, not passwords or project data. Be alert to e-mails that pretend to come from the portal.',
       'Newsletters (v1.349.1). Newsletters for portal users are created under Commercial, Web Sales, Newsletters by choosing Readers: Portal users; they are listed and measured with the other issues. The menu line Portal newsletters no longer exists.',
       'Portal newsletters (v1.349.0). Management can write newsletters only for the people with a portal account - company users and customers separately - under Library, Portal newsletters. Readers get an e-mail and a bell notice and read the issue on the page News; a customer never sees an issue written for company users.',

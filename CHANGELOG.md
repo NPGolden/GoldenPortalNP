@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.349.2** (build 2026-12-30). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.350.0** (build 2026-12-31). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.350.0 | GAS-CP-R97-459 | 2026-12-31 | Wishes to contacts: tick several contacts on the list and place one personal draft each in Outlook with one press; choosing the language or the tone fills the message at once | — |
 | 1.349.2 | GAS-CP-R97-458 | 2026-12-30 | Security: the installation self-check and the post-upload check are no longer open to the public; the folders of the pages and of the language files refuse direct requests | — |
 | 1.349.1 | GAS-CP-R97-457 | 2026-12-30 | Portal newsletters moved into Web Sales - Newsletters: one list, one set of statistics and sending rules; the separate menu line and page are removed | — |
 | 1.349.0 | GAS-CP-R97-456 | 2026-12-30 | Portal newsletters: newsletters only for the people with a portal account - company users and customers as two separate kinds of reader; sent by e-mail and read inside the portal on the page News | — |

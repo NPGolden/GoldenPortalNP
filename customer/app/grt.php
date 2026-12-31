@@ -132,19 +132,26 @@ function grt_queue(int $ahead = 0, int $back = 1): array {
     usort($o, fn($a, $b) => [$a['days'], $a['c']['full_name']] <=> [$b['days'], $b['c']['full_name']]);
     return $o;
 }
-/** POST grt_send → the wish leaves from the mailbox of the route, is recorded once per contact, occasion and year, and written in the notes of the contact. */
-function grt_send_from_post(): array {
-    require_staff(); $u = current_user(); $cid = (int)($_POST['id'] ?? 0); $kind = in_array($_POST['kind'] ?? '', GRT_KINDS, true) ? (string)$_POST['kind'] : 'nameday';
-    $c = ct_load($cid); if (!$c || empty($c['is_active'])) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+/** R97-459: the limit that stops a person now (40 e-mails an hour, 50 wishes in 24 hours), as a message — or null. */
+function grt_limit_msg(int $uid): ?string {
+    if (function_exists('em_sent_has') && em_sent_has() && (int) scalar('SELECT COUNT(*) FROM em_sent WHERE user_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)', [$uid]) >= EM_SEND_PER_HOUR) return t('em.send_rate');
+    if ((int) scalar('SELECT COUNT(*) FROM ct_greetings WHERE user_id = ? AND sent_at > (NOW() - INTERVAL 24 HOUR)', [$uid]) >= GRT_PER_DAY) return t('grt.e_day', ['n' => GRT_PER_DAY]);
+    return null;
+}
+/**
+ * One wish placed as a draft in the Outlook of the route: recorded once per contact, occasion and year, logged, written in the notes of the contact.
+ * The single place where a wish is prepared — the message page (grt_send) and the selection of the list (grt_bulk, R97-459) both end here, so every check holds for both.
+ */
+function grt_place(array $c, string $kind, string $lang, string $tone, string $as, string $subject, string $body): array {
+    $u = current_user(); $cid = (int)$c['id'];
     $r = grt_route($c); if (!$r['ok']) throw new RuntimeException(t('grt.why_' . $r['why'], ['n' => (string)($r['from']['full_name'] ?? '')]));
     $oc = grt_occasion($c, $kind); if (!$oc) throw new RuntimeException(t('grt.e_no_occasion'));
     if (scalar('SELECT 1 FROM ct_greetings WHERE contact_id = ? AND kind = ? AND yr = ?', [$cid, $kind, $oc['yr']])) throw new RuntimeException(t('grt.e_sent'));
-    $subject = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)($_POST['subject'] ?? '')) ?? ''), 0, 200); $body = mb_substr(trim(str_replace("\r", '', (string)($_POST['body'] ?? ''))), 0, 4000); if ($subject === '' || mb_strlen($body) < 10) throw new RuntimeException(t('grt.e_empty'));
+    $subject = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $subject) ?? ''), 0, 200); $body = mb_substr(trim(str_replace("\r", '', $body)), 0, 4000); if ($subject === '' || mb_strlen($body) < 10) throw new RuntimeException(t('grt.e_empty'));
     if (preg_match('/\{(name|sender|company)\}/', $subject . $body)) throw new RuntimeException(t('grt.e_place'));
-    $lang = isset(GRT_LANGS[$_POST['lang'] ?? '']) ? (string)$_POST['lang'] : grt_lang($c); $tone = in_array($_POST['tone'] ?? '', GRT_TONES, true) ? (string)$_POST['tone'] : 'friendly'; $as = mb_substr(trim((string)($_POST['address_as'] ?? '')), 0, 60);
+    if (!isset(GRT_LANGS[$lang])) $lang = grt_lang($c); if (!in_array($tone, GRT_TONES, true)) $tone = 'friendly'; $as = mb_substr(trim($as), 0, 60);
     $uid = (int)$u['id']; $mailbox = strtolower(trim((string)$r['from']['email']));
-    if (function_exists('em_sent_has') && em_sent_has() && (int) scalar('SELECT COUNT(*) FROM em_sent WHERE user_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)', [$uid]) >= EM_SEND_PER_HOUR) throw new RuntimeException(t('em.send_rate'));
-    if ((int) scalar('SELECT COUNT(*) FROM ct_greetings WHERE user_id = ? AND sent_at > (NOW() - INTERVAL 24 HOUR)', [$uid]) >= GRT_PER_DAY) throw new RuntimeException(t('grt.e_day', ['n' => GRT_PER_DAY]));
+    if (($lm = grt_limit_msg($uid)) !== null) throw new RuntimeException($lm);
     /* the record first: its unique key is what stops two people sending the same wish at the same moment */
     try { q('INSERT INTO ct_greetings (contact_id, kind, yr, lang, tone, subject, mailbox, from_user_id, from_name, user_id, user_name, sent_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())', [$cid, $kind, $oc['yr'], $lang, $tone, $subject, $mailbox, (int)$r['from']['id'], (string)$r['from']['full_name'], $uid, (string)$u['full_name']]); $gid = (int) db()->lastInsertId(); }
     catch (Throwable $e) { throw new RuntimeException(t('grt.e_sent')); }
@@ -159,6 +166,42 @@ function grt_send_from_post(): array {
     if ($r['behalf'] && function_exists('nf_push')) { try { nf_push([(int)$r['from']['id']], 'ct:greet', 'grt:' . $gid, t('grt.nf_behalf', ['n' => (string)$u['full_name'], 'c' => (string)$c['full_name']]), $subject, url('contact', ['id' => $cid]), $uid, (string)$u['full_name']); } catch (Throwable $e) {} }
     if (function_exists('cache_bump_later')) cache_bump_later('eng');
     return ['contact' => $c, 'from' => $r['from'], 'behalf' => $r['behalf'], 'link' => $link];
+}
+/** POST grt_send → the message read on the page is placed as a draft. */
+function grt_send_from_post(): array {
+    require_staff(); $cid = (int)($_POST['id'] ?? 0); $kind = in_array($_POST['kind'] ?? '', GRT_KINDS, true) ? (string)$_POST['kind'] : 'nameday';
+    $c = ct_load($cid); if (!$c || empty($c['is_active'])) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+    return grt_place($c, $kind, (string)($_POST['lang'] ?? ''), (string)($_POST['tone'] ?? ''), (string)($_POST['address_as'] ?? ''), (string)($_POST['subject'] ?? ''), (string)($_POST['body'] ?? ''));
+}
+/** Most wishes one press of the selection may prepare (the limit of 24 hours). */
+const GRT_BULK_MAX = 50;
+/**
+ * R97-459 — POST grt_bulk: the contacts ticked on the list, one personal e-mail each from the template, all placed as drafts.
+ * items[] = "contact:kind". Language: the chosen one, or the one proposed for each contact. Tone: the chosen one, or the one used last time for each contact (friendly when none).
+ * Each wish passes through grt_place(), so access, owner, «no greetings», one per occasion and year and the limits are checked per contact. Stops at the first limit.
+ * Returns ['done' => n, 'from' => [names], 'skipped' => [[name, why]], 'stop' => message|null].
+ */
+function grt_bulk_from_post(): array {
+    require_staff(); if (!grt_can()) throw new RuntimeException(t('grt.why_noaccess'));
+    $items = array_values(array_unique(array_filter(array_map('strval', (array)($_POST['items'] ?? [])), fn($x) => (bool) preg_match('/^\d{1,10}:(nameday|birthday)$/', $x))));
+    if (!$items) throw new RuntimeException(t('grt.bulk_none'));
+    $langAll = isset(GRT_LANGS[$_POST['lang'] ?? '']) ? (string)$_POST['lang'] : ''; $toneAll = in_array($_POST['tone'] ?? '', GRT_TONES, true) ? (string)$_POST['tone'] : '';
+    $out = ['done' => 0, 'from' => [], 'skipped' => [], 'stop' => null]; $uid = (int)current_user()['id']; @set_time_limit(180);
+    foreach ($items as $i => $it) {
+        if ($i >= GRT_BULK_MAX) { $out['stop'] = t('grt.e_day', ['n' => GRT_PER_DAY]); break; }
+        if (($lm = grt_limit_msg($uid)) !== null) { $out['stop'] = $lm; break; }
+        [$cid, $kind] = explode(':', $it); $cid = (int)$cid; $c = ct_load($cid); if (!$c || empty($c['is_active'])) { $out['skipped'][] = ['#' . $cid, t('err.notfound')]; continue; }
+        $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+        try {
+            $r = grt_route($c); if (!$r['ok']) throw new RuntimeException(t('grt.why_' . $r['why'], ['n' => (string)($r['from']['full_name'] ?? '')]));
+            $lang = $langAll !== '' ? $langAll : grt_lang($c); $tone = $toneAll !== '' ? $toneAll : (in_array($c['greet_tone'] ?? '', GRT_TONES, true) ? (string)$c['greet_tone'] : 'friendly');
+            $as = grt_address_as($c, $lang); [$subj, $body] = grt_text($lang, $kind, $tone, $as, (string)$r['from']['full_name']);
+            /* the form of address is kept on the contact only when it was written by a person, never the proposal of the portal */
+            $res = grt_place($c, $kind, $lang, $tone, trim((string)($c['greet_name'] ?? '')), $subj, $body);
+            $out['done']++; $out['from'][(string)$res['from']['full_name']] = 1;
+        } catch (RuntimeException $e) { $out['skipped'][] = [(string)$c['full_name'], $e->getMessage()]; }
+    }
+    $out['from'] = array_keys($out['from']); return $out;
 }
 /** R97-401: the draft was deleted in Outlook by mistake — the record is removed so that the wish can be prepared again. Written in the notes of the contact. */
 function grt_redo_from_post(): array {
@@ -183,7 +226,15 @@ function grt_daily(): string {
     return 'grt ' . $n;
 }
 function grt_handle_action(string $action): bool {
-    if (!in_array($action, ['grt_send', 'grt_tpl_save', 'grt_no_greet', 'grt_redo'], true)) return false;
+    if (!in_array($action, ['grt_send', 'grt_tpl_save', 'grt_no_greet', 'grt_redo', 'grt_bulk'], true)) return false;
+    if ($action === 'grt_bulk') {   /* R97-459 */
+        $back = array_filter(['who' => in_array($_POST['who'] ?? '', ['mine'], true) ? 'mine' : '', 'st' => in_array($_POST['st'] ?? '', ['open', 'sent'], true) ? (string)$_POST['st'] : '', 'days' => in_array((int)($_POST['days'] ?? 0), [7, 45], true) ? (int)$_POST['days'] : '', '_r' => uniqid()]);
+        try { $o = grt_bulk_from_post();
+            if ($o['done']) flash('good', t('grt.bulk_ok', ['n' => $o['done'], 'f' => implode(', ', $o['from'])]));
+            if ($o['skipped']) flash('bad', t('grt.bulk_skip', ['n' => count($o['skipped']), 'l' => implode(' · ', array_map(fn($x) => $x[0] . ' — ' . $x[1], array_slice($o['skipped'], 0, 12))) . (count($o['skipped']) > 12 ? ' …' : '')]));
+            if ($o['stop'] !== null) flash('bad', t('grt.bulk_stop', ['m' => $o['stop']]));
+        } catch (RuntimeException $e) { flash('bad', $e->getMessage()); }
+        redirect('greetings', $back); return true; }
     if ($action === 'grt_redo') { try { [$cid, $kind] = grt_redo_from_post(); redirect('greetings', ['id' => $cid, 'kind' => $kind, '_r' => uniqid()]); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('greetings', ['_r' => uniqid()]); } return true; }
     if ($action === 'grt_no_greet') { try { $cid = grt_no_greet_from_post(); flash('good', t('grt.ng_done')); redirect('contact', ['id' => $cid, '_r' => uniqid()]); } catch (RuntimeException $e) { flash('bad', $e->getMessage()); redirect('contacts'); } return true; }
     try {

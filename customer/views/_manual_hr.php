@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Wishes to contacts (v1.350.0): several contacts can be ticked and prepared with one press; celebrations of staff stay internal as before. Nothing changes in HR.',
       'Version 1.346.2: nothing changes in HR. The page of a purchase order with many lines opens faster.',
       'Security (v1.349.2): technical check pages of the installation are closed to the public; they listed account e-mail addresses and roles, no HR or payroll data.',
       'Newsletters (v1.349.1): newsletters for portal users are now under Web Sales, Newsletters; HR newsletters stay under HR.',

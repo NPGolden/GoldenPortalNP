@@ -7306,3 +7306,19 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests.** Local server: no key, wrong key, wrong header and a truncated key answer 404; the right key by header and by address answers 200; the command line runs. After the deploy the live addresses were requested without a key.
 
 **To do by the company.** See the IT and Cybersecurity handbook entry of v1.349.2: logs, phishing warning, two-factor for all staff, database user password, firewall rule for the install folder.
+
+## §737 Wishes to contacts: several ticked contacts prepared with one press; language and tone fill the message at once (GAS-CP-R97-459, v1.350.0)
+
+**Asked.** To select the names wanted on the portal, create the e-mail for all of them and have them all in the Outlook drafts. Reported: the templates Friendly / Formal do not work.
+
+**Found.** The templates and the server were right: `p=greetings&id=…&tone=formal` returns the formal subject and text. On the message page the selects Language and Tone did nothing by themselves — the text changed only after the separate button «Fill again», which was not obvious.
+
+**Change.**
+- `app/grt.php`: the body of `grt_send_from_post()` moved to `grt_place($c, $kind, $lang, $tone, $as, $subject, $body)` — the single place where a wish becomes a draft. New `grt_limit_msg()` (hour and 24-hour limits), `grt_bulk_from_post()` and action `grt_bulk`, constant `GRT_BULK_MAX = 50`.
+- `grt_bulk`: `items[]` = `contact:kind` (pattern checked), `lang` and `tone` empty or from the fixed lists. Per item: `ct_load()` (private contacts stay hidden), `grt_route()`, language = chosen or `grt_lang()`, tone = chosen or the last used (`greet_tone`) or friendly, text from `grt_text()`, then `grt_place()`. The proposed form of address is not written on the contact (only one typed by a person is kept). Stops at the first limit; result as flash messages: placed, not prepared with name and reason (first 12), stopped.
+- `views/greetings.php`: list — first column with a box (`form="grtbulk"`) on lines that can be prepared, box in the heading (`data-check-all`), form above the table with Language, Tone and the button with the number ticked; the filters are kept after the press. Message page — `data-grt-refill` on Language and Tone submits the small form on change; on a change of language an untouched form of address goes back to the proposal of that language.
+- Action lists `HR_ACTIONS`, `PA_ACTIONS`, `EMP_ACTIONS`: `grt_bulk`. Eleven texts in six languages (el, en, it, ka written; bg and uk carry the English text, as the rest of the module). No database change.
+
+**Tests (bench, invented contacts, test transport).** Nothing ticked: message. No request token: refused, nothing recorded. Engineer account: refused. Mixed selection of 11 entries (valid, no e-mail, no greetings, outside the period, unknown number, doubles, malformed): 4 drafts, 4 named with the reason, malformed and doubles ignored. Greek name with last tone formal, «as proposed»: Greek formal text with the vocative. Same contact again: «already prepared». Greek + Formal for all: both in Greek formal, kept form of address used. Draft refused by the transport: nothing recorded, logged as failed. Hour limit reached: stopped with the message. Single wish from the message page: unchanged. List and message pages: no warnings.
+
+**Not tested.** A real draft in Microsoft 365 from the selection before the release; an assistant account preparing on behalf (the bench has none).
