@@ -44,7 +44,7 @@
       <script nonce="<?= csp_nonce() ?>" src="../assets/passkey.js?v=<?= @filemtime(__DIR__ . '/../../assets/passkey.js') ?: 1 ?>"></script>
       <?php endif; ?>
     </form>
-    <?php if (function_exists('season_now') && season_now() !== ''): ?><p class="gate-season"><?= tt('season.greet') ?></p><?php endif; /* R97-408 */ ?>
+    <?php if (function_exists('season_now') && season_now() !== ''): ?><p class="gate-season"><?= tt(season_now() === 'easter' ? 'season.greet.easter' : 'season.greet') ?></p><?php endif; /* R97-408 */ ?>
 
     <div style="display:flex;justify-content:center;margin-top:18px;"><?= lang_selector(false) ?></div>
     <p class="buildtag buildtag--gate">v<?= e(CP_VERSION) ?> · <?= e(CP_BUILD) ?></p>

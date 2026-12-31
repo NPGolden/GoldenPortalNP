@@ -7340,3 +7340,21 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench).** Date rule on 30/11, 01/12, 31/12, 01/01, 10/01, 11/01 and four dates in the year; sign-in page and frame drawn again with the real stylesheet (snow and lights present under the mark `xmas`, absent under another mark); PHP lint; equal key counts.
 
 **Not tested.** The live pages inside the portal with an account; real phones.
+
+## §739 Season decoration for Easter: both Easters, 7 days before to 3 days after (GAS-CP-R97-461, v1.351.0)
+
+**Asked.** «Both Easter, a week before and 3 days after.»
+
+**Read as.** For the Western and for the Orthodox Easter Sunday of every year: from the 7th day before to the 3rd day after, both included (11 days each; one period when the two fall on the same Sunday, one longer period when they overlap).
+
+**Database.** None.
+
+**Code.** `app/helpers.php` — `season_easter_sundays($year)` computes the two Sundays (Gregorian computus; Julian computus moved to the civil calendar), `season_now()` returns `easter` inside the two periods (`xmas` keeps priority; the periods never meet). `views/login.php` — the greeting is `season.greet.easter` under the mark `easter`. `assets/portal.css` — one block under `body[data-season="easter"]`: two layers of blossoms, petals and leaves behind the sign-in card, and `.topbar::after` with a vine, leaves and small eggs. Text `season.greet.easter` in six languages (18,219 keys each).
+
+**Dates of the coming years.** 2027: 21 – 31 March and 25 April – 5 May. 2028: 9 – 19 April (same Sunday). 2029: 25 March – 11 April (the two periods touch). 2030: 14 – 24 April and 21 April – 1 May (one period 14 April – 1 May).
+
+**Cybersecurity.** Style only, as §686 and §738. The dates are computed on the server: no table, no extension, no request to another site. Content security policy unchanged. Proposals unchanged: a switch in Settings to stop a decoration without a release; the repository is listed as public — confirm.
+
+**Tests (bench).** Easter Sundays of 2024 – 2030, 2035 and 2038 against the published dates; first and last day of each period in 2027 and 2028; Christmas rule unchanged; sign-in page and frame drawn with the real stylesheet at 1440 and 390 px, day and night view, looked at in pictures; PHP lint; equal key counts.
+
+**Not tested.** The live pages (the season is not running); real phones.

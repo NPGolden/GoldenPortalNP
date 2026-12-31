@@ -5,6 +5,7 @@ return [
   'lede'  => 'The working routine of a Golden A/S project manager in the portal: setting a project up, the daily round, the approvals you own, the weekly cycle, the project meeting, the monthly closing and the close-out — with checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'What the portal expects from the project manager', 'body' => [
+      'Season decoration (v1.351.0): an Easter decoration is shown from 7 days before to 3 days after the Western and the Orthodox Easter Sunday, to you and to your customers.',
       'Season decoration (v1.350.1): shown every year from 1 December to 10 January, to you and to your customers.',
       'Wishes to contacts (v1.350.0). Colleagues of Sales and Management can tick several contacts and have one personal draft each placed in their Outlook with one press. Nothing changes in the project work.',
       'Security (v1.349.2): technical check pages of the installation that could be opened without sign-in are closed. They listed account e-mail addresses and roles, not passwords or project data. Be alert to e-mails that pretend to come from the portal.',

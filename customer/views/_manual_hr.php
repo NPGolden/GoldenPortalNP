@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Season decoration (v1.351.0): Easter decoration from 7 days before to 3 days after the Western and the Orthodox Easter Sunday; no change in HR.',
       'Season decoration (v1.350.1): shown every year from 1 December to 10 January; no change in HR.',
       'Wishes to contacts (v1.350.0): several contacts can be ticked and prepared with one press; celebrations of staff stay internal as before. Nothing changes in HR.',
       'Version 1.346.2: nothing changes in HR. The page of a purchase order with many lines opens faster.',

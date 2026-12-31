@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Season decoration (v1.351.0): around Easter (7 days before to 3 days after, for the Western and the Orthodox Easter) the sign-in page shows spring blossoms with our greeting and the pages carry a vine with small eggs under the top bar. Nothing changes in your work.',
       'Season decoration (v1.350.1): from now on it is shown every year from 1 December to 10 January. Nothing changes in your work.',
       'Wishes to contacts (v1.350.0), for those who prepare wishes: tick several contacts on the list and press Place drafts in Outlook for the ticked - one personal draft each lands in Outlook, where you read and send them. On the message page, choosing Friendly or Formal now changes the text at once.',
       'Version 1.346.2: nothing changes for you. The page of a purchase order with many lines opens faster.',

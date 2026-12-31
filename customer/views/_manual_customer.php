@@ -6,6 +6,7 @@ return [
   'lede'  => 'How to follow your vessels and projects, approve documents, raise tickets, accept service reports and keep track of what changed — from any browser, on a computer, tablet or phone.',
   'sections' => [
     ['id' => 'signin', 'title' => 'Signing in', 'body' => [
+      'Season decoration (v1.351.0): around Easter the sign-in page shows spring blossoms with our greeting and the pages carry a small vine under the top bar. Nothing changes in the way you sign in or work.',
       'Season decoration (v1.350.1): every year from 1 December to 10 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of small lights. Nothing changes in the way you sign in or work.',
       'Security (v1.349.2): a technical maintenance page of the portal was closed to the public. It showed no passwords and no project or vessel information.',
       'News (v1.349.1): nothing changes - news for customers arrives by e-mail and on the bell and stays on the page News.',

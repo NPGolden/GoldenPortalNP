@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.350.1';
+const CP_VERSION = '1.351.0';
 const CP_BUILD   = '2026-12-31';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-461', 'version' => '1.351.0', 'date' => '2026-12-31', 'title' => 'Season decoration for Easter: from 7 days before to 3 days after Easter Sunday, for the Western and for the Orthodox Easter of every year, the sign-in page shows spring blossoms and petals with the greeting «Happy Easter from Golden A/S» and the pages carry a vine with leaves and small eggs under the top bar; the dates are computed by the portal; style only', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-460', 'version' => '1.350.1', 'date' => '2026-12-31', 'title' => 'Season decoration made standing: every year from 1 December to 10 January the sign-in page shows the snowfall with the greeting and the pages carry the string of lights under the top bar; it comes and goes by the date; the rules are kept per season so that another season (Easter) can be added with its own dates and drawing', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-459', 'version' => '1.350.0', 'date' => '2026-12-31', 'title' => 'Wishes to contacts: tick several contacts on the list and place one personal draft each in Outlook with one press; choosing the language or the tone fills the message at once', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-458', 'version' => '1.349.2', 'date' => '2026-12-30', 'title' => 'Security: the installation self-check and the post-upload check are no longer open to the public; the folders of the pages and of the language files refuse direct requests', 'db' => null, 'check' => null],

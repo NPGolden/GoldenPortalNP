@@ -18428,4 +18428,5 @@ Golden A/S',
 'crm.rm_how_outlook' => 'Draft made in Outlook.',
 'crm.rm_how_file' => 'Draft made as a message file.',
 'season.greet' => 'Season\'s greetings from Golden A/S',
+'season.greet.easter' => 'Happy Easter from Golden A/S',
 ];

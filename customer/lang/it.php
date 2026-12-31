@@ -18428,4 +18428,5 @@ Golden A/S',
 'crm.rm_how_outlook' => 'Bozza creata in Outlook.',
 'crm.rm_how_file' => 'Bozza creata come file di messaggio.',
 'season.greet' => 'Buone feste da Golden A/S',
+'season.greet.easter' => 'Buona Pasqua da Golden A/S',
 ];

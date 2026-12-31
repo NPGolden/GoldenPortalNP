@@ -46,15 +46,33 @@ function gate_token_ok(string $t): bool {
 
 function cp_is_gate(): bool { return in_array((string)($_GET['p'] ?? 'login'), ['login', 'twofa'], true); }
 
-/** Season decoration (GAS-CP-R97-408, standing calendar GAS-CP-R97-460): the mark of the season running today in the
- *  company's time zone, otherwise ''. It comes and goes by the date every year; nobody switches it.
+/** Season decoration (GAS-CP-R97-408; standing calendar R97-460; Easter R97-461): the mark of the season running today in
+ *  the company's time zone, otherwise ''. It comes and goes by the date every year; nobody switches it.
  *    xmas   — 1 December to 10 January (both days included), over the turn of the year.
- *  A further season (Easter) is added here as one more line with its own mark and dates; assets/portal.css draws each
- *  mark by its own rules (body[data-season="<mark>"]). Style only: no script, no request, no data. */
+ *    easter — from 7 days before to 3 days after Easter Sunday, for the Western and for the Orthodox Easter of the year
+ *             (two periods; one when the two fall on the same Sunday).
+ *  assets/portal.css draws each mark by its own rules (body[data-season="<mark>"]). Style only: no script, no request, no data. */
 function season_now(?int $ts = null): string {
-    $md = (int) date('nd', $ts ?? time());                 // month and day as a number: 1 December = 1201, 10 January = 110
+    $ts = $ts ?? time();
+    $md = (int) date('nd', $ts);                           // month and day as a number: 1 December = 1201, 10 January = 110
     if ($md >= 1201 || $md <= 110) return 'xmas';
+    $y = (int) date('Y', $ts); $today = date('Y-m-d', $ts);
+    foreach (season_easter_sundays($y) as [$m, $d]) {
+        if ($today >= date('Y-m-d', mktime(12, 0, 0, $m, $d - 7, $y)) && $today <= date('Y-m-d', mktime(12, 0, 0, $m, $d + 3, $y))) return 'easter';
+    }
     return '';
+}
+/** Easter Sunday of a year as [month, day] in the civil (Gregorian) calendar: Western, then Orthodox. Computed, no table and
+ *  no extension: Western by the Gregorian computus; Orthodox by the Julian computus moved to the civil calendar. */
+function season_easter_sundays(int $y): array {
+    $a = $y % 19; $b = intdiv($y, 100); $c = $y % 100; $d = intdiv($b, 4); $e = $b % 4; $f = intdiv($b + 8, 25); $g = intdiv($b - $f + 1, 3);
+    $h = (19 * $a + $b - $d - $g + 15) % 30; $i = intdiv($c, 4); $k = $c % 4; $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7; $m = intdiv($a + 11 * $h + 22 * $l, 451);
+    $wm = intdiv($h + $l - 7 * $m + 114, 31); $wd = (($h + $l - 7 * $m + 114) % 31) + 1;
+    $ja = $y % 4; $jb = $y % 7; $jc = $y % 19; $jd = (19 * $jc + 15) % 30; $je = (2 * $ja + 4 * $jb - $jd + 34) % 7;
+    $jm = intdiv($jd + $je + 114, 31); $jday = (($jd + $je + 114) % 31) + 1;
+    $shift = intdiv($y, 100) - intdiv($y, 400) - 2;        // days between the Julian and the civil calendar (13 from 1900 to 2099)
+    $o = mktime(12, 0, 0, $jm, $jday + $shift, $y);
+    return [[$wm, $wd], [(int) date('n', $o), (int) date('j', $o)]];
 }
 function season_attr(): string { $s = season_now(); return $s !== '' ? ' data-season="' . $s . '"' : ''; }
 
