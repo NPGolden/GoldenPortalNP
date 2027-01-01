@@ -6,6 +6,7 @@ return [
   'lede'  => 'How to follow your vessels and projects, approve documents, raise tickets, accept service reports and keep track of what changed — from any browser, on a computer, tablet or phone.',
   'sections' => [
     ['id' => 'signin', 'title' => 'Signing in', 'body' => [
+      'Contacts (v1.355.0): no change for customers in this version.',
       'Contacts (v1.354.3): no change for customers in this version.',
       'Contacts (v1.354.2): no change for customers in this version.',
       'Contacts (v1.354.1): no change for customers in this version.',

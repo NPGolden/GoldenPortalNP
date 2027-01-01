@@ -5,7 +5,7 @@ require_once __DIR__ . '/xlsxw.php';
 function ex_contacts(array $f): void {
     require_export_people('contacts');   // R97-047: CEO, General Manager, developer only
     $l = ct_list($f, 0); $rows = []; $kb = function_exists('kym_has') && kym_has();   // R97-050: the brand marking is part of the export
-    foreach ($l['rows'] as $r) $rows[] = array_merge([$r['full_name'], $r['company_name'], $r['customer_name'], ct_categories()[$r['category']] ?? $r['category'], $r['position'], $r['email'], $r['phone'], $r['mobile'], $r['vessel_list'],
+    foreach ($l['rows'] as $r) $rows[] = array_merge([$r['full_name'], $r['company_name'], $r['customer_name'], ct_cat_labels($r), $r['position'], $r['email'], $r['phone'], $r['mobile'], $r['vessel_list'],
         implode('; ', array_map(fn($k) => ct_channels()[$k] ?? $k, array_filter(explode(',', (string)($r['channels'] ?? ''))))), implode('; ', array_map(fn($k) => ct_subscriptions()[$k] ?? $k, array_filter(explode(',', (string)($r['subscriptions'] ?? ''))))),
         $r['birthday'] ? (ct_year_known($r['birthday']) ? date('d.m.Y', strtotime($r['birthday'])) : substr($r['birthday'], 8, 2) . '.' . substr($r['birthday'], 5, 2)) : '', $r['nameday_md'] ? substr($r['nameday_md'], 3, 2) . '.' . substr($r['nameday_md'], 0, 2) : '', $r['interests'], (int)$r['n_notes'], $r['is_active'] ? 'yes' : 'no'], $kb ? [implode('; ', array_map(fn($k) => KYM_SITES[$k], kym_brands($r)))] : []);
     export_log('contacts', count($rows));

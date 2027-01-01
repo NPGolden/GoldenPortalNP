@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.354.3';
+const CP_VERSION = '1.355.0';
 const CP_BUILD   = '2027-01-01';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-468', 'version' => '1.355.0', 'date' => '2027-01-01', 'title' => 'Contacts: a contact may have several categories - a main one and further ones; filters, newsletter lists, accounting recipients, exports and the import follow all of them', 'db' => 'install/migrate_cp_r97_468_contact_categories.sql', 'check' => 'r9dn'],
         ['ref' => 'GAS-CP-R97-467', 'version' => '1.354.3', 'date' => '2027-01-01', 'title' => 'Contact and organisation pages for smaller screens: summary header, one menu for the rarely used buttons, the blocks of the page in tabs, empty fields hidden; an organisation opens on its own page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-466', 'version' => '1.354.2', 'date' => '2027-01-01', 'title' => 'Contacts: when the relationship owner of a contact, or the person who locked a private contact, leaves the company, the contact passes to the CEO and stays private', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-465', 'version' => '1.354.1', 'date' => '2027-01-01', 'title' => 'Contacts import: a list exported from a phone is read as it is - second mobile, second e-mail, home and other phone kept as further values; columns Private and Relationship owner', 'db' => null, 'check' => null],
@@ -1001,6 +1002,7 @@ function cp_migration_state(): array {
         'r9dk' => $has("SELECT 1 FROM cp_settings WHERE k = 'scan_ai_462'"),   // R97-462
         'r9dl' => $has("SHOW TABLES LIKE 'contact_points'"),   // R97-463
         'r9dm' => $has("SELECT 1 FROM cp_settings WHERE k = 'ct_nameday_ai_464'"),   // R97-464
+        'r9dn' => $has("SHOW COLUMNS FROM contacts LIKE 'categories'"),   // R97-468
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194

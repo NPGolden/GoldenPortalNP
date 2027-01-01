@@ -626,7 +626,7 @@ function nl_list_members(array $L, ?string $forceBrand = null): array {
         $sel = 'SELECT ct.id, ct.full_name, ' . (function_exists('ctp_mail_sql') ? ctp_mail_sql('ct', 'nl') : 'ct.email') . ' AS email, ct.category, co.id AS coid, co.name AS coname FROM contacts ct ';   // R97-463: the address named for newsletters
         $run = function (array $cats, array $roles) use ($subs, $ctry, $sel, $put, $brSql) {
             $w = ["ct.is_active = 1" . ct_lock_sql('ct') . " AND ct.email IS NOT NULL AND ct.email <> ''"]; $a = []; if ($brSql !== '') $w[] = $brSql;
-            if ($cats) { $w[] = 'ct.category IN (' . implode(',', array_fill(0, count($cats), '?')) . ')'; $a = array_merge($a, $cats); }
+            if ($cats) { $w[] = '(ct.category IN (' . implode(',', array_fill(0, count($cats), '?')) . ')' . (function_exists('ct_cats_has') && ct_cats_has() ? str_repeat(' OR FIND_IN_SET(?, ct.categories)', count($cats)) : '') . ')'; $a = array_merge($a, $cats, function_exists('ct_cats_has') && ct_cats_has() ? $cats : []); }   // R97-468: also a further category of the person
             if ($subs) { $w[] = '(' . implode(' OR ', array_fill(0, count($subs), 'FIND_IN_SET(?, ct.subscriptions)')) . ')'; $a = array_merge($a, $subs); }
             $rw = []; $ra = []; foreach ($roles as $g) { $rw[] = '(FIND_IN_SET(?, co.roles) OR co.kind = ?' . ($g === 'supplier' ? ' OR co.is_supplier = 1' : '') . ($g === 'customer' ? ' OR co.customer_id IS NOT NULL' : '') . ')'; array_push($ra, $g, $g); }
             $cw = 'co.is_active = 1' . ($rw ? ' AND (' . implode(' OR ', $rw) . ')' : '') . ($ctry ? ' AND co.country IN (' . implode(',', array_fill(0, count($ctry), '?')) . ')' : ''); $ca = array_merge($ra, $ctry);

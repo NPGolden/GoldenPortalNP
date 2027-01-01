@@ -91,14 +91,14 @@ function acd_people(): array { try { return array_map('intval', array_column(all
 function acd_recipients(array $d): array {
     if ($d['kind'] === 'ssoa') {   // a supplier: the contacts of the company, its accounting department ticked
         $out = []; $seen = [];
-        foreach (all("SELECT full_name, email, position, category FROM contacts WHERE company_id = ? AND is_active = 1" . ct_lock_sql('contacts') . " AND email LIKE '%_@_%._%' ORDER BY (category = 'accounting') DESC, full_name LIMIT 80", [(int)$d['ref_id']]) as $c) { $e = strtolower(trim((string)$c['email'])); if (isset($seen[$e]) || !filter_var($e, FILTER_VALIDATE_EMAIL)) continue; $seen[$e] = 1; $isAcc = $c['category'] === 'accounting'; $out[] = ['name' => (string)$c['full_name'], 'email' => $e, 'role' => $isAcc ? t('ct.cat_accounting') : (string)($c['position'] ?: (ct_categories()[$c['category']] ?? '')), 'on' => $isAcc]; }
+        foreach (all("SELECT full_name, email, position, category FROM contacts WHERE company_id = ? AND is_active = 1" . ct_lock_sql('contacts') . " AND email LIKE '%_@_%._%' ORDER BY (category = 'accounting'" . (function_exists('ct_cats_has') && ct_cats_has() ? " OR FIND_IN_SET('accounting', categories)" : '') . ") DESC, full_name LIMIT 80", [(int)$d['ref_id']]) as $c) { $e = strtolower(trim((string)$c['email'])); if (isset($seen[$e]) || !filter_var($e, FILTER_VALIDATE_EMAIL)) continue; $seen[$e] = 1; $isAcc = $c['category'] === 'accounting'; $out[] = ['name' => (string)$c['full_name'], 'email' => $e, 'role' => $isAcc ? t('ct.cat_accounting') : (string)($c['position'] ?: (ct_categories()[$c['category']] ?? '')), 'on' => $isAcc]; }
         try { $m = strtolower(trim((string) scalar('SELECT email FROM companies WHERE id = ?', [(int)$d['ref_id']]))); if ($m !== '' && !isset($seen[$m]) && filter_var($m, FILTER_VALIDATE_EMAIL)) $out[] = ['name' => (string)$d['customer_name'], 'email' => $m, 'role' => t('acd.company_mail'), 'on' => false]; } catch (Throwable $e) {}
         return $out;
     }
     $vid = 0; if ($d['kind'] !== 'soa' && $d['ref_id']) $vid = (int) scalar('SELECT vessel_id FROM proformas WHERE id = ?', [(int)$d['ref_id']]);
     elseif ($d['kind'] === 'soa') { $p = json_decode((string)$d['params'], true) ?: []; if (count((array)($p['v'] ?? [])) === 1) $vid = (int)$p['v'][0]; }
     $people = em_people($vid ?: null, (int)$d['customer_id'] ?: null, [], [], true);
-    $acc = $d['customer_id'] ? array_map(fn($e) => strtolower(trim((string)$e)), array_column(all("SELECT email FROM contacts WHERE customer_id = ? AND is_active = 1 AND category = 'accounting'", [(int)$d['customer_id']]), 'email')) : [];
+    $acc = $d['customer_id'] ? array_map(fn($e) => strtolower(trim((string)$e)), array_column(all("SELECT email FROM contacts WHERE customer_id = ? AND is_active = 1 AND (category = 'accounting'" . (function_exists('ct_cats_has') && ct_cats_has() ? " OR FIND_IN_SET('accounting', categories)" : '') . ")", [(int)$d['customer_id']]), 'email')) : [];
     foreach ($people as &$p) $p['on'] = in_array($p['email'], $acc, true); unset($p);   // only the accounting department is ticked; nobody when the company has no accounting address
     usort($people, fn($a, $b) => [$b['on'], $a['name']] <=> [$a['on'], $b['name']]);
     return $people;

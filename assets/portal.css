@@ -2318,3 +2318,8 @@ body[data-season="easter"] .topbar::after {
 html[data-theme="dark"] .pt-more-pop { background: #12283A; border-color: var(--glass-line); }
 @media (max-width: 1100px) { .ct-cols { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .pt-more-pop { left: 0; right: auto; } .pt-facts { grid-template-columns: 1fr; } }
+/* R97-468 several categories of a contact */
+.ct-cats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FAFBFC; }
+html[data-theme="dark"] .ct-cats-grid { background: rgba(255,255,255,.05); border-color: var(--glass-line); }
+.field .ct-cats-grid label.chk { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.field .ct-cats-grid label.chk input { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; padding: 0; }

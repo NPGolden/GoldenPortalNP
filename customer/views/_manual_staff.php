@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Contacts (v1.355.0): a contact can have several categories. On the contact form choose the main Category and tick the others under Further categories; the contact is then found under each of them in the list filter.',
       'Contacts (v1.354.3): the page of a contact is now in tabs - Overview, Notes, Vessels and, where you have them, Invoicing details, Wishes and newsletters and Activities. Overview shows only the filled fields; press Show the empty fields to see all. The buttons used less often are under More.',
       'Contacts (v1.354.2): when a colleague who keeps the relation with a contact leaves the company, the contact passes to the CEO. Nothing changes in your own contacts.',
       'Contacts import (v1.354.1): a list exported from a phone can be imported without changing its headers; second mobiles, second e-mails and home phones are kept as further values of the person.',

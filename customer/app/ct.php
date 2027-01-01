@@ -20,6 +20,30 @@ function ct_cat_pill(string $cat): string {
     $tone = ['owner' => 'gold', 'owner_rep' => 'gold', 'management' => 'navy', 'captain' => 'blue', 'chief_eng' => 'blue', 'eto' => 'blue', 'crew' => 'blue', 'yard' => 'green', 'class' => 'green', 'supplier' => 'mute', 'consultant' => 'mute', 'yacht_mgr' => 'navy', 'tech_mgr' => 'navy', 'engineer' => 'blue', 'yard_mgr' => 'green', 'project_mgr' => 'green', 'designer' => 'green', 'surveyor' => 'green', 'purchasing' => 'navy', 'accounting' => 'gold', 'technical' => 'green', 'service' => 'blue', 'executive' => 'gold'][$cat] ?? 'mute';
     return pill($tone, ct_categories()[$cat] ?? $cat);
 }
+/** R97-468: a contact may have several categories. The main one stays in contacts.category; the further ones are a comma list of keys in contacts.categories. */
+function ct_cats_has(): bool { static $h = null; if ($h === null) { try { $h = (bool) scalar("SHOW COLUMNS FROM contacts LIKE 'categories'"); } catch (Throwable $e) { $h = false; } } return $h; }
+/** All categories of a contact row, the main one first. */
+function ct_cats_of(array $c): array {
+    $main = (string)($c['category'] ?? '') ?: 'other'; $out = [$main];
+    foreach (explode(',', (string)($c['categories'] ?? '')) as $k) { $k = trim($k); if ($k !== '' && $k !== 'other' && isset(ct_categories()[$k]) && !in_array($k, $out, true)) $out[] = $k; }
+    return $out;
+}
+/** The further categories as stored: known keys, without the main one and without "Other", each once. */
+function ct_cats_tidy(array $keys, string $main): ?string {
+    $out = []; foreach ($keys as $k) { $k = (string)$k; if ($k !== '' && $k !== 'other' && $k !== $main && isset(ct_categories()[$k]) && !in_array($k, $out, true)) $out[] = $k; }
+    return $out ? mb_substr(implode(',', $out), 0, 400) : null;
+}
+function ct_cat_pills(array $c): string { return implode(' ', array_map('ct_cat_pill', ct_cats_of($c))); }
+/** Labels of all categories, for lists and exports. */
+function ct_cat_labels(array $c): string { return implode(', ', array_map(fn($k) => ct_categories()[$k] ?? $k, ct_cats_of($c))); }
+/** SQL test "this contact has category ?" - takes the value twice when the further categories exist. Returns [sql, number of placeholders]. */
+function ct_cat_sql(string $alias = 'ct'): array { $p = $alias !== '' ? $alias . '.' : ''; return ct_cats_has() ? ["({$p}category = ? OR FIND_IN_SET(?, {$p}categories))", 2] : ["{$p}category = ?", 1]; }
+/** Several values in one cell (import): split on ; , / and the word "and"; returns [keys, unknown texts]. */
+function ct_norm_categories(string $raw): array {
+    $keys = []; $bad = [];
+    foreach (preg_split('~\s*[;,/|]\s*~u', trim($raw)) ?: [] as $part) { if ($part === '') continue; $k = ct_norm_category($part); if ($k === null) $bad[] = $part; elseif (!in_array($k, $keys, true)) $keys[] = $k; }
+    return [$keys, $bad];
+}
 /** R97-040: the category a job title points to — '' when the title says nothing. First match wins, most specific first. */
 function ct_cat_guess(?string $position): string {
     $p = ' ' . mb_strtolower(trim((string)$position)) . ' '; if (trim($p) === '') return '';
@@ -361,7 +385,7 @@ function ct_list(array $f, int $per = 50): array {
     if (($f['customer'] ?? '') === 'none') $w[] = 'ct.customer_id IS NULL'; elseif (ctype_digit((string)($f['customer'] ?? ''))) { $w[] = 'ct.customer_id = ?'; $b[] = (int)$f['customer']; }
     if (ctype_digit((string)($f['vessel'] ?? ''))) { $w[] = 'EXISTS (SELECT 1 FROM contact_vessels x WHERE x.contact_id = ct.id AND x.vessel_id = ?)'; $b[] = (int)$f['vessel']; }
     elseif (($f['vessel'] ?? '') === 'none') $w[] = 'NOT EXISTS (SELECT 1 FROM contact_vessels x WHERE x.contact_id = ct.id)';
-    if (($f['category'] ?? '') !== '' && isset(ct_categories()[$f['category']])) { $w[] = 'ct.category = ?'; $b[] = $f['category']; }
+    if (($f['category'] ?? '') !== '' && isset(ct_categories()[$f['category']])) { [$cs_, $cn_] = ct_cat_sql('ct'); $w[] = $cs_; for ($i_ = 0; $i_ < $cn_; $i_++) $b[] = $f['category']; }   // R97-468: also a further category
     if (($f['status'] ?? 'active') === 'active') $w[] = 'ct.is_active = 1'; elseif (($f['status'] ?? '') === 'inactive') $w[] = 'ct.is_active = 0';
     if (($f['soon'] ?? '') === 'birthday') $w[] = "ct.birthday IS NOT NULL AND DATEDIFF(DATE_ADD(ct.birthday, INTERVAL YEAR(CURDATE()) - YEAR(ct.birthday) + IF(DATE_FORMAT(ct.birthday,'%m-%d') < DATE_FORMAT(CURDATE(),'%m-%d'), 1, 0) YEAR), CURDATE()) BETWEEN 0 AND 30";
     elseif (($f['soon'] ?? '') === 'nameday') $w[] = "ct.nameday_md IS NOT NULL AND DATEDIFF(STR_TO_DATE(CONCAT(YEAR(CURDATE()) + IF(ct.nameday_md < DATE_FORMAT(CURDATE(),'%m-%d'), 1, 0), '-', ct.nameday_md), '%Y-%m-%d'), CURDATE()) BETWEEN 0 AND 30";
@@ -428,7 +452,7 @@ function ct_export_csv(array $f): void {
     header('Content-Disposition: attachment; filename="GAS-contacts-' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Full name', 'Company', 'Customer', 'Category', 'Position', 'Email', 'Phone', 'Mobile', 'Vessels', 'Channels', 'Subscriptions', 'Birthday', 'Name day', 'Interests', 'Active', 'Other e-mails', 'Other mobiles', 'Other phones'], ';'); $xp = function_exists('ctp_many') ? ctp_many(array_column($l['rows'], 'id')) : [];   // R97-463
-    foreach ($l['rows'] as $r) fputcsv($out, [$r['full_name'], $r['company_name'], $r['customer_name'], ct_categories()[$r['category']] ?? $r['category'], $r['position'], $r['email'], $r['phone'], $r['mobile'], $r['vessel_list'],
+    foreach ($l['rows'] as $r) fputcsv($out, [$r['full_name'], $r['company_name'], $r['customer_name'], ct_cat_labels($r), $r['position'], $r['email'], $r['phone'], $r['mobile'], $r['vessel_list'],
         implode('; ', array_map(fn($k) => ct_channels()[$k] ?? $k, array_filter(explode(',', (string)($r['channels'] ?? ''))))), implode('; ', array_map(fn($k) => ct_subscriptions()[$k] ?? $k, array_filter(explode(',', (string)($r['subscriptions'] ?? ''))))),
         $r['birthday'] ? (ct_year_known($r['birthday']) ? date('d.m.Y', strtotime($r['birthday'])) : substr($r['birthday'], 8, 2) . '.' . substr($r['birthday'], 5, 2)) : '', $r['nameday_md'] ? substr($r['nameday_md'], 3, 2) . '.' . substr($r['nameday_md'], 0, 2) : '', $r['interests'], $r['is_active'] ? 'yes' : 'no', implode('; ', $xp[(int)$r['id']]['email'] ?? []), implode('; ', $xp[(int)$r['id']]['mobile'] ?? []), implode('; ', $xp[(int)$r['id']]['phone'] ?? [])], ';');
     fclose($out); exit;
@@ -504,6 +528,7 @@ function ct_save_from_post(int $id): int {
         q('INSERT INTO contacts (customer_id, company, full_name, position, category, email, phone, mobile, birthday, nameday_md, interests, user_id, is_active, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', $vals);
         $id = (int) db()->lastInsertId();
     }
+    if (ct_cats_has() && isset($_POST['cats_form'])) q('UPDATE contacts SET categories = ? WHERE id = ?', [ct_cats_tidy((array)($_POST['categories'] ?? []), $cat), $id]);   // R97-468: further categories
     if (cc_has()) { $others = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['other_companies'] ?? []))))); q('DELETE FROM contact_companies WHERE contact_id = ?', [$id]); foreach (array_unique(array_merge($coid ? [$coid] : [], $others)) as $oc) if (scalar('SELECT 1 FROM companies WHERE id = ?', [$oc])) q('INSERT IGNORE INTO contact_companies (contact_id, company_id) VALUES (?, ?)', [$id, $oc]); }   // R85-002: a person may belong to several organisations
     if (co_has()) q('UPDATE contacts SET company_id = ?, channels = ?, subscriptions = ? WHERE id = ?', [$coid, $channels ?: null, $subs ?: null, $id]);
     if (ct_origin_has()) q('UPDATE contacts SET needs_review = 0 WHERE id = ? AND needs_review = 1', [$id]);   // R97-040: saved by a person = reviewed
@@ -636,8 +661,8 @@ function ct_import(string $path, bool $dry): array {
             if ($coid && ($ctry = mb_substr($g($r, 'country'), 0, 80)) !== '') q("UPDATE companies SET country = ? WHERE id = ? AND (country IS NULL OR country = '')", [$ctry, $coid]);   // R97-041: the Country column fills the organisation's country when it has none
             $chRaw = $g($r, 'channels'); $channels = $chRaw === '' ? null : implode(',', ct_norm_set($chRaw, ct_channels(), 'ct.ch_'));
             $subRaw = $g($r, 'subscriptions'); $subs = $subRaw === '' ? null : implode(',', ct_norm_set($subRaw, ct_subscriptions(), 'ct.sub_'));
-            $catRaw = $g($r, 'category'); $cat = $catRaw === '' ? null : ct_norm_category($catRaw);
-            if ($catRaw !== '' && $cat === null) { $res['warnings'][] = [$line, t('ct.im_badcat', ['v' => $catRaw])]; $cat = 'other'; }
+            $catRaw = $g($r, 'category'); $cat = null; $catMore = [];   // R97-468: several categories in the cell - the first is the main one
+            if ($catRaw !== '') { [$ck_, $cb_] = ct_norm_categories($catRaw); foreach ($cb_ as $bv_) $res['warnings'][] = [$line, t('ct.im_badcat', ['v' => $bv_])]; $cat = $ck_[0] ?? 'other'; $catMore = array_slice($ck_, 1); }
             $email = strtolower(mb_substr($g($r, 'email'), 0, 190)) ?: null;
             if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) { $res['skipped'][] = [$line, t('ct.im_bademail', ['v' => $email])]; continue; }
             $bRaw = $g($r, 'birthday'); $bday = $bRaw === '' ? null : ct_parse_birthday($bRaw);
@@ -667,6 +692,7 @@ function ct_import(string $path, bool $dry): array {
                 $id = (int) db()->lastInsertId(); $res['contacts_new']++;
                 if (co_has()) q('UPDATE contacts SET company_id = ?, channels = ?, subscriptions = ? WHERE id = ?', [$coid, $channels ?: ($email ? 'email' : null), ($subs ?? ct_default_subs($email)) ?: null, $id]);   // R97-042: all four lists by default
             }
+            if ($catMore && ct_cats_has()) { $cr_ = one('SELECT category, categories FROM contacts WHERE id = ?', [$id]); if ($cr_) { $nw_ = ct_cats_tidy(array_merge(array_slice(ct_cats_of($cr_), 1), $catMore), (string)$cr_['category']); if ((string)$nw_ !== (string)($cr_['categories'] ?? '')) { q('UPDATE contacts SET categories = ? WHERE id = ?', [$nw_, $id]); $res['cats_new'] = ($res['cats_new'] ?? 0) + 1; } } }   // R97-468: further categories are added, never taken away
             /* R97-465: further values, private mark and relationship owner */
             if ($xcols && function_exists('ctp_has') && ctp_has()) { $cur = one('SELECT email, mobile, phone FROM contacts WHERE id = ?', [$id]); $have = []; $nk = fn(string $k, string $v) => $k . ':' . ($k === 'email' ? strtolower($v) : preg_replace('/[^+\d]/', '', $v));
                 foreach (CTP_KINDS as $k) if (trim((string)$cur[$k]) !== '') $have[$nk($k, (string)$cur[$k])] = 1; foreach (all('SELECT kind, value FROM contact_points WHERE contact_id = ?', [$id]) as $pr) $have[$nk((string)$pr['kind'], (string)$pr['value'])] = 1;
