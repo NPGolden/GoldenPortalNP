@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Contacts (v1.354.0): the contact form has the button Search name day - the assistant proposes the date by the Orthodox or the Catholic calendar from the name and the country; one press fills the field. Name days of the staff are not touched: they stay in the personnel file and internal.',
       'Contacts (v1.353.0): several e-mail addresses and numbers per contact; HR newsletters to schools and partners go to the address chosen for newsletters on the contact.',
       'Scanning codes with the phone (v1.352.0): Golden HR (1.2.9) has the camera button on the item box of a new requisition, as the other apps. Tool numbers and serial numbers can be scanned in My tools of the Service, PM and Employee apps when a person reports equipment missing from the list. Nothing else changes in HR.',
       'Season decoration (v1.351.0): Easter decoration from 7 days before to 3 days after the Western and the Orthodox Easter Sunday; no change in HR.',

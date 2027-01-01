@@ -104,6 +104,7 @@ require __DIR__ . '/app/crm5.php';  // R97-405: CRM — satisfaction questionnai
 require __DIR__ . '/app/pjd.php';    // R97-337: Project Director — first step of the approvals
 require __DIR__ . '/app/hsr.php';    // R97-346: health and safety incidents reported to the customer
 require __DIR__ . '/app/ctp.php';    // R97-463: several e-mail addresses and phones per contact
+require __DIR__ . '/app/ctn.php';    // R97-464: the assistant proposes the name day on the contact form
 require __DIR__ . '/app/flags.php';  // R97-452: picture of the flag of a vessel
 require __DIR__ . '/app/vid.php';    // R97-451: identification of the vessel - search and confirmation
 require __DIR__ . '/app/acd.php';    // R97-341: accounting documents for acceptance by e-mail
@@ -206,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'csp_report') { $raw = (s
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'bg') { if (!current_user() || !in_array((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin'), ['same-origin', 'none'], true)) { http_response_code(403); exit; } http_response_code(204); header('Cache-Control: no-store'); if (function_exists('nf_sweep_detached')) nf_sweep_detached(); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ai') { require_login(); ai_endpoint(); }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'vid_ai') { require_login(); if (function_exists('vid_ai_endpoint')) vid_ai_endpoint(); http_response_code(404); exit; }   // R97-451: the assistant searches the identification of a vessel (JSON; token checked by header inside)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ctn_ai') { require_login(); if (function_exists('ctn_ai_endpoint')) ctn_ai_endpoint(); http_response_code(404); exit; }   // R97-464: the assistant proposes the name day of a contact (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'ob_part') { require_login(); if (function_exists('ob_part_endpoint')) ob_part_endpoint(); http_response_code(404); exit; }   // R97-445: assistant on the free line of an offer (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'scan') { require_login(); if (function_exists('scn_endpoint')) scn_endpoint(); http_response_code(404); exit; }   // R97-462: scanned code looked up in the inventory / searched by the assistant (JSON; token checked by header inside)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $page === 'pk') { pk_endpoint(); }   // R71-001: passkey JSON endpoint (its own CSRF / challenge checks)   // R50-001: assistant endpoint (JSON; CSRF checked by header inside)

@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.353.0';
+const CP_VERSION = '1.354.0';
 const CP_BUILD   = '2027-01-01';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-464', 'version' => '1.354.0', 'date' => '2027-01-01', 'title' => 'Contacts: the assistant searches the name day on the contact form - from the name and the country it proposes the date by the Orthodox and the Catholic calendar and one press fills the field; moving feasts are marked', 'db' => 'install/migrate_cp_r97_464_contact_nameday_assistant_page.sql', 'check' => 'r9dm'],
         ['ref' => 'GAS-CP-R97-463', 'version' => '1.353.0', 'date' => '2027-01-01', 'title' => 'Contacts: more than one e-mail address, mobile and land phone per contact; the address for newsletters and the address for wishes are chosen on the contact', 'db' => 'install/migrate_cp_r97_463_contact_points.sql', 'check' => 'r9dl'],
         ['ref' => 'GAS-CP-R97-462', 'version' => '1.352.0', 'date' => '2026-12-31', 'title' => 'Scanning codes with the phone: the Service (0.8.26), Golden PM (1.0.38), Golden HR (1.2.9) and Employee (1.1.22) apps and the portal pages on a phone read barcodes, QR and DataMatrix codes with the camera, the same on Android and iPhone; a scanned code finds the inventory item by our code, maker part number, barcode, serial number or lot; a code that is not in the inventory goes on the line as a free item - the item is created by Procurement - and the assistant searches the internet for its maker, part number and description', 'db' => 'install/migrate_cp_r97_462_scan_assistant_page.sql', 'check' => 'r9dk'],
         ['ref' => 'GAS-CP-R97-461', 'version' => '1.351.0', 'date' => '2026-12-31', 'title' => 'Season decoration for Easter: from 7 days before to 3 days after Easter Sunday, for the Western and for the Orthodox Easter of every year, the sign-in page shows spring blossoms and petals with the greeting «Happy Easter from Golden A/S» and the pages carry a vine with leaves and small eggs under the top bar; the dates are computed by the portal; style only', 'db' => null, 'check' => null],
@@ -996,6 +997,7 @@ function cp_migration_state(): array {
         'r9dj' => $has("SHOW COLUMNS FROM vessels LIKE 'use_type'"),   // R97-453
         'r9dk' => $has("SELECT 1 FROM cp_settings WHERE k = 'scan_ai_462'"),   // R97-462
         'r9dl' => $has("SHOW TABLES LIKE 'contact_points'"),   // R97-463
+        'r9dm' => $has("SELECT 1 FROM cp_settings WHERE k = 'ct_nameday_ai_464'"),   // R97-464
         'r99k' => $has("SHOW COLUMNS FROM nl_issues LIKE 'tr'") && $has("SHOW COLUMNS FROM nl_sends LIKE 'lang'") && $has("SHOW COLUMNS FROM contacts LIKE 'nl_lang'"),   // R97-203
         'r99j' => $has("SHOW TABLES LIKE 'soc_post_tr'") && $has("SHOW COLUMNS FROM soc_posts LIKE 'lang'"),   // R97-201
         'r99i' => $has("SHOW TABLES LIKE 'wl_prefs'") && $has("SHOW TABLES LIKE 'wl_mood_seen'"),   // R97-194
