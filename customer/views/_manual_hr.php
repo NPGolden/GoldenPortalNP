@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Contacts (v1.354.3): the pages of contacts and organisations are now in tabs, easier on a smaller screen. Nothing changes in the HR pages.',
       'Leaving the company (v1.354.2): when you record the end of an employment, the contacts that person kept as relationship owner - also the private ones locked by that person - pass to the CEO at once. Nothing to do in HR.',
       'Contacts import (v1.354.1): phone exports are read as they are; nothing changes for HR.',
       'Contacts (v1.354.0): the contact form has the button Search name day - the assistant proposes the date by the Orthodox or the Catholic calendar from the name and the country; one press fills the field. Name days of the staff are not touched: they stay in the personnel file and internal.',

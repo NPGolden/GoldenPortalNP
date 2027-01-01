@@ -636,7 +636,7 @@ function pm_handle_action(string $action, string $page): bool {
             $id = (int)($_POST['id'] ?? 0); $new = !$id;
             $id = co_save_from_post($id);
             flash('good', t($new ? 'co.created' : 'co.updated'));
-            redirect('companies', ['_r' => uniqid()]);
+            redirect('companies', ['edit' => $id, '_r' => uniqid()]);   // R97-467: back to the page of the organisation
         }
         case 'co_delete': {
             co_delete((int)$_POST['id']);

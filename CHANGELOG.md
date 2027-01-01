@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.354.2** (build 2027-01-01). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.354.3** (build 2027-01-01). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.354.3 | GAS-CP-R97-467 | 2027-01-01 | Contact and organisation pages for smaller screens: summary header, one menu for the rarely used buttons, the blocks of the page in tabs, empty fields hidden; an organisation opens on its own page | — |
 | 1.354.2 | GAS-CP-R97-466 | 2027-01-01 | Contacts: when the relationship owner of a contact, or the person who locked a private contact, leaves the company, the contact passes to the CEO and stays private | — |
 | 1.354.1 | GAS-CP-R97-465 | 2027-01-01 | Contacts import: a list exported from a phone is read as it is - second mobile, second e-mail, home and other phone kept as further values; columns Private and Relationship owner | — |
 | 1.354.0 | GAS-CP-R97-464 | 2027-01-01 | Contacts: the assistant searches the name day on the contact form - from the name and the country it proposes the date by the Orthodox and the Catholic calendar and one press fills the field; moving feasts are marked | `install/migrate_cp_r97_464_contact_nameday_assistant_page.sql` |

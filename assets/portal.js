@@ -792,3 +792,33 @@ document.addEventListener('change', function (e) { var c = e.target; if (!c.matc
   box.addEventListener('dragend', function () { if (!drag) return; drag.classList.remove('is-drag'); drag = null; order(); });
   box.addEventListener('keydown', function (e) { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; var l = e.target.closest ? e.target.closest('.rail-link') : null; if (!l || l.parentNode !== box) return; var L = links(), i = L.indexOf(l), j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= L.length) return; e.preventDefault(); box.insertBefore(l, e.key === 'ArrowUp' ? L[j] : L[j].nextSibling); l.focus(); order(); });
 } catch (e) {} })();
+/* R97-467 page tabs: [data-pt] bar with [data-pt-tab] links and [data-pt-panel] sections. The tab of an address (#anchor inside a panel),
+   then the default of the page, then the tab last used on this record; without script every section is shown. */
+(function () { try {
+  var nav = document.querySelector('[data-pt]'); if (!nav) return;
+  var key = 'pt:' + nav.getAttribute('data-pt'), tabs = [].slice.call(nav.querySelectorAll('[data-pt-tab]')), panels = [].slice.call(document.querySelectorAll('[data-pt-panel]'));
+  if (!tabs.length) return;
+  function name(t) { return t.getAttribute('data-pt-tab'); }
+  function has(n) { return tabs.some(function (t) { return name(t) === n; }); }
+  function show(n, keep) {
+    if (!has(n)) n = name(tabs[0]);
+    tabs.forEach(function (t) { var on = name(t) === n; t.classList.toggle('is-on', on); if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    panels.forEach(function (p) { p.hidden = p.getAttribute('data-pt-panel') !== n; });
+    if (keep) { try { sessionStorage.setItem(key, n); } catch (e) {} }
+    return n;
+  }
+  function ofHash() { var h = decodeURIComponent((location.hash || '').slice(1)); if (!h || !/^[A-Za-z][\w:.-]*$/.test(h)) return null; var el = document.getElementById(h); if (!el) return null; var p = el.closest('[data-pt-panel]'); return p ? { n: p.getAttribute('data-pt-panel'), el: el, own: el === p } : null; }
+  var h = ofHash(), st = null; try { st = sessionStorage.getItem(key); } catch (e) {}
+  show(h ? h.n : (nav.getAttribute('data-pt-default') || st || name(tabs[0])), !!h);
+  if (h && !h.own) setTimeout(function () { try { h.el.scrollIntoView({ block: 'start' }); } catch (e) {} }, 0);
+  nav.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-pt-tab]') : null; if (!t) return; e.preventDefault(); var n = show(name(t), true); try { history.replaceState(null, '', '#pt-' + n); } catch (e2) {} });
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest ? e.target.closest('[data-pt-go]') : null;
+    if (g) { e.preventDefault(); var n = show(g.getAttribute('data-pt-go'), true); try { history.replaceState(null, '', '#pt-' + n); } catch (e2) {} var f = g.getAttribute('data-pt-focus'), fe = f ? document.getElementById(f) : null; if (fe) { try { fe.focus(); } catch (e3) {} } else nav.scrollIntoView({ block: 'start' }); return; }
+    var b = e.target.closest ? e.target.closest('[data-empty-toggle]') : null;
+    if (b) { var box = document.getElementById(b.getAttribute('data-empty-toggle')); if (box) { var hid = box.classList.toggle('pt-hide-empty'); b.textContent = b.getAttribute(hid ? 'data-show' : 'data-hide'); } return; }
+    [].forEach.call(document.querySelectorAll('details.pt-more[open]'), function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') [].forEach.call(document.querySelectorAll('details.pt-more[open]'), function (d) { d.removeAttribute('open'); var s = d.querySelector('summary'); if (s) s.focus(); }); });
+  window.addEventListener('hashchange', function () { var x = ofHash(); if (x) show(x.n, true); });
+} catch (e) {} })();

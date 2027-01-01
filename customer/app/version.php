@@ -13,13 +13,14 @@
  */
 declare(strict_types=1);
 
-const CP_VERSION = '1.354.2';
+const CP_VERSION = '1.354.3';
 const CP_BUILD   = '2027-01-01';
 const CP_NAME    = 'Golden A/S Customer Portal';
 
 /** @return array<int, array{ref:string, version:string, date:string, title:string, db:?string, check:?string}> */
 function cp_patches(): array {
     return [
+        ['ref' => 'GAS-CP-R97-467', 'version' => '1.354.3', 'date' => '2027-01-01', 'title' => 'Contact and organisation pages for smaller screens: summary header, one menu for the rarely used buttons, the blocks of the page in tabs, empty fields hidden; an organisation opens on its own page', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-466', 'version' => '1.354.2', 'date' => '2027-01-01', 'title' => 'Contacts: when the relationship owner of a contact, or the person who locked a private contact, leaves the company, the contact passes to the CEO and stays private', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-465', 'version' => '1.354.1', 'date' => '2027-01-01', 'title' => 'Contacts import: a list exported from a phone is read as it is - second mobile, second e-mail, home and other phone kept as further values; columns Private and Relationship owner', 'db' => null, 'check' => null],
         ['ref' => 'GAS-CP-R97-464', 'version' => '1.354.0', 'date' => '2027-01-01', 'title' => 'Contacts: the assistant searches the name day on the contact form - from the name and the country it proposes the date by the Orthodox and the Catholic calendar and one press fills the field; moving feasts are marked', 'db' => 'install/migrate_cp_r97_464_contact_nameday_assistant_page.sql', 'check' => 'r9dm'],

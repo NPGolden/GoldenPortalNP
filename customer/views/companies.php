@@ -1,31 +1,39 @@
 <?php
 /** Companies master list (owners, management, yards, class, suppliers…) — administrators edit, staff read.   GAS-CP-R17-002
- *   ?p=companies[&edit=ID][&q=&kind=] */
+ *   ?p=companies[&edit=ID][&q=&kind=]
+ *  R97-467: the list takes the whole width; an organisation opens on its own page with a summary header and tabs (details, contacts, vessels, invoicing details). */
 require __DIR__ . '/_layout.php';
 $u = require_staff();
 if (!co_has()) { layout_head(t('co.title'), 'contacts'); echo '<h1>' . tt('co.title') . '</h1><div class="flash flash--warn">' . tt('co.need_r17b') . '</div>'; layout_foot(); return; }
 $admin = ct_manage();   // R75-005
 $q = trim((string)($_GET['q'] ?? '')); $fk = (string)($_GET['kind'] ?? ''); $editId = (int)($_GET['edit'] ?? 0); $kb = function_exists('kym_has') && kym_has(); $fb = $kb && in_array($_GET['brand'] ?? '', ['golden', 'kyma'], true) ? (string)$_GET['brand'] : '';   // R97-050: brand filter
 $edit = $editId ? co_load($editId) : null;
+$coOpen = $admin && isset($_GET['edit']) && ($edit || !$editId);   // R97-467: one organisation (or a new one) on its own page
 $w = []; $b = [];
 if ($q !== '') { $l = '%' . $q . '%'; $w[] = '(co.name LIKE ? OR co.country LIKE ? OR co.city LIKE ? OR c.name LIKE ?)'; array_push($b, $l, $l, $l, $l); }
 if ($fk === 'is_supplier' && function_exists('sup_flag_has') && sup_flag_has()) $w[] = 'co.is_supplier = 1'; elseif ($fk === 'customer' && co_roles_has()) $w[] = "FIND_IN_SET('customer', co.roles)"; elseif ($fk !== '' && isset(co_kinds()[$fk])) { if (co_roles_has()) { $w[] = '(co.kind = ? OR FIND_IN_SET(?, co.roles))'; $b[] = $fk; $b[] = $fk; } else { $w[] = 'co.kind = ?'; $b[] = $fk; } }   // R84-003 / R85-002 roles
 if ($fb !== '') { $w[] = 'FIND_IN_SET(?, co.brands)'; $b[] = $fb; }
-$rows = all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id' . ct_lock_sql('ct') . ') AS n_contacts FROM companies co LEFT JOIN customers c ON c.id = co.customer_id ' . ($w ? 'WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY co.is_active DESC, co.name', $b);
+$rows = $coOpen ? [] : all('SELECT co.*, c.name AS customer_name, (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = co.id' . ct_lock_sql('ct') . ') AS n_contacts FROM companies co LEFT JOIN customers c ON c.id = co.customer_id ' . ($w ? 'WHERE ' . implode(' AND ', $w) : '') . ' ORDER BY co.is_active DESC, co.name', $b);
 $customers = all('SELECT id, name FROM customers WHERE is_active = 1 ORDER BY name');
 $sel = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
 $v = fn(string $k, $d = '') => e((string)($edit[$k] ?? $d));
-layout_head(t('co.title'), 'contacts');
+if ($coOpen && $edit) {
+    $coVessels = function_exists('vm_orgs_has') && vm_orgs_has() ? all('SELECT vc.role, v.id, v.name, v.imo FROM vessel_companies vc JOIN vessels v ON v.id = vc.vessel_id WHERE vc.company_id = ? AND v.is_active = 1 ORDER BY v.name', [(int)$edit['id']]) : [];
+    $coOwn = function_exists('vm_orgs_has') && vm_orgs_has() && $edit['customer_id'] ? all('SELECT id, name, imo FROM vessels WHERE customer_id = ? AND is_active = 1 ORDER BY name', [(int)$edit['customer_id']]) : [];
+    $coPeople = all('SELECT ct.id, ct.full_name, ct.position, ct.email, ct.mobile, ct.phone, ct.is_active' . (ct_lock_has() ? ', ct.is_locked' : '') . ' FROM contacts ct WHERE ct.company_id = ?' . ct_lock_sql('ct') . ' ORDER BY ct.is_active DESC, ct.full_name', [(int)$edit['id']]);
+    $coNIv = function_exists('iv_count') ? (int)iv_count('company', (int)$edit['id']) : 0; $coIv = function_exists('iv_section');
+    $coSelf = url('companies', array_filter(['edit' => $edit['id'], 'q' => $q, 'kind' => $fk]));
+}
+layout_head($coOpen && $edit ? $edit['name'] : t('co.title'), 'contacts');
 ?>
+<?php if (!$coOpen): ?>
 <p class="eyebrow"><a href="<?= url('contacts') ?>"><?= tt('ct.title') ?></a></p>
 <div class="page-head">
   <div><h1><?= tt('co.title') ?></h1><p class="lede"><?= tt('co.lede') ?></p></div>
   <?php if ($admin): ?><div class="btn-row"><?php if (function_exists('yd_can') && yd_can()): ?><a class="btn btn--ghost" href="<?= url('companies_yards') ?>">⚓ <?= tt('yd.title') ?></a><?php endif; ?><a class="btn btn--ghost" href="<?= url('settings', ['tab' => 'import']) ?>#companies">⤒ <?= tt('im.title') ?></a><?php if (export_people_can()): ?><a class="btn btn--ghost" href="<?= url('companies_export', array_filter(['q' => $q, 'kind' => $fk, 'brand' => $fb])) ?>">⤓ <?= tt('ct.export') ?></a><?php endif; ?><a class="btn btn--gold" href="<?= url('companies', ['edit' => 0]) ?>#form">+ <?= tt('co.new') ?></a></div><?php endif; ?>
 </div>
 
-<div class="cols ct-cols">
-<div>
-  <div class="card">
+<div class="card">
     <form method="get" action="index.php" class="fltbar" style="grid-template-columns: 2fr 1fr auto;">
       <input type="hidden" name="p" value="companies">
       <div class="field"><label for="q"><?= tt('pr.search') ?></label><input id="q" name="q" value="<?= e($q) ?>"></div>
@@ -33,7 +41,7 @@ layout_head(t('co.title'), 'contacts');
       <?php if ($kb): ?><div class="field"><label for="brand"><?= tt('kym.brand') ?></label><select id="brand" name="brand"><option value=""><?= tt('flt.any') ?></option><?php foreach (KYM_SITES as $bk => $bl): ?><option value="<?= $bk ?>"<?= $sel($bk, $fb) ?>><?= e($bl) ?></option><?php endforeach; ?></select></div><?php endif; ?>
       <div class="fltbar-actions"><button class="btn" type="submit"><?= tt('btn.apply') ?></button><a class="btn btn--ghost" href="<?= url('companies', ['reset' => 1, 'reset' => 1]) ?>"><?= tt('btn.clear') ?></a></div>
     </form>
-  </div>
+</div>
   <div class="card">
     <h2><?= tt('co.list') ?> <span class="hint" style="display:inline;margin-left:8px;"><?= count($rows) ?></span></h2>
     <?php if (!$rows): ?><div class="empty"><?= tt('co.none') ?></div><?php else: ?>
@@ -55,12 +63,28 @@ layout_head(t('co.title'), 'contacts');
   <?= $pager ?? '' ?>
     <?php endif; ?>
   </div>
+<?php else: ?>
+<p class="eyebrow"><a href="<?= url('contacts') ?>"><?= tt('ct.title') ?></a> › <a href="<?= url('companies', array_filter(['q' => $q, 'kind' => $fk])) ?>"><?= tt('co.title') ?></a></p>
+<div class="page-head pt-head">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <span class="ava ava--txt" style="width:56px;height:56px;font-size:20px;">🏢</span>
+    <div><h1 style="margin:0;"><?= $edit ? e($edit['name']) : tt('co.new') ?><?php if ($edit): ?> <?= $edit['is_active'] ? '' : pill('mute', t('ct.inactive')) ?> <?= co_role_pills($edit) ?><?= $kb ? kym_brand_pills($edit) : '' ?><?php endif; ?></h1>
+      <?php if ($edit): ?><p class="lede" style="margin:4px 0 0;"><?= e(implode(' · ', array_filter([$edit['customer_name'] ?? '', implode(', ', array_filter([$edit['city'], $edit['country']]))]))) ?><?= $edit['email'] ? ' · <a href="mailto:' . e($edit['email']) . '">' . e($edit['email']) . '</a>' : '' ?><?= $edit['phone'] ? ' · <a href="tel:' . e(preg_replace('/[^+\d]/', '', (string)$edit['phone'])) . '">' . e($edit['phone']) . '</a>' : '' ?><?= $edit['website'] ? ' · <a href="' . e(preg_match('#^https?://#', $edit['website']) ? $edit['website'] : 'https://' . $edit['website']) . '" target="_blank" rel="noopener">' . e($edit['website']) . '</a>' : '' ?></p><?php endif; ?></div>
+  </div>
+  <div class="btn-row">
+    <?php if ($edit && function_exists('crm_can') && crm_can()): ?><a class="btn btn--ghost" href="<?= url('crm_account', ['id' => (int)$edit['id']]) ?>">🏛 <?= tt('crm.account_btn') ?></a><?php endif; ?>
+    <a class="btn btn--ghost" href="<?= url('companies', array_filter(['q' => $q, 'kind' => $fk])) ?>">‹ <?= tt('pt.back_list') ?></a>
+  </div>
 </div>
+<?php if ($edit): $coTabs = ['details' => [t('ct.details'), null], 'people' => [t('ct.title'), count($coPeople)], 'vessels' => [t('nav.vessels'), count($coVessels) + count($coOwn)]]; if ($coIv) $coTabs['invoicing'] = [t('iv.title'), $coNIv]; ?>
+<nav class="tabs pt-tabs" data-pt="company-<?= (int)$edit['id'] ?>" data-pt-default="<?= isset($_GET['iv']) && $coIv ? 'invoicing' : (isset($_GET['page']) ? 'people' : '') ?>" aria-label="<?= tt('pt.tabs_label') ?>">
+  <?php foreach ($coTabs as $k_ => $t_): ?><a href="#pt-<?= $k_ ?>" data-pt-tab="<?= $k_ ?>"<?= $k_ === 'details' ? ' class="is-on"' : '' ?>><?= e($t_[0]) ?><?= $t_[1] !== null ? ' <span class="n">' . (int)$t_[1] . '</span>' : '' ?></a><?php endforeach; ?>
+</nav>
+<?php endif; ?>
 
-<?php if ($admin): ?>
-<div>
-  <div class="card" id="form">
-    <h2><?= $edit ? tt('co.edit') . ' — ' . e($edit['name']) : tt('co.new') ?></h2>
+<section class="pt-panel" id="pt-details" data-pt-panel="details">
+  <div class="card pt-form" id="form">
+    <h2><?= $edit ? tt('ct.details') : tt('co.new') ?></h2>
     <form method="post" action="<?= url('companies') ?>" data-lock>
       <?= csrf_field() ?><input type="hidden" name="action" value="co_save"><input type="hidden" name="id" value="<?= (int)($edit['id'] ?? 0) ?>">
       <div class="field"><label for="name"><?= tt('co.one') ?> *</label><input id="name" name="name" required maxlength="160" value="<?= $v('name') ?>"></div>
@@ -84,16 +108,39 @@ layout_head(t('co.title'), 'contacts');
       <?php if (!co_roles_has() && function_exists('sup_flag_has') && sup_flag_has()): ?><label class="chk"><input type="checkbox" name="is_supplier" value="1"<?= !empty($edit['is_supplier']) ? ' checked' : '' ?>> <?= tt('co.also_supplier') ?></label><?php endif; ?>
       <?php if (!$edit): ?><label class="chk" title="<?= tt('org.force_new_hint') ?>"><input type="checkbox" name="force_new" value="1"<?= !empty($_POST['force_new']) ? ' checked' : '' ?>> <?= tt('org.force_new') ?></label><?php endif; ?>
       <?php if ($edit): ?><label class="chk"><input type="checkbox" name="is_active" value="1"<?= $edit['is_active'] ? ' checked' : '' ?>> <?= tt('au.active') ?></label><?php endif; ?>
-      <div class="btn-row"><button class="btn btn--gold" type="submit"><?= $edit ? tt('btn.save') : tt('co.create') ?></button><?php if ($edit): ?><a class="btn btn--ghost" href="<?= url('companies') ?>"><?= tt('btn.cancel') ?></a><?php endif; ?></div>
+      <div class="btn-row"><button class="btn btn--gold" type="submit"><?= $edit ? tt('btn.save') : tt('co.create') ?></button><?php if ($edit): ?><a class="btn btn--ghost" href="<?= url('companies', array_filter(['q' => $q, 'kind' => $fk])) ?>"><?= tt('btn.cancel') ?></a><?php endif; ?></div>
     </form>
   </div>
-  <?php if ($edit && function_exists('vm_orgs_has') && vm_orgs_has()): $coVessels = all('SELECT vc.role, v.id, v.name, v.imo FROM vessel_companies vc JOIN vessels v ON v.id = vc.vessel_id WHERE vc.company_id = ? AND v.is_active = 1 ORDER BY v.name', [(int)$edit['id']]); $coOwn = $edit['customer_id'] ? all('SELECT id, name, imo FROM vessels WHERE customer_id = ? AND is_active = 1 ORDER BY name', [(int)$edit['customer_id']]) : []; if ($coVessels || $coOwn): ?>
-  <div class="card"><div class="card-head"><h2>⚓ <?= tt('nav.vessels') ?> <span class="count"><?= count($coVessels) + count($coOwn) ?></span></h2></div><table class="tbl tbl--wrap"><tbody>
+</section>
+
+<?php if ($edit): ?>
+<section class="pt-panel" id="pt-people" data-pt-panel="people">
+  <div class="card">
+    <div class="pt-card-head"><h2><?= tt('ct.title') ?> <span class="hint" style="display:inline;margin-left:6px;"><?= count($coPeople) ?></span></h2><a class="btn btn--ghost btn--sm" href="<?= url('contacts', ['company' => (int)$edit['id'], 'status' => 'all']) ?>"><?= tt('pt.open_in_contacts') ?> ›</a></div>
+    <?php if (!$coPeople): ?><div class="empty"><?= tt('pt.no_people') ?></div><?php else: [$ppl_, $pplPager_] = page_list($coPeople, 'companies', ['edit' => (int)$edit['id'], 'q' => $q, 'kind' => $fk]); ?>
+    <div class="table-scroll"><table>
+      <thead><tr><th><?= tt('au.name') ?></th><th><?= tt('ct.position') ?></th><th><?= tt('ct.reach') ?></th></tr></thead>
+      <tbody><?php foreach ($ppl_ as $pp): ?>
+        <tr<?= $pp['is_active'] ? '' : ' class="is-retired"' ?>><td><a href="<?= url('contact', ['id' => (int)$pp['id']]) ?>"><b><?= e($pp['full_name']) ?></b></a><?= !empty($pp['is_locked']) ? ' <span title="' . tt('ct.lock_pill') . '">🔒</span>' : '' ?></td><td><?= e($pp['position'] ?: '—') ?></td>
+          <td class="ct-reach"><?php if (!empty($pp['is_locked']) && function_exists('su_open') && !su_open('ctp')): /* R97-410 */ ?><span class="hint">🔒 <?= tt('ct.lock_masked') ?></span><?php else: ?><?= $pp['email'] ? '<a href="mailto:' . e($pp['email']) . '">' . e($pp['email']) . '</a><br>' : '' ?><?= e(implode(' · ', array_filter([$pp['mobile'], $pp['phone']]))) ?><?php endif; ?></td></tr>
+      <?php endforeach; ?></tbody>
+    </table></div>
+    <?= $pplPager_ ?>
+    <?php endif; ?>
+  </div>
+</section>
+
+<section class="pt-panel" id="pt-vessels" data-pt-panel="vessels">
+  <div class="card"><div class="card-head"><h2>⚓ <?= tt('nav.vessels') ?> <span class="count"><?= count($coVessels) + count($coOwn) ?></span></h2></div>
+  <?php if (!$coVessels && !$coOwn): ?><div class="empty"><?= tt('pt.no_vessels') ?></div><?php else: ?><table class="tbl tbl--wrap"><tbody>
     <?php foreach ($coOwn as $vv): ?><tr><td><a href="<?= url('vessel', ['id' => (int)$vv['id']]) ?>"><b><?= e($vv['name']) ?></b></a><?= $vv['imo'] ? ' <span class="hint">IMO ' . e($vv['imo']) . '</span>' : '' ?></td><td><?= pill('gold', t('vm.role_owner')) ?> <span class="hint">(<?= tt('rp.customer') ?>)</span></td></tr><?php endforeach; ?>
     <?php foreach ($coVessels as $vv): ?><tr><td><a href="<?= url('vessel', ['id' => (int)$vv['id']]) ?>"><b><?= e($vv['name']) ?></b></a><?= $vv['imo'] ? ' <span class="hint">IMO ' . e($vv['imo']) . '</span>' : '' ?></td><td><?= pill($vv['role'] === 'owner' ? 'gold' : 'navy', vm_role_label($vv['role'])) ?></td></tr><?php endforeach; ?>
-  </tbody></table></div><?php endif; endif; ?>
-  <?php if ($edit && function_exists('iv_section')) iv_section('company', (int)$edit['id'], url('companies', array_filter(['edit' => $edit['id'], 'q' => $q, 'kind' => $fk])), (int)($_GET['iv'] ?? 0)); ?>
-</div>
+  </tbody></table><?php endif; ?></div>
+</section>
+
+<?php if ($coIv): ?><section class="pt-panel" id="pt-invoicing" data-pt-panel="invoicing">
+  <?php iv_section('company', (int)$edit['id'], $coSelf, (int)($_GET['iv'] ?? 0)); ?>
+</section><?php endif; ?>
 <?php endif; ?>
-</div>
+<?php endif; ?>
 <?php layout_foot(); ?>
