@@ -25,7 +25,7 @@ $res = $_SESSION['cp_import_result'] ?? null;
 unset($_SESSION['cp_import_result']);
 
 $counts = function (array $r): array {
-    $keys = ['rows', 'proposed', 'customers_matched', 'companies_matched', 'customers_new', 'customers_upd', 'invoicing_new', 'invoicing_upd', 'vessels_new', 'vessels_unassigned', 'vessels_upd', 'projects_new', 'projects_upd', 'subs_new', 'subs_upd', 'systems_new', 'systems_upd', 'offers_new', 'offers_upd', 'contacts_new', 'contacts_upd', 'contacts_same', 'companies_new', 'companies_upd', 'links_new', 'notes_new', 'users_new', 'users_upd'];
+    $keys = ['rows', 'proposed', 'customers_matched', 'companies_matched', 'customers_new', 'customers_upd', 'invoicing_new', 'invoicing_upd', 'vessels_new', 'vessels_unassigned', 'vessels_upd', 'projects_new', 'projects_upd', 'subs_new', 'subs_upd', 'systems_new', 'systems_upd', 'offers_new', 'offers_upd', 'contacts_new', 'contacts_upd', 'contacts_same', 'companies_new', 'companies_upd', 'links_new', 'notes_new', 'points_new', 'locked_new', /* R97-465 */ 'users_new', 'users_upd'];
     if (!empty($r['warnings'])) $out['warnings'] = count($r['warnings']);
     $out = [];
     foreach ($keys as $k) if (array_key_exists($k, $r)) $out[$k] = (int)$r[$k];
@@ -99,7 +99,7 @@ layout_head(t('im.title'), 'import');
   <?php if (ct_has()): ?>
   <div class="card imp-card" id="contacts">
     <h2><?= tt('ct.title') ?></h2>
-    <p class="hint"><?= tt('ct.im_hint') ?></p>
+    <p class="hint"><?= tt('ct.im_hint') ?></p><p class="hint"><?= tt('ct.im_hint2') ?></p>
     <p><a class="btn btn--ghost btn--sm" href="<?= url('import', ['tpl' => 'contacts']) ?>">⤓ <?= tt('im.template') ?></a></p>
     <form method="post" action="<?= url('import') ?>" enctype="multipart/form-data" data-lock data-busy="<?= tt('im.running') ?>">
       <?= csrf_field() ?><input type="hidden" name="action" value="ct_import">

@@ -6,6 +6,7 @@ return [
   'lede'  => 'How to follow your vessels and projects, approve documents, raise tickets, accept service reports and keep track of what changed — from any browser, on a computer, tablet or phone.',
   'sections' => [
     ['id' => 'signin', 'title' => 'Signing in', 'body' => [
+      'Contacts (v1.354.1): no change for customers in this version.',
       'Contacts (v1.353.0): Golden A/S can keep more than one e-mail address and phone number for you. Tell us which address you prefer for news and which for greetings.',
       'Season decoration (v1.351.0): around Easter the sign-in page shows spring blossoms with our greeting and the pages carry a small vine under the top bar. Nothing changes in the way you sign in or work.',
       'Season decoration (v1.350.1): every year from 1 December to 10 January the sign-in page shows a light snowfall with our greeting and the pages carry a string of small lights. Nothing changes in the way you sign in or work.',

@@ -579,13 +579,18 @@ function ct_import(string $path, bool $dry): array {
     if ($hdr === null) throw new RuntimeException(t('im.no_header', ['cols' => 'Full name']));
     [$hi, $map] = $hdr;
     $map += xlsx_header_map($rows[$hi], ['company' => ['Company', 'Customer', 'Organisation', 'Organization', 'Owner', 'Firm'], 'category' => ['Category', 'Type', 'Kind', 'Group'], 'position' => ['Position', 'Title', 'Job title', 'Role', 'Function'],
-                                         'email' => ['Email', 'E-mail', 'Mail'], 'phone' => ['Phone', 'Telephone', 'Tel', 'Office phone'], 'mobile' => ['Mobile', 'Cell', 'GSM', 'Mobile phone'],
+                                         'email' => ['Email', 'E-mail', 'Mail', 'Email 1', 'E-mail 1'], 'phone' => ['Phone', 'Telephone', 'Tel', 'Office phone', 'Work phone', 'Phone 1'], 'mobile' => ['Mobile', 'Cell', 'GSM', 'Mobile phone', 'Mobile 1'],
+                                         'private' => ['Private', 'Private contact', 'Locked'], 'rel_owner' => ['Relationship owner', 'Account owner', 'Kept by', 'Wishes from'],   /* R97-465 */
                                          'vessels' => ['Vessels', 'Vessel', 'Yachts', 'Yacht', 'Ships'], 'birthday' => ['Birthday', 'Date of birth', 'DOB', 'Birth date', 'Born'], 'nameday' => ['Name day', 'Nameday', 'Name-day', 'Saint day'], 'nl_lang' => ['Language', 'Lang', 'Newsletter language'],
                                          'interests' => ['Interests', 'Hobbies', 'Likes'], 'notes' => ['Notes', 'Note', 'Remarks', 'Comments', 'Comment'], 'active' => ['Active', 'Status'], 'country' => ['Country', 'Nation', 'Country of work'],
                                          'channels' => ['Channels', 'Communication', 'Communication methods', 'Contact by', 'Preferred channels'], 'subscriptions' => ['Subscriptions', 'Lists', 'Mailing lists', 'Opt-in', 'Campaigns']]);
     $g = fn(array $r, string $k) => ($map[$k] ?? null) !== null ? trim((string)($r[$map[$k]] ?? '')) : '';
     $u = current_user();
-    return pm_import_tx($dry, function () use ($rows, $hi, $g, &$res, $u) {
+    /* R97-465: further addresses and numbers from numbered or named columns (Mobile 2, Email 2, Home phone, Other phone ... - the export of a phone) */
+    $xcols = []; foreach ((array)$rows[$hi] as $ci => $hc) { $hn = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string)$hc))); if ($hn === '' || in_array($ci, $map, true)) continue;
+        if (preg_match('/^(mobile|cell|gsm)( phone)? ?[2-9]$|^other mobile$/u', $hn)) $xcols[] = [$ci, 'mobile', '']; elseif (preg_match('/^e-?mail ?[2-9]$|^other e-?mail$/u', $hn)) $xcols[] = [$ci, 'email', ''];
+        elseif (preg_match('/^(home|other|work|office) phone( ?[2-9])?$|^phone ?[2-9]$/u', $hn, $hm)) $xcols[] = [$ci, 'phone', in_array($hm[1] ?? '', ['home', 'other'], true) ? $hm[1] : '']; }
+    return pm_import_tx($dry, function () use ($rows, $hi, $g, &$res, $u, $xcols) {
         foreach (array_slice($rows, $hi + 1, null, true) as $i => $r) {
             if (!array_filter($r, fn($c) => trim((string)$c) !== '')) continue;
             $res['rows']++; $line = $i + 1;
@@ -634,6 +639,27 @@ function ct_import(string $path, bool $dry): array {
                   [$cid, $fields['company'], $name, $fields['position'], $cat ?: 'other', $email, $fields['phone'], $fields['mobile'], $bday, $nd, $fields['interests'], $active ?? 1, (int)$u['id']]);
                 $id = (int) db()->lastInsertId(); $res['contacts_new']++;
                 if (co_has()) q('UPDATE contacts SET company_id = ?, channels = ?, subscriptions = ? WHERE id = ?', [$coid, $channels ?: ($email ? 'email' : null), ($subs ?? ct_default_subs($email)) ?: null, $id]);   // R97-042: all four lists by default
+            }
+            /* R97-465: further values, private mark and relationship owner */
+            if ($xcols && function_exists('ctp_has') && ctp_has()) { $cur = one('SELECT email, mobile, phone FROM contacts WHERE id = ?', [$id]); $have = []; $nk = fn(string $k, string $v) => $k . ':' . ($k === 'email' ? strtolower($v) : preg_replace('/[^+\d]/', '', $v));
+                foreach (CTP_KINDS as $k) if (trim((string)$cur[$k]) !== '') $have[$nk($k, (string)$cur[$k])] = 1; foreach (all('SELECT kind, value FROM contact_points WHERE contact_id = ?', [$id]) as $pr) $have[$nk((string)$pr['kind'], (string)$pr['value'])] = 1;
+                foreach ($xcols as [$ci, $k, $lab]) { $v = ctp_clean($k, (string)($r[$ci] ?? '')); if ($v === '') continue;
+                    if (($k === 'email' && !filter_var($v, FILTER_VALIDATE_EMAIL)) || ($k !== 'email' && !preg_match('/\d{3}/', $v))) { $res['warnings'][] = [$line, mb_substr($v, 0, 40)]; continue; }
+                    if (isset($have[$nk($k, $v)])) continue; $have[$nk($k, $v)] = 1;
+                    if (trim((string)$cur[$k]) === '') { q("UPDATE contacts SET $k = ? WHERE id = ?", [$v, $id]); $cur[$k] = $v; continue; }
+                    if ((int) scalar('SELECT COUNT(*) FROM contact_points WHERE contact_id = ? AND kind = ?', [$id, $k]) >= CTP_MAX) continue;
+                    q('INSERT INTO contact_points (contact_id, kind, value, label, sort_no) VALUES (?,?,?,?,?)', [$id, $k, $v, $lab !== '' ? $lab : null, 50]); $res['points_new'] = ($res['points_new'] ?? 0) + 1; } }
+            $pvRaw = mb_strtolower($g($r, 'private'));
+            if (in_array($pvRaw, ['1', 'yes', 'y', 'true', 'x', 'private', 'locked', 'ναι', 'si', 'sì'], true) && ct_lock_has()) {
+                if (!ct_lock_sees()) $res['warnings'][] = [$line, 'Private: ' . t('err.noaccess')];
+                elseif (!scalar('SELECT is_locked FROM contacts WHERE id = ?', [$id])) { q('UPDATE contacts SET is_locked = 1, locked_at = NOW(), locked_by = ?, locked_by_name = ? WHERE id = ?', [(int)$u['id'], (string)$u['full_name'], $id]); $res['locked_new'] = ($res['locked_new'] ?? 0) + 1;
+                    if (!$c && co_has() && trim($g($r, 'subscriptions')) === '') q('UPDATE contacts SET subscriptions = NULL WHERE id = ?', [$id]);   // a new private contact is not put on the mailing lists unless the file says so
+                    try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$id, (int)$u['id'], t('ct.lock_note_on')]); } catch (Throwable $e) {} }
+            }
+            $owRaw = trim($g($r, 'rel_owner'));
+            if ($owRaw !== '' && (bool) scalar("SHOW COLUMNS FROM contacts LIKE 'owner_id'")) {
+                $ow = in_array(mb_strtolower($owRaw), ['me', 'myself', 'εγώ', 'io'], true) ? (int)$u['id'] : (int) scalar("SELECT id FROM customer_users WHERE role <> 'customer' AND is_active = 1 AND (LOWER(full_name) = LOWER(?) OR LOWER(email) = LOWER(?)) LIMIT 1", [$owRaw, $owRaw]);
+                if (!$ow) $res['warnings'][] = [$line, 'Relationship owner: ' . mb_substr($owRaw, 0, 40)]; elseif (!($c && !empty($GLOBALS['ct_import_fill_only']) && !empty($c['owner_id']))) q('UPDATE contacts SET owner_id = ? WHERE id = ?', [$ow, $id]);
             }
             /* R97-203: optional column «Language» — the language of the newsletters for this person (code or name; empty leaves it as it is) */
             $lgRaw = mb_strtolower(trim($g($r, 'nl_lang'))); if ($lgRaw !== '' && function_exists('nl_tr_has') && nl_tr_has()) { $lg = ['gr' => 'el', 'greek' => 'el', 'ελληνικά' => 'el', 'ua' => 'uk', 'ukrainian' => 'uk', 'english' => 'en', 'italian' => 'it', 'italiano' => 'it', 'russian' => 'ru', 'german' => 'de', 'deutsch' => 'de', 'dutch' => 'nl', 'nederlands' => 'nl'][$lgRaw] ?? $lgRaw;
