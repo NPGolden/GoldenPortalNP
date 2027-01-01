@@ -5,6 +5,7 @@ return [
   'lede'  => 'Your own corner of the portal: your leave balance and requests, the leave periods you can join, your program on the Planning board, the trainings you can apply for and your certificates, your annual evaluation, your messages with HR, and the Community — wishes, kudos, the noticeboard and badges. Short, with the steps to follow.',
   'sections' => [
     ['id' => 'start', 'title' => 'Getting in and getting around', 'body' => [
+      'Contacts (v1.354.2): when a colleague who keeps the relation with a contact leaves the company, the contact passes to the CEO. Nothing changes in your own contacts.',
       'Contacts import (v1.354.1): a list exported from a phone can be imported without changing its headers; second mobiles, second e-mails and home phones are kept as further values of the person.',
       'Contacts (v1.354.0): on the contact form the button Search name day, under Birthday and Name day, asks the assistant for the name day of the person - Orthodox or Catholic calendar by the name and the country of the organisation. Press Use this date to fill the field, then Save. A feast that moves with Easter is marked Moving feast. The button is shown when your account may use the assistant.',
       'Contacts (v1.353.0): a contact can have several e-mail addresses, mobiles and land phones - add them on the contact form under More e-mail addresses and numbers, with a note for each. With more than one address, choose on the form where newsletters and where wishes go.',

@@ -7414,3 +7414,13 @@ App versions: Service 0.8.14, PM 1.0.27, HR 1.2.7, Employee 1.1.11, Customer 1.0
 **Tests (bench, invented people, headers of a phone export).** Preview and import as the CEO account: three contacts, two further values, two made private with owner = importer and no lists; the third keeps the default lists; an invalid number, an invalid address and an unknown owner are reported. Import again: nothing doubled. Preview as Procurement: the private contacts are skipped untouched and nothing is locked.
 
 **Not tested.** On the live portal; the file of the request was prepared separately and is not part of the repository.
+
+## §744 Contacts of people who left the company pass to the CEO (GAS-CP-R97-466, v1.354.2)
+
+**Asked by the CEO.** When someone who owns a contact, locked on him, leaves the company, the contact is automatically linked and locked to the CEO; the CEO has access to all contacts, locked or not, for security.
+
+**Code.** `app/ct.php`: `ct_ceo_account()` (active staff account with the role CEO) and `ct_leavers_to_ceo()` - contacts whose `owner_id` is a closed staff account of a person who left in HR (or without HR record) or an account that no longer exists get `owner_id` = CEO; locked ones get `locked_by` / `locked_by_name` = CEO and stay locked; private contacts locked by a leaver likewise; note `ct.leaver_note` on each contact; one notice to the CEO. Called from the daily work (`app/cache.php`) and from `hr_leaver_release()` (`app/hr3.php`) when HR ends an employment. No database change. CEO access: `ct_lock_sees()` already returns true for the role CEO - confirmed, unchanged.
+
+**Tests (bench, invented accounts and contacts).** Owner left (HR) with a private and an open contact: both to the CEO, the private one still locked with the lock on the CEO. Owner account switched off but person still employed: untouched. Active owner: untouched. Owner account that no longer exists: to the CEO. Private contact owned by the CEO but locked by the leaver: lock record to the CEO. Contact without owner: untouched. Notes written, one notice with the counts; second run moves nothing.
+
+**Not tested.** On live data; the call from the HR end-of-employment form was not run through the dispatcher on the bench (the function it calls was).

@@ -443,6 +443,33 @@ function ct_summary(): array {
     return $s;
 }
 
+/* ------------------------------------------------------------ R97-466: contacts of people who left the company pass to the CEO */
+/** The account of the CEO (active staff account with the role CEO), or null. */
+function ct_ceo_account(): ?array { try { return one("SELECT cu.id, cu.full_name FROM customer_users cu JOIN staff_roles sr ON sr.id = cu.staff_role_id WHERE LOWER(TRIM(sr.name)) = 'ceo' AND cu.is_active = 1 AND cu.role <> 'customer' ORDER BY cu.id LIMIT 1") ?: null; } catch (Throwable $e) { return null; } }
+/**
+ * When the relationship owner of a contact - or the person a private contact is locked by - has left the company, the contact passes to the CEO:
+ * relationship owner = CEO; a private contact stays private and its lock is recorded on the CEO. «Left» = the staff account is closed and the person
+ * is no longer employed in HR (or has no HR record), or the account no longer exists; an account that is only switched off while the person is still
+ * employed is left alone. A note is written on each contact and the CEO gets one notice. Runs with the daily work and when HR ends an employment.
+ */
+function ct_leavers_to_ceo(): string {
+    if (!ct_has() || !(bool) scalar("SHOW COLUMNS FROM contacts LIKE 'owner_id'")) return 'leavers -'; $ceo = ct_ceo_account(); if (!$ceo) return 'leavers no-ceo'; $cid = (int)$ceo['id'];
+    try { $gone = all("SELECT cu.id, cu.full_name FROM customer_users cu LEFT JOIN hr_people hp ON hp.user_id = cu.id WHERE cu.role <> 'customer' AND cu.is_active = 0 AND (hp.id IS NULL OR hp.is_active = 0) GROUP BY cu.id, cu.full_name"); }
+    catch (Throwable $e) { $gone = all("SELECT id, full_name FROM customer_users WHERE role <> 'customer' AND is_active = 0"); }
+    $names = []; foreach ($gone as $g) $names[(int)$g['id']] = (string)$g['full_name']; unset($names[$cid]); $lock = ct_lock_has();
+    $w = 'ct.owner_id IS NOT NULL AND ct.owner_id <> ' . $cid . ' AND (' . ($names ? 'ct.owner_id IN (' . implode(',', array_keys($names)) . ') OR ' : '') . 'NOT EXISTS (SELECT 1 FROM customer_users x WHERE x.id = ct.owner_id))';
+    $rows = all('SELECT ct.id, ct.owner_id' . ($lock ? ', ct.is_locked, ct.locked_by' : ', 0 AS is_locked, NULL AS locked_by') . ' FROM contacts ct WHERE ' . $w . ' LIMIT 5000');
+    if ($lock && $names) foreach (all('SELECT ct.id, ct.owner_id, ct.is_locked, ct.locked_by FROM contacts ct WHERE ct.is_locked = 1 AND ct.locked_by IN (' . implode(',', array_keys($names)) . ') AND (ct.owner_id IS NULL OR ct.owner_id = ' . $cid . ') LIMIT 5000') as $r) $rows[] = $r;
+    if (!$rows) return 'leavers 0'; $n = 0; $np = 0; $seen = [];
+    foreach ($rows as $r) { $id = (int)$r['id']; if (isset($seen[$id])) continue; $seen[$id] = 1; $who = $names[(int)$r['owner_id']] ?? ($names[(int)($r['locked_by'] ?? 0)] ?? '');
+        q('UPDATE contacts SET owner_id = ? WHERE id = ?', [$cid, $id]);
+        if ($lock && !empty($r['is_locked'])) { q('UPDATE contacts SET locked_by = ?, locked_by_name = ? WHERE id = ?', [$cid, (string)$ceo['full_name'], $id]); $np++; }
+        try { q('INSERT INTO contact_notes (contact_id, author_id, body) VALUES (?,?,?)', [$id, $cid, t_in('ct.leaver_note', 'en', ['who' => $who !== '' ? $who : '—', 'ceo' => (string)$ceo['full_name']])]); } catch (Throwable $e) {}
+        $n++; }
+    try { if (function_exists('nf_push')) nf_push([$cid], 'contacts', 'ct:leavers:' . date('Ymd'), t('ct.leaver_nf_t', ['n' => $n]), t('ct.leaver_nf_b', ['n' => $n, 'p' => $np]), url('contacts'), null, 'Portal'); } catch (Throwable $e) {}
+    return 'leavers ' . $n . ($np ? ' (' . $np . ' private)' : '');
+}
+
 /* ------------------------------------------------------------ save */
 function ct_save_from_post(int $id): int {
     if (function_exists('ctp_check_post')) ctp_check_post();   // R97-463: a refused further address or number stops the save before anything is written

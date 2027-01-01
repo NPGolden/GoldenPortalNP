@@ -251,6 +251,7 @@ function hr_leaver_release(int $pid): array {
     if ($uid) {
         $n = q("UPDATE customer_users SET is_active = 0 WHERE id = ? AND role = 'staff' AND is_active = 1", [$uid])->rowCount(); if ($n) $done['account'] = 1;
         if (function_exists('sec_revoke_all')) { try { sec_revoke_all($uid); } catch (Throwable $e) {} }
+        if (function_exists('ct_leavers_to_ceo')) { try { ct_leavers_to_ceo(); } catch (Throwable $e) { error_log('[ct leavers] ' . $e->getMessage()); } }   // R97-466
         try { $n = q("DELETE FROM plan_entries WHERE user_id = ? AND plan_date > ?", [$uid, $left])->rowCount(); if ($n) $done['planning'] = $n; } catch (Throwable $e) {}
         foreach (['qh_team', 'ism_team', 'ism_mteam'] as $k) { try { $v = json_decode((string) cp_setting($k, '[]'), true); if (is_array($v) && in_array($uid, array_map('intval', $v), true)) { cp_setting_set($k, json_encode(array_values(array_diff(array_map('intval', $v), [$uid])))); $done['teams'] = ($done['teams'] ?? 0) + 1; } } catch (Throwable $e) {} }
     }
