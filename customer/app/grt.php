@@ -127,7 +127,7 @@ function grt_occasion(array $c, string $kind): ?array {
 function grt_queue(int $ahead = 0, int $back = 1): array {
     if (!grt_can()) return []; $o = []; $ids = [];
     $rows = all('SELECT ct.* FROM contacts ct WHERE ct.is_active = 1' . ct_lock_sql('ct') . ' AND ct.no_greet = 0 AND ct.email IS NOT NULL AND (ct.birthday IS NOT NULL OR ct.nameday_md IS NOT NULL)');
-    foreach ($rows as $c) foreach (GRT_KINDS as $k) { $oc = grt_occasion($c, $k); if ($oc && $oc['days'] <= $ahead && $oc['days'] >= -$back) { $o[] = ['c' => $c, 'kind' => $k] + $oc; $ids[(int)$c['id']] = 1; } }
+    foreach ($rows as $c) { if (function_exists('ctp_use')) ctp_use($c, 'wish');   /* R97-463 */ foreach (GRT_KINDS as $k) { $oc = grt_occasion($c, $k); if ($oc && $oc['days'] <= $ahead && $oc['days'] >= -$back) { $o[] = ['c' => $c, 'kind' => $k] + $oc; $ids[(int)$c['id']] = 1; } } }
     $sent = grt_sent_map(array_keys($ids)); $o = array_values(array_filter($o, fn($x) => !isset($sent[(int)$x['c']['id'] . ':' . $x['kind'] . ':' . $x['yr']]) && grt_route($x['c'])['ok']));
     usort($o, fn($a, $b) => [$a['days'], $a['c']['full_name']] <=> [$b['days'], $b['c']['full_name']]);
     return $o;
@@ -170,7 +170,7 @@ function grt_place(array $c, string $kind, string $lang, string $tone, string $a
 /** POST grt_send → the message read on the page is placed as a draft. */
 function grt_send_from_post(): array {
     require_staff(); $cid = (int)($_POST['id'] ?? 0); $kind = in_array($_POST['kind'] ?? '', GRT_KINDS, true) ? (string)$_POST['kind'] : 'nameday';
-    $c = ct_load($cid); if (!$c || empty($c['is_active'])) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+    $c = ct_load($cid); if (!$c || empty($c['is_active'])) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: []; if (function_exists('ctp_use')) ctp_use($c, 'wish');   /* R97-463: the address named for wishes */
     return grt_place($c, $kind, (string)($_POST['lang'] ?? ''), (string)($_POST['tone'] ?? ''), (string)($_POST['address_as'] ?? ''), (string)($_POST['subject'] ?? ''), (string)($_POST['body'] ?? ''));
 }
 /** Most wishes one press of the selection may prepare (the limit of 24 hours). */
@@ -191,7 +191,7 @@ function grt_bulk_from_post(): array {
         if ($i >= GRT_BULK_MAX) { $out['stop'] = t('grt.e_day', ['n' => GRT_PER_DAY]); break; }
         if (($lm = grt_limit_msg($uid)) !== null) { $out['stop'] = $lm; break; }
         [$cid, $kind] = explode(':', $it); $cid = (int)$cid; $c = ct_load($cid); if (!$c || empty($c['is_active'])) { $out['skipped'][] = ['#' . $cid, t('err.notfound')]; continue; }
-        $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+        $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: []; if (function_exists('ctp_use')) ctp_use($c, 'wish');   /* R97-463: the address named for wishes */
         try {
             $r = grt_route($c); if (!$r['ok']) throw new RuntimeException(t('grt.why_' . $r['why'], ['n' => (string)($r['from']['full_name'] ?? '')]));
             $lang = $langAll !== '' ? $langAll : grt_lang($c); $tone = $toneAll !== '' ? $toneAll : (in_array($c['greet_tone'] ?? '', GRT_TONES, true) ? (string)$c['greet_tone'] : 'friendly');
@@ -206,7 +206,7 @@ function grt_bulk_from_post(): array {
 /** R97-401: the draft was deleted in Outlook by mistake — the record is removed so that the wish can be prepared again. Written in the notes of the contact. */
 function grt_redo_from_post(): array {
     require_staff(); $u = current_user(); $cid = (int)($_POST['id'] ?? 0); $kind = in_array($_POST['kind'] ?? '', GRT_KINDS, true) ? (string)$_POST['kind'] : 'nameday';
-    $c = ct_load($cid); if (!$c) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: [];
+    $c = ct_load($cid); if (!$c) throw new RuntimeException(t('err.notfound')); $c += one('SELECT owner_id, no_greet, greet_name, greet_lang, greet_tone FROM contacts WHERE id = ?', [$cid]) ?: []; if (function_exists('ctp_use')) ctp_use($c, 'wish');   /* R97-463: the address named for wishes */
     $r = grt_route($c); if (!$r['ok']) throw new RuntimeException(t('grt.why_' . $r['why'], ['n' => (string)($r['from']['full_name'] ?? '')]));
     $oc = grt_occasion($c, $kind); if (!$oc) throw new RuntimeException(t('grt.e_no_occasion'));
     $g = one('SELECT id FROM ct_greetings WHERE contact_id = ? AND kind = ? AND yr = ?', [$cid, $kind, $oc['yr']]); if (!$g) return [$cid, $kind];

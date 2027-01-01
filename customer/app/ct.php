@@ -320,6 +320,7 @@ function ct_load(int $id): ?array {
     $c = one('SELECT ct.*, c.name AS customer_name, u.full_name AS user_name, u.email AS user_email' . (co_has() ? ', co.name AS company_name, co.kind AS company_kind' : ', ct.company AS company_name, NULL AS company_kind') . ' FROM contacts ct LEFT JOIN customers c ON c.id = ct.customer_id LEFT JOIN customer_users u ON u.id = ct.user_id' . (co_has() ? ' LEFT JOIN companies co ON co.id = ct.company_id' : '') . ' WHERE ct.id = ?', [$id]);
     if (!$c) return null;
     $c['vessels'] = ct_vessels($id);
+    $c['points'] = function_exists('ctp_of') ? ctp_of($id) : ['email' => [], 'mobile' => [], 'phone' => []];   // R97-463
     $c['notes'] = all('SELECT n.*, u.full_name AS author FROM contact_notes n LEFT JOIN customer_users u ON u.id = n.author_id WHERE n.contact_id = ? ORDER BY n.created_at DESC, n.id DESC', [$id]);
     return $c;
 }
@@ -351,7 +352,7 @@ function ct_for_vessel(int $vid): array {
 function ct_list(array $f, int $per = 50): array {
     $w = []; $b = [];
     $co = co_has();
-    if (($f['q'] ?? '') !== '') { $l = '%' . $f['q'] . '%'; $w[] = '(ct.full_name LIKE ? OR ct.email LIKE ? OR ' . ($co ? 'co.name' : 'ct.company') . ' LIKE ? OR ct.position LIKE ? OR c.name LIKE ? OR ct.interests LIKE ? OR ct.phone LIKE ? OR ct.mobile LIKE ?)'; array_push($b, $l, $l, $l, $l, $l, $l, $l, $l); }
+    if (($f['q'] ?? '') !== '') { $l = '%' . $f['q'] . '%'; $w[] = '(ct.full_name LIKE ? OR ct.email LIKE ? OR ' . ($co ? 'co.name' : 'ct.company') . ' LIKE ? OR ct.position LIKE ? OR c.name LIKE ? OR ct.interests LIKE ? OR ct.phone LIKE ? OR ct.mobile LIKE ?' . (function_exists('ctp_has') && ctp_has() ? ' OR EXISTS (SELECT 1 FROM contact_points cp WHERE cp.contact_id = ct.id AND cp.value LIKE ?)' : '') . ')'; array_push($b, $l, $l, $l, $l, $l, $l, $l, $l); if (function_exists('ctp_has') && ctp_has()) $b[] = $l;   /* R97-463: also the further addresses and numbers */ }
     if ($co && ctype_digit((string)($f['company'] ?? ''))) { if (cc_has()) { $w[] = '(ct.company_id = ? OR EXISTS (SELECT 1 FROM contact_companies cc WHERE cc.contact_id = ct.id AND cc.company_id = ?))'; $b[] = (int)$f['company']; $b[] = (int)$f['company']; } else { $w[] = 'ct.company_id = ?'; $b[] = (int)$f['company']; } } elseif ($co && ($f['company'] ?? '') === 'none') $w[] = 'ct.company_id IS NULL';
     if ($co && ($f['channel'] ?? '') !== '' && isset(ct_channels()[$f['channel']])) { $w[] = 'FIND_IN_SET(?, ct.channels)'; $b[] = $f['channel']; }
     if ($co && ($f['sub'] ?? '') !== '' && isset(ct_subscriptions()[$f['sub']])) { $w[] = 'FIND_IN_SET(?, ct.subscriptions)'; $b[] = $f['sub']; }
@@ -401,7 +402,7 @@ function ct_delete_many(array $ids): int {
     require_ct_manage();   // R75-005
     $ids = array_values(array_filter(array_map('intval', $ids), fn($i) => $i > 0 && !ct_lock_hidden($i))); if (!$ids) return 0;
     $in = implode(',', $ids);
-    q("DELETE FROM contact_notes WHERE contact_id IN ($in)"); q("DELETE FROM contact_vessels WHERE contact_id IN ($in)");
+    q("DELETE FROM contact_notes WHERE contact_id IN ($in)"); q("DELETE FROM contact_vessels WHERE contact_id IN ($in)"); if (function_exists('ctp_delete')) ctp_delete($ids);
     q("DELETE FROM contacts WHERE id IN ($in)");
     return count($ids);
 }
@@ -426,10 +427,10 @@ function ct_export_csv(array $f): void {
     header('Content-Type: text/csv; charset=UTF-8');
     header('Content-Disposition: attachment; filename="GAS-contacts-' . date('Ymd') . '.csv"');
     $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Full name', 'Company', 'Customer', 'Category', 'Position', 'Email', 'Phone', 'Mobile', 'Vessels', 'Channels', 'Subscriptions', 'Birthday', 'Name day', 'Interests', 'Active'], ';');
+    fputcsv($out, ['Full name', 'Company', 'Customer', 'Category', 'Position', 'Email', 'Phone', 'Mobile', 'Vessels', 'Channels', 'Subscriptions', 'Birthday', 'Name day', 'Interests', 'Active', 'Other e-mails', 'Other mobiles', 'Other phones'], ';'); $xp = function_exists('ctp_many') ? ctp_many(array_column($l['rows'], 'id')) : [];   // R97-463
     foreach ($l['rows'] as $r) fputcsv($out, [$r['full_name'], $r['company_name'], $r['customer_name'], ct_categories()[$r['category']] ?? $r['category'], $r['position'], $r['email'], $r['phone'], $r['mobile'], $r['vessel_list'],
         implode('; ', array_map(fn($k) => ct_channels()[$k] ?? $k, array_filter(explode(',', (string)($r['channels'] ?? ''))))), implode('; ', array_map(fn($k) => ct_subscriptions()[$k] ?? $k, array_filter(explode(',', (string)($r['subscriptions'] ?? ''))))),
-        $r['birthday'] ? (ct_year_known($r['birthday']) ? date('d.m.Y', strtotime($r['birthday'])) : substr($r['birthday'], 8, 2) . '.' . substr($r['birthday'], 5, 2)) : '', $r['nameday_md'] ? substr($r['nameday_md'], 3, 2) . '.' . substr($r['nameday_md'], 0, 2) : '', $r['interests'], $r['is_active'] ? 'yes' : 'no'], ';');
+        $r['birthday'] ? (ct_year_known($r['birthday']) ? date('d.m.Y', strtotime($r['birthday'])) : substr($r['birthday'], 8, 2) . '.' . substr($r['birthday'], 5, 2)) : '', $r['nameday_md'] ? substr($r['nameday_md'], 3, 2) . '.' . substr($r['nameday_md'], 0, 2) : '', $r['interests'], $r['is_active'] ? 'yes' : 'no', implode('; ', $xp[(int)$r['id']]['email'] ?? []), implode('; ', $xp[(int)$r['id']]['mobile'] ?? []), implode('; ', $xp[(int)$r['id']]['phone'] ?? [])], ';');
     fclose($out); exit;
 }
 function ct_summary(): array {
@@ -444,6 +445,7 @@ function ct_summary(): array {
 
 /* ------------------------------------------------------------ save */
 function ct_save_from_post(int $id): int {
+    if (function_exists('ctp_check_post')) ctp_check_post();   // R97-463: a refused further address or number stops the save before anything is written
     require_staff(); $u = current_user();
     $str = fn(string $k, int $max) => ($v = trim((string)($_POST[$k] ?? ''))) === '' ? null : mb_substr($v, 0, $max);
     $name = $str('full_name', 120); if (!$name) throw new RuntimeException(t('ct.need_name'));
@@ -495,13 +497,14 @@ function ct_save_from_post(int $id): int {
     $note = trim((string)($_POST['note'] ?? ''));
     if ($note !== '') ct_note_add($id, $note);
     if (function_exists('crm_ct_track')) crm_ct_track($id);   // R97-406: a change of organisation or position is kept as history
+    if (function_exists('ctp_save_from_post')) ctp_save_from_post($id);   // R97-463: further e-mail addresses and numbers
     return $id;
 }
 function ct_delete(int $id): void {
     require_ct_manage();   // R75-005
     ct_lock_guard($id);
     q('DELETE FROM contact_notes WHERE contact_id = ?', [$id]);
-    q('DELETE FROM contact_vessels WHERE contact_id = ?', [$id]);
+    q('DELETE FROM contact_vessels WHERE contact_id = ?', [$id]); if (function_exists('ctp_delete')) ctp_delete([$id]);
     q('DELETE FROM contacts WHERE id = ?', [$id]);
 }
 function ct_note_add(int $cid, string $body): int {

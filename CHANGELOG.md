@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.352.0** (build 2026-12-31). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.353.0** (build 2027-01-01). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.353.0 | GAS-CP-R97-463 | 2027-01-01 | Contacts: more than one e-mail address, mobile and land phone per contact; the address for newsletters and the address for wishes are chosen on the contact | `install/migrate_cp_r97_463_contact_points.sql` |
 | 1.352.0 | GAS-CP-R97-462 | 2026-12-31 | Scanning codes with the phone: the Service (0.8.26), Golden PM (1.0.38), Golden HR (1.2.9) and Employee (1.1.22) apps and the portal pages on a phone read barcodes, QR and DataMatrix codes with the camera, the same on Android and iPhone; a scanned code finds the inventory item by our code, maker part number, barcode, serial number or lot; a code that is not in the inventory goes on the line as a free item - the item is created by Procurement - and the assistant searches the internet for its maker, part number and description | `install/migrate_cp_r97_462_scan_assistant_page.sql` |
 | 1.351.0 | GAS-CP-R97-461 | 2026-12-31 | Season decoration for Easter: from 7 days before to 3 days after Easter Sunday, for the Western and for the Orthodox Easter of every year, the sign-in page shows spring blossoms and petals with the greeting «Happy Easter from Golden A/S» and the pages carry a vine with leaves and small eggs under the top bar; the dates are computed by the portal; style only | — |
 | 1.350.1 | GAS-CP-R97-460 | 2026-12-31 | Season decoration made standing: every year from 1 December to 10 January the sign-in page shows the snowfall with the greeting and the pages carry the string of lights under the top bar; it comes and goes by the date; the rules are kept per season so that another season (Easter) can be added with its own dates and drawing | — |
