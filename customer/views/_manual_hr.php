@@ -5,6 +5,7 @@ return [
   'lede'  => 'Everything the HR manager (and the Owner / administrators acting as HR) does in the portal: the people register and the employee card, the leave engine and balances, requests and approvals, leave periods and company closures, training and certificates, annual evaluations, off-boarding, the yearly cycle, the Community tools — with the routine of a day, a week and a year, and checklists.',
   'sections' => [
     ['id' => 'role', 'title' => 'Who is HR in the portal, and where things are', 'body' => [
+      'Version 1.355.1: contacts whose relationship owner left the company pass to the CEO also when the staff role of the CEO is not named exactly CEO; this runs with the daily work and when HR ends an employment, as before. When no CEO account is found the system health shows a warning. The first dashboard of a month no longer waits for the monthly KPI snapshot. Nothing changes in HR pages or rights.',
       'Contacts (v1.355.0): a contact can now have several categories. Nothing changes in the HR pages.',
       'Contacts (v1.354.3): the pages of contacts and organisations are now in tabs, easier on a smaller screen. Nothing changes in the HR pages.',
       'Leaving the company (v1.354.2): when you record the end of an employment, the contacts that person kept as relationship owner - also the private ones locked by that person - pass to the CEO at once. Nothing to do in HR.',

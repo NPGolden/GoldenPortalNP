@@ -5662,6 +5662,7 @@
 "No accounts match.": "ანგარიშები ვერ მოიძებნა.",
 "No action planned": "მოქმედება არ არის დაგეგმილი",
 "No active account carries the role CEO or General Manager — the rule rests until one does.": "არცერთ აქტიურ ანგარიშს არ აქვს როლი CEO ან გენერალური მენეჯერი — წესი შეჩერებულია, სანამ ასეთი არ გაჩნდება.",
+"No active account holds the staff role CEO (or is the only Owner): the contacts of people who left were not passed on. Give the account of the CEO the staff role named CEO.": "არცერთ აქტიურ ანგარიშს არ აქვს პერსონალის როლი CEO (და არც ერთადერთი მფლობელია): წასული თანამშრომლების კონტაქტები არ გადაცემულა. მიანიჭეთ CEO-ს ანგარიშს პერსონალის როლი სახელით CEO.",
 "No active person in the disciplines that are checked.": "შესამოწმებელ დისციპლინებში აქტიური ადამიანი არ არის.",
 "No active projects.": "აქტიური პროექტები არ არის.",
 "No activities match.": "აქტივობები ვერ მოიძებნა.",

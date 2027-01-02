@@ -92,6 +92,7 @@ function nf_sweep(int $every = 60, bool $force = false): int {
             nf_job('hr-onboarding', fn() => function_exists('hro_sweep') ? hro_sweep() : 0);   // R97-321: checklist lines read again; lines past their date told once
             nf_job('eq-services', fn() => function_exists('eqs_sweep') ? eqs_sweep() : 0);   // R97-311: annual services that come due or are late, agreements that end
             nf_job('isms', fn() => function_exists('ism_sweep') ? ism_sweep() : 0);                                  // R97-080: due and review dates of the ISMS registers
+            $n += nf_job('kpi-snapshot', fn() => function_exists('kpi_snapshot_monthly') ? kpi_snapshot_monthly(true) : 0);   // R97-469: the snapshot of the month — here, no longer while the first dashboard of the month is drawn
             nf_job('kpi-cockpit', fn() => function_exists('kpi_cockpit_refresh') ? kpi_cockpit_refresh() : 0);       // R97-056: dashboard KPI block renewed here, not while a page is drawn
             nf_job('sub-order', function () { if (function_exists('sp_reorder_all') && (string) cp_setting('sp_order_v1', '') === '') { cp_setting_set('sp_order_v1', date('Y-m-d H:i')); sp_reorder_all(); } });   // R97-053: once
             nf_job('kyma-mark', function () { if (function_exists('kym_auto_on') && kym_auto_on() && time() - (int) cp_setting('kym_auto_at', '0') >= 3600) { cp_setting_set('kym_auto_at', (string) time()); kym_auto_mark(); } });   // R97-054: once an hour

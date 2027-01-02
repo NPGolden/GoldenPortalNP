@@ -1,9 +1,10 @@
 # Golden A/S Customer Portal — change log
 
-Current version **1.355.0** (build 2027-01-01). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
+Current version **1.355.1** (build 2027-01-02). Settings › About / Versions on the live server shows the same table with the database-step status and a file-integrity check.
 
 | Version | Doc ref | Date | What changed | Database step |
 |---|---|---|---|---|
+| 1.355.1 | GAS-CP-R97-469 | 2027-01-02 | Corrections after the health report of 02/01/2027: the monthly KPI snapshot is written by the background work, with one statement per project, no longer while the first dashboard of the month is drawn; the contacts of people who left pass to the CEO also when the role of the CEO is not named exactly CEO, and the system health warns when no CEO account is found | — |
 | 1.355.0 | GAS-CP-R97-468 | 2027-01-01 | Contacts: a contact may have several categories - a main one and further ones; filters, newsletter lists, accounting recipients, exports and the import follow all of them | `install/migrate_cp_r97_468_contact_categories.sql` |
 | 1.354.3 | GAS-CP-R97-467 | 2027-01-01 | Contact and organisation pages for smaller screens: summary header, one menu for the rarely used buttons, the blocks of the page in tabs, empty fields hidden; an organisation opens on its own page | — |
 | 1.354.2 | GAS-CP-R97-466 | 2027-01-01 | Contacts: when the relationship owner of a contact, or the person who locked a private contact, leaves the company, the contact passes to the CEO and stays private | — |

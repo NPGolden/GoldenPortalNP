@@ -469,7 +469,18 @@ function ct_summary(): array {
 
 /* ------------------------------------------------------------ R97-466: contacts of people who left the company pass to the CEO */
 /** The account of the CEO (active staff account with the role CEO), or null. */
-function ct_ceo_account(): ?array { try { return one("SELECT cu.id, cu.full_name FROM customer_users cu JOIN staff_roles sr ON sr.id = cu.staff_role_id WHERE LOWER(TRIM(sr.name)) = 'ceo' AND cu.is_active = 1 AND cu.role <> 'customer' ORDER BY cu.id LIMIT 1") ?: null; } catch (Throwable $e) { return null; } }
+/** R97-469: the account of the CEO. First the staff role named exactly CEO (as before); then a role whose name carries the title (CEO with other words, Chief Executive,
+ *  Managing Director, Διευθύνων Σύμβουλος); then the Owner scope, only when exactly one active account holds it - with several owners nobody is guessed.
+ *  Active staff accounts only, lowest id first. */
+function ct_ceo_pick(array $rows): ?array {
+    $out = fn(array $r) => ['id' => (int)$r['id'], 'full_name' => (string)($r['full_name'] ?? '')];
+    $nm = fn(array $r) => trim(mb_strtolower((string)($r['role_name'] ?? ''), 'UTF-8'));
+    foreach ($rows as $r) if ($nm($r) === 'ceo') return $out($r);
+    foreach ($rows as $r) if (preg_match('/(^|[^a-z])ceo([^a-z]|$)|chief executive|managing director|διευθύνων σύμβουλος|διευθυνων συμβουλος/u', $nm($r))) return $out($r);
+    $own = array_values(array_filter($rows, fn($r) => (string)($r['scope'] ?? '') === 'owner'));
+    return count($own) === 1 ? $out($own[0]) : null;
+}
+function ct_ceo_account(): ?array { try { return ct_ceo_pick(all("SELECT cu.id, cu.full_name, sr.name AS role_name, COALESCE(sr.scope, '') AS scope FROM customer_users cu JOIN staff_roles sr ON sr.id = cu.staff_role_id WHERE cu.is_active = 1 AND cu.role <> 'customer' ORDER BY cu.id")); } catch (Throwable $e) { return null; } }
 /**
  * When the relationship owner of a contact - or the person a private contact is locked by - has left the company, the contact passes to the CEO:
  * relationship owner = CEO; a private contact stays private and its lock is recorded on the CEO. «Left» = the staff account is closed and the person

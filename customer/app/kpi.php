@@ -166,27 +166,35 @@ function kpi_period(string $sel): array {
 
 /* ------------------------------------------------------------------ snapshots, trend, notifications */
 
-/** Store this month's snapshot once (called when the KPI page or the dashboard opens); notifies on a drop below the amber band. */
-function kpi_snapshot_monthly(): void {
-    if (!kpi_has()) return;
+/** Store this month's snapshot once; notifies on a drop below the amber band. Returns the number of projects stored.
+ *  R97-469: written by the background sweep (job kpi-snapshot: the clock job, or the work after a page has reached the browser) - $bg. Before, the first person who
+ *  opened the dashboard in a month wrote it while the page was drawn: 6 251 statements and 13 s on 01/01/2027. The dashboard no longer calls it; the KPI page keeps
+ *  its call without $bg as a net for a month in which no sweep ran - not before 09:00 of the first day. One statement reads the tones of the month before for all
+ *  projects and one INSERT per project writes its rows (before: one INSERT per KPI and sub-project and one SELECT per KPI). */
+function kpi_snapshot_monthly(bool $bg = false): int {
+    if (!kpi_has()) return 0;
     $d = date('Y-m-01');
-    if (cp_setting('kpi_snap_done') === $d) return;   // R70-004: per-project resume — a run that broke half-way (as on 1 Nov 2026) completes on the next page instead of skipping the rest for good
+    if (cp_setting('kpi_snap_done') === $d) return 0;   // R70-004: per-project resume — a run that broke half-way (as on 1 Nov 2026) completes on the next run instead of skipping the rest for good
+    if (!$bg && (int) date('j') === 1 && (int) date('G') < 9) return 0;
     [$from, $to] = [date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('last day of last month'))];
-    $prev = date('Y-m-01', strtotime('first day of last month'));
+    $prev = date('Y-m-01', strtotime('first day of last month')); $n = 0;
     $done = array_map('intval', array_column(all('SELECT DISTINCT project_id FROM kpi_snapshots WHERE snap_date = ?', [$d]), 'project_id'));
+    $old = []; foreach (all('SELECT project_id, kpi, tone FROM kpi_snapshots WHERE snap_date = ? AND subproject_id IS NULL ORDER BY id DESC', [$prev]) as $r) $old[(int)$r['project_id']][(string)$r['kpi']] = $r['tone'];
     foreach (all("SELECT id, pm_user_id, project_code, name FROM projects WHERE status <> 'completed' AND project_code NOT LIKE 'GEN-%'") as $pr) {
-        if (in_array((int)$pr['id'], $done, true)) continue;
-        $P = kpi_project((int)$pr['id'], $from, $to); if (!$P) continue;
-        $drops = [];
+        $pid = (int)$pr['id']; if (in_array($pid, $done, true)) continue;
+        $P = kpi_project($pid, $from, $to); if (!$P) continue;
+        $drops = []; $rows = [];
         foreach (KPI_KEYS as $k) {
-            q('INSERT IGNORE INTO kpi_snapshots (snap_date, project_id, subproject_id, kpi, value, tone) VALUES (?,?,NULL,?,?,?)', [$d, (int)$pr['id'], $k, $P['v'][$k], $P['tone'][$k]]);
-            $old = one('SELECT tone FROM kpi_snapshots WHERE snap_date = ? AND project_id = ? AND subproject_id IS NULL AND kpi = ?', [$prev, (int)$pr['id'], $k]);
-            if ($P['tone'][$k] === 'red' && $old && $old['tone'] !== 'red' && (int)(kpi_targets()[$k]['notify'] ?? 1)) $drops[] = kpi_label($k) . ' ' . kpi_fmt($k, $P['v'][$k]);
+            $rows[] = [$d, $pid, null, $k, $P['v'][$k], $P['tone'][$k]];
+            if ($P['tone'][$k] === 'red' && isset($old[$pid]) && array_key_exists($k, $old[$pid]) && $old[$pid][$k] !== 'red' && (int)(kpi_targets()[$k]['notify'] ?? 1)) $drops[] = kpi_label($k) . ' ' . kpi_fmt($k, $P['v'][$k]);
         }
-        foreach ($P['subs'] as $K) foreach (KPI_KEYS as $k) q('INSERT IGNORE INTO kpi_snapshots (snap_date, project_id, subproject_id, kpi, value, tone) VALUES (?,?,?,?,?,?)', [$d, (int)$pr['id'], (int)$K['sid'], $k, $K['v'][$k], $K['tone'][$k]]);
-        if ($drops && function_exists('nf_push')) { $rcpt = array_values(array_filter([(int)$pr['pm_user_id']])); if ($rcpt) nf_push($rcpt, 'kpi:red', 'kpi:' . (int)$pr['id'] . ':' . $d, trim(($pr['project_code'] ?: '') . ' ' . $pr['name']), implode(' · ', $drops), url('kpis', ['project' => (int)$pr['id']]), null, null); }
+        foreach ($P['subs'] as $K) foreach (KPI_KEYS as $k) $rows[] = [$d, $pid, (int)$K['sid'], $k, $K['v'][$k], $K['tone'][$k]];
+        foreach (array_chunk($rows, 500) as $ch) q('INSERT IGNORE INTO kpi_snapshots (snap_date, project_id, subproject_id, kpi, value, tone) VALUES ' . implode(',', array_fill(0, count($ch), '(?,?,?,?,?,?)')), array_merge(...$ch));
+        $n++;
+        if ($drops && function_exists('nf_push')) { $rcpt = array_values(array_filter([(int)$pr['pm_user_id']])); if ($rcpt) nf_push($rcpt, 'kpi:red', 'kpi:' . $pid . ':' . $d, trim(($pr['project_code'] ?: '') . ' ' . $pr['name']), implode(' · ', $drops), url('kpis', ['project' => $pid]), null, null); }
     }
     cp_setting_set('kpi_snap_done', $d);
+    return $n;
 }
 /** Trend of one KPI of a project (last 12 snapshots). */
 /** R97-147: the last 12 project-level snapshots of every KPI of many projects in one statement (the KPI page asked one per project and KPI). */
